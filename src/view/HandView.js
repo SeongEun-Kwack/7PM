@@ -1,7 +1,7 @@
 // 손패: 부채꼴 배치(장수 무제한, 많으면 겹침). 드래그 · 탭 선택 · 길게 눌러 확대 보기
 import { Container } from 'pixi.js';
 import { CardView, CW } from './CardView.js';
-import { tween, tweenTo, ease } from './tween.js';
+import { tween, ease } from './tween.js';
 
 export const HAND_Y = 1548;
 const MAX_W = 1000;
@@ -35,7 +35,24 @@ export class HandView extends Container {
     return v;
   }
 
+  /** 이 카드에 걸린 배치 트윈을 멈춘다 (새 트윈·드래그·외부 연출과 싸우지 않게) */
+  stopLayout(v) { v._layoutId = (v._layoutId ?? 0) + 1; }
+
+  /** 배치 트윈: 카드당 하나만 살아 있고, 새로 걸면 이전 것은 멈춘다 */
+  _move(v, props, ms) {
+    this.stopLayout(v);
+    const id = v._layoutId;
+    const from = { x: v.x, y: v.y, r: v.rotation, s: v.scale.x };
+    return tween(ms, (_t, e) => {
+      if (v._layoutId !== id || v.destroyed) return;
+      v.position.set(from.x + (props.x - from.x) * e, from.y + (props.y - from.y) * e);
+      v.rotation = from.r + (props.rotation - from.r) * e;
+      v.scale.set(from.s + (props.scale - from.s) * e);
+    }, ease.outCubic);
+  }
+
   remove(v) {
+    this.stopLayout(v);
     this.cards = this.cards.filter((c) => c !== v);
     if (this.selected === v) this.selected = null;
   }
@@ -55,9 +72,9 @@ export class HandView extends Container {
       const s = this.slotFor(i, n);
       const sel = v === this.selected;
       this.setChildIndex(v, Math.min(i, this.children.length - 1));
-      const props = { x: s.x, y: s.y - (sel ? 46 : v.hover ? 24 : 0), rotation: sel ? 0 : s.r, 'scale.x': sel ? 1.1 : 1, 'scale.y': sel ? 1.1 : 1 };
-      if (!ms) { v.position.set(props.x, props.y); v.rotation = props.rotation; v.scale.set(props['scale.x']); return null; }
-      return tweenTo(v, props, ms, ease.outCubic);
+      const props = { x: s.x, y: s.y - (sel ? 46 : v.hover ? 24 : 0), rotation: sel ? 0 : s.r, scale: sel ? 1.1 : 1 };
+      if (!ms) { this.stopLayout(v); v.position.set(props.x, props.y); v.rotation = props.rotation; v.scale.set(props.scale); return null; }
+      return this._move(v, props, ms);
     }));
   }
 
@@ -103,6 +120,7 @@ export class HandView extends Container {
       if (!v.dragging && Math.hypot(at.x - press.x, at.y - press.y) > DRAG_START) {
         clearTimeout(press.timer);
         v.dragging = true;
+        this.stopLayout(v); // 날아오는 중이던 카드도 손가락을 따르게
         this.selected = null;
         const dl = this.o.dragLayer;
         dl.addChild(v);

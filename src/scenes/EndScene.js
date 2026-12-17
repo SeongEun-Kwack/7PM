@@ -55,7 +55,7 @@ export class EndScene {
       c.addChild(a, b);
     });
     let rec = {};
-    try { rec = JSON.parse(localStorage.getItem('7pm.best') || '{}'); } catch { /* 무시 */ }
+    try { rec = JSON.parse(localStorage.getItem('7pm.best14') || '{}'); } catch { /* 무시 */ }
     const best = makeText(`최고 기록 ${rec.bestDay ?? run.day}일차 · 대관식 ${rec.victories ?? 0}회`, { size: 26, fill: C.cream });
     best.position.set(540, 1520);
     c.addChild(best);

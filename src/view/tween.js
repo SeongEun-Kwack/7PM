@@ -20,10 +20,11 @@ export const ease = {
 /** 시간 기반 트윈. onUpdate(t 0~1, eased) */
 export function tween(ms, onUpdate, easing = ease.inOutQuad) {
   return new Promise((resolve) => {
-    const dur = Math.max(1, ms / tweenConfig.speed);
+    // 배속은 매 프레임 읽는다: 진행 중인 트윈도 배속 변경(탭 빨리감기·건너뛰기)을 바로 따른다
+    const dur = Math.max(1, ms);
     let elapsed = 0;
     const tick = (ticker) => {
-      elapsed += ticker.deltaMS;
+      elapsed += ticker.deltaMS * tweenConfig.speed;
       let t = Math.min(1, elapsed / dur);
       try { onUpdate(t, easing(t)); } catch (e) { t = 1; if (DEBUG) console.warn(e); } // 파괴된 객체 보호
       if (t >= 1) { Ticker.shared.remove(tick); resolve(); }

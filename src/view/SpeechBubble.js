@@ -49,7 +49,11 @@ export class Dialogue {
     this.chain = { player: Promise.resolve(), enemy: Promise.resolve() };
     this.busy = { player: 0, enemy: 0 };
     this.lastAt = { player: -1e9, enemy: -1e9 };
+    this.instant = false; // true 면 타자 효과 없이 전체 문장을 바로 보여준다 (탭 빨리감기)
   }
+
+  /** 지금 타이핑 중인 말풍선은 즉시 완성, 이후 말풍선도 instant 가 꺼질 때까지 바로 전체 표시 */
+  finishTyping(on = true) { this.instant = on; }
 
   /** 큐에 넣고, 이 말풍선이 완전히 사라지면 resolve */
   say(side, text, { hold = 1600 } = {}) {
@@ -86,7 +90,7 @@ export class Dialogue {
     this.lastAt[side] = performance.now();
     const alive = () => epoch === this.epoch && !b.destroyed;
     await tween(160, (_t, e) => { b.alpha = e; b.x = a.x - 10 * (1 - e); }, ease.outCubic);
-    for (let i = 1; i <= full.length && alive(); i++) {
+    for (let i = 1; i <= full.length && alive() && !this.instant; i++) {
       b.label.text = full.slice(0, i);
       await wait(TYPE_MS);
     }

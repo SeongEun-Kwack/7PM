@@ -23,10 +23,13 @@ export function modal(layer, { dim = 0.78, tapClose = false, peek = false } = {}
   m.alpha = 0;
   layer.addChild(m);
   tween(200, (_t, e) => { m.alpha = e; });
-  m.close = async () => {
-    m.closing = true;
-    await tween(180, (_t, e) => { m.alpha = 1 - e; });
-    m.destroy({ children: true });
+  m.close = () => { // 여러 번 불려도 한 번만 닫는다
+    m._closing ??= (async () => {
+      m.closing = true;
+      await tween(180, (_t, e) => { m.alpha = 1 - e; });
+      m.destroy({ children: true });
+    })();
+    return m._closing;
   };
   if (tapClose) bg.on('pointertap', () => m.close());
   m.bg = bg;
@@ -191,7 +194,7 @@ export function chooseCard(layer, defs, ids, { title, sub = '', faceDown = false
     hint.position.set(540, 1200);
     hint.visible = false;
     m.addChild(rib, s, hint);
-    let views = [], current = ids, picked = false, busy = true;
+    let views = [], current = ids, picked = false, busy = true, revealed = !faceDown, skipFlip = false;
 
     let rr = null, goldRow = null;
     const refreshCost = () => rr?.setCost(reroll.cost(), reroll.gold() >= reroll.cost());
@@ -231,14 +234,13 @@ export function chooseCard(layer, defs, ids, { title, sub = '', faceDown = false
         sfx.draw();
         return tweenTo(v, { x: 540 + off(k) * 315, y: 900, rotation: off(k) * 0.06 }, 420, ease.outBack);
       })));
-      if (faceDown) {
-        for (const v of views) { sfx.flip(); await v.flip(true, 320); }
-      }
+      revealed = !faceDown; skipFlip = false;
       views.forEach((v) => {
         v.eventMode = 'static'; v.cursor = 'pointer';
-        v.on('pointerover', () => !picked && tweenTo(v, { 'scale.x': 1.45, 'scale.y': 1.45 }, 120));
-        v.on('pointerout', () => !picked && tweenTo(v, { 'scale.x': 1.35, 'scale.y': 1.35 }, 120));
+        v.on('pointerover', () => revealed && !picked && tweenTo(v, { 'scale.x': 1.45, 'scale.y': 1.45 }, 120));
+        v.on('pointerout', () => revealed && !picked && tweenTo(v, { 'scale.x': 1.35, 'scale.y': 1.35 }, 120));
         v.on('pointertap', async () => {
+          if (!revealed) { skipFlip = true; return; } // 뒤집는 중 탭: 남은 카드를 한꺼번에 공개
           if (picked || busy) return;
           picked = true;
           sfx.chime();
@@ -250,6 +252,15 @@ export function chooseCard(layer, defs, ids, { title, sub = '', faceDown = false
           resolve(v.def.id);
         });
       });
+      if (faceDown) {
+        const rest = [];
+        for (const v of views) {
+          if (skipFlip) { rest.push(v.flip(true, 160)); continue; }
+          sfx.flip(); await v.flip(true, 320);
+        }
+        if (rest.length) { sfx.flip(); await Promise.all(rest); }
+        revealed = true;
+      }
       hint.visible = true;
       if (rr) { rr.visible = goldRow.visible = true; refreshCost(); }
       busy = false;
@@ -269,6 +280,7 @@ export function chooseCard(layer, defs, ids, { title, sub = '', faceDown = false
 /** 선택지 3택 1 (칙령/축복) */
 export function chooseOption(layer, options, { title, sub = '' }) {
   return new Promise((resolve) => {
+    let picked = false;
     const m = modal(layer, { dim: 0.86, peek: true });
     const rib = makeRibbon(title, { width: 620, height: 96, size: 46 });
     rib.position.set(540, 420);
@@ -292,6 +304,8 @@ export function chooseOption(layer, options, { title, sub = '' }) {
       c.on('pointerdown', () => c.scale.set(0.96));
       c.on('pointerupoutside', () => c.scale.set(1));
       c.on('pointertap', async () => {
+        if (picked) return;
+        picked = true;
         sfx.chime();
         await tweenTo(c, { 'scale.x': 1.06, 'scale.y': 1.06 }, 140, ease.outBack);
         await m.close();
@@ -349,7 +363,8 @@ export function showShop(layer, run, { onBuy, onReroll }) {
         v.eventMode = 'static'; v.cursor = 'pointer';
         v.on('pointertap', async () => {
           if (busy) return;
-          if (it.sold || run.gold < run.shopPrice()) { sfx.click(); return; }
+          if (it.sold) return; // 품절: 조용히 무시
+          if (run.gold < run.shopPrice()) { sfx.click(); rr.shake(); toast(layer, '골드가 부족해요', 1530); return; }
           const card = run.buy(id);
           it.sold = true;
           sfx.coin();

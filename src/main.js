@@ -16,7 +16,7 @@ async function main() {
     resizeTo: window,
     background: 0x07030c,
     antialias: true,
-    resolution: Math.min(window.devicePixelRatio || 1, 2.5),
+    resolution: Math.min(window.devicePixelRatio || 1, 2),
     autoDensity: true,
   });
   document.getElementById('app').appendChild(app.canvas);

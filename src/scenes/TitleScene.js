@@ -2,7 +2,7 @@
 import { Container, Graphics, Sprite } from 'pixi.js';
 import { PRINCESSES } from '../data/princesses.js';
 import { FINAL_DAY } from '../logic/run.js';
-import { getTexture, getEmblem } from '../assets/AssetLoader.js';
+import { getTexture, getEmblem, cardsReady } from '../assets/AssetLoader.js';
 import { kwLabel } from '../data/keywords.js';
 import { sfx } from '../core/sfx.js';
 import { C } from '../view/theme.js';
@@ -67,7 +67,7 @@ export class TitleScene {
     best.position.set(540, 1850);
     c.addChild(best);
     // 도움말 (같은 모달)
-    const help = makeButton('도움말', { width: 200, height: 100, size: 36, onTap: () => showTutorial(this.overlay, { cards: this.mgr.data.cards }) });
+    const help = makeButton('도움말', { width: 200, height: 100, size: 36, onTap: () => this.openHelp() });
     help.position.set(950, 70);
     c.addChild(help);
     this.overlay = new Container();
@@ -75,7 +75,17 @@ export class TitleScene {
     this.select(0, true);
   }
 
+  /** 도움말 모달 (닫힐 때까지 중복으로 열지 않음) */
+  async openHelp() {
+    if (this.helpOpen) return;
+    this.helpOpen = true;
+    await cardsReady(); // 도움말 카드 미리보기는 전체 카드 로드 후
+    await showTutorial(this.overlay, { cards: this.mgr.data.cards });
+    this.helpOpen = false;
+  }
+
   select(k, instant = false) {
+    if (k === this.index && !instant) return; // 이미 고른 공주면 아무 일도 없음
     this.index = k;
     const p = PRINCESSES[k];
     if (!instant) sfx.tick();
@@ -168,6 +178,11 @@ export class TitleScene {
   async start() {
     this.startBtn.setEnabled(false);
     sfx.chime();
+    // 나머지 카드 아트가 아직 로드 중이면 기다린다 (보통 이미 끝나 있음)
+    let done = false;
+    const wait = cardsReady().then(() => { done = true; });
+    await Promise.resolve();
+    if (!done) { this.startBtn.setLabel('준비 중…'); await wait; }
     await this.mgr.go('run', { princessId: PRINCESSES[this.index].id });
   }
 }

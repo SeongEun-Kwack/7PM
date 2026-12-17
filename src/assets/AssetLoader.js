@@ -48,24 +48,69 @@ function loadImage(url) {
 }
 
 /**
- * 타원 카메오로 쓰이는 이미지의 표준 크기 (더미 아트와 같은 비율).
- * 어떤 비율·해상도의 파일이든(예: 1024 정사각) 로드 시 이 크기로 중앙 크롭 + 축소한다.
- * → 늘어나 찌그러지지 않고, 원본 해상도 그대로 GPU에 올라가지 않는다.
+ * 카메오(타원)로만 쓰이는 이미지의 표준 크기 (더미 아트와 같은 비율 450:520 / 512:576).
+ * 최대 표시 크기 기준(카드 160x185 비행 연출, 초상 EndScene 300x336)의 약 1.3~1.4배.
+ * 로드 시 중앙 크롭 + 축소 + 타원 클립까지 한 번에 끝내므로 원본/사각형 텍스처는 GPU에 올라가지 않는다.
  */
-const NORMALIZE = { card: [450, 520], portrait: [512, 576] };
+const NORMALIZE = { card: [224, 260], portrait: [384, 432] };
 
-/** 비율을 유지한 채 목표 크기를 꽉 채우도록(cover) 중앙 크롭 */
-function fitCover(img, [w, h]) {
-  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
-  if (iw === w && ih === h) return img;
-  const s = Math.max(w / iw, h / ih);
-  const sw = w / s, sh = h / s;
+/** PNG/WebP 헤더에서 가로·세로를 읽는다 (디코딩 없이). 모르는 형식이면 null */
+function imageSize(b) {
+  if (b.length > 24 && b[0] === 0x89 && b[1] === 0x50) { // PNG IHDR
+    const v = new DataView(b.buffer, b.byteOffset);
+    return [v.getUint32(16), v.getUint32(20)];
+  }
+  if (b.length > 30 && b[0] === 0x52 && b[8] === 0x57) { // RIFF....WEBP
+    const t = String.fromCharCode(b[12], b[13], b[14], b[15]);
+    if (t === 'VP8X') return [1 + (b[24] | b[25] << 8 | b[26] << 16), 1 + (b[27] | b[28] << 8 | b[29] << 16)];
+    if (t === 'VP8 ') return [(b[26] | b[27] << 8) & 0x3fff, (b[28] | b[29] << 8) & 0x3fff];
+    if (t === 'VP8L') { const n = b[21] | b[22] << 8 | b[23] << 16 | b[24] << 24; return [(n & 0x3fff) + 1, ((n >> 14) & 0x3fff) + 1]; }
+  }
+  return null;
+}
+
+/** 소스(ImageBitmap/Image)를 [w,h] cover 크롭해 타원으로 잘라 캔버스에 굽는다 */
+function bakeOval(src, iw, ih, [w, h], crop = true) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const ctx = c.getContext('2d');
+  ctx.beginPath(); ctx.ellipse(w / 2, h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); ctx.clip();
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, w, h);
+  if (crop) {
+    const s = Math.max(w / iw, h / ih), sw = w / s, sh = h / s;
+    ctx.drawImage(src, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, w, h);
+  } else ctx.drawImage(src, 0, 0, w, h);
   return c;
+}
+
+/**
+ * 카메오 이미지를 받아 표준 크기 타원 캔버스로 반환. 실패하면 null.
+ * 1순위: fetch→blob→createImageBitmap(크롭+리사이즈) 로 원본 크기 비트맵 없이 바로 축소 디코딩
+ * 2순위(실패 시): 기존 Image + canvas 경로
+ */
+async function loadOval(url, size) {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(res.status);
+    const buf = new Uint8Array(await res.arrayBuffer());
+    const blob = new Blob([buf], { type: res.headers.get('content-type') || 'image/png' });
+    const dim = imageSize(buf);
+    if (dim) {
+      const [iw, ih] = dim, [w, h] = size;
+      const s = Math.max(w / iw, h / ih), sw = Math.round(w / s), sh = Math.round(h / s);
+      const bmp = await createImageBitmap(blob, Math.round((iw - sw) / 2), Math.round((ih - sh) / 2), sw, sh,
+        { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' });
+      const c = bakeOval(bmp, w, h, size, false);
+      bmp.close();
+      return c;
+    }
+    const bmp = await createImageBitmap(blob); // 크기를 모르면 전체 디코딩 후 크롭
+    const c = bakeOval(bmp, bmp.width, bmp.height, size);
+    bmp.close();
+    return c;
+  } catch { /* 폴백 */ }
+  const img = await loadImage(url);
+  return img ? bakeOval(img, img.naturalWidth || img.width, img.naturalHeight || img.height, size) : null;
 }
 
 /** 동시 로드 수 제한 병렬 실행 */
@@ -77,11 +122,17 @@ async function pool(items, limit, fn) {
   await Promise.all(workers);
 }
 
+let restPromise = Promise.resolve();
+
+/** 나머지 카드까지 전부 로드됐을 때 resolve 되는 프로미스 (타이틀의 '운명 시작' 전에 await) */
+export function cardsReady() { return restPromise; }
+
 /**
- * 매니페스트의 모든 키를 로드해 캐시에 채운다.
- * - manifest.present 에 있는 키: assets/img 의 파일을 병렬 로드 (실패 시 더미)
- * - 그 외 / ?dummy=1 : DummyArt 절차적 생성
- * onProgress(ratio) 는 BootScene 이 막대 갱신에 이미 사용 중 (0~1)
+ * 매니페스트의 키를 로드해 캐시에 채운다. 2단계:
+ *  1) 타이틀에 필요한 것(UI/프레임/fx/문양/초상 + 공주별 미리보기 카드 3장)만 await 후 반환
+ *  2) 나머지 카드는 같은 풀로 백그라운드 로드 → cardsReady()
+ * 카드/초상은 타원으로 구운 텍스처만 캐시(`oval:key`)에 둔다 (사각형 텍스처는 보관하지 않음).
+ * onProgress(ratio) 는 1단계 기준 0~1
  * @param {{basePath:string, keys:Record<string,string>, present?:string[], probe?:boolean}} manifest
  * @param {any[]} cards cards.json (더미 생성에 필요)
  * @param {(ratio:number)=>void} [onProgress]
@@ -90,41 +141,42 @@ async function pool(items, limit, fn) {
 export async function loadAll(manifest, cards, onProgress) {
   cardDefs = Object.fromEntries(cards.map((c) => [c.id, c]));
   const forceDummy = new URLSearchParams(globalThis.location?.search ?? '').get('dummy') === '1';
-  const entries = Object.entries(manifest.keys);
   const present = new Set(manifest.present ?? []);
   const failed = [];
-  let done = 0, real = 0, dummy = 0;
-  const tick = () => onProgress?.(++done / entries.length);
+  stats = { real: 0, dummy: 0, forced: forceDummy, failed };
 
-  // 1) 파일 로드 (병렬)
-  const fileKeys = [];
-  for (const [key, rel] of entries) {
-    if (forceDummy) continue;
-    if (manifest.probe) fileKeys.push([key, rel, true]);
-    else if (present.has(key)) fileKeys.push([key, rel]);
-  }
-  const resolved = new Set();
-  await pool(fileKeys, 8, async ([key, rel, probe]) => {
-    const url = manifest.basePath + rel;
-    if (probe && !(await exists(url))) return;
-    const img = await loadImage(url);
-    if (img) {
-      const size = NORMALIZE[key.split(':')[0]];
-      cache.set(key, Texture.from(size ? fitCover(img, size) : img));
-      resolved.add(key); real++; tick();
-    } else failed.push(key);
+  // 타이틀 미리보기 카드: TitleScene.renderInfo 가 공주마다 defs[0,2,3] 를 보여준다.
+  // 공주를 자유롭게 넘겨보므로 7명 전부의 미리보기(21장)를 1단계에 포함한다.
+  const byPrincess = {};
+  for (const c of cards) (byPrincess[c.princess] ??= []).push(c.id);
+  const preview = new Set(Object.values(byPrincess).flatMap((ids) => [0, 2, 3].map((i) => ids[i]).filter(Boolean).map((id) => `card:${id}`)));
+  const all = Object.keys(manifest.keys);
+  const first = all.filter((k) => !k.startsWith('card:') || preview.has(k));
+  const rest = all.filter((k) => !first.includes(k));
+
+  const loadKey = async (key) => {
+    const url = manifest.basePath + manifest.keys[key];
+    const kind = key.split(':')[0];
+    const size = NORMALIZE[kind];
+    const useFile = !forceDummy && (manifest.probe ? await exists(url) : present.has(key));
+    let src = null;
+    if (useFile) src = size ? await loadOval(url, size) : await loadImage(url);
+    if (src) stats.real++;
+    else {
+      if (useFile) failed.push(key);
+      src = makeDummy(key);
+      if (size) src = bakeOval(src, src.width, src.height, size);
+      stats.dummy++;
+      await new Promise((r) => setTimeout(r)); // 더미 생성 중 UI 갱신 양보
+    }
+    cache.set(size ? `oval:${key}` : key, Texture.from(src));
+  };
+
+  let done = 0;
+  await pool(first, 8, async (key) => { await loadKey(key); onProgress?.(++done / first.length); });
+  restPromise = pool(rest, 8, loadKey).then(() => {
+    if (failed.length) console.warn('[assets] 파일 로드 실패 → 더미 사용:', failed.join(', '));
   });
-
-  // 2) 나머지는 더미 (UI 갱신 양보하며 생성)
-  let n = 0;
-  for (const [key] of entries) {
-    if (resolved.has(key)) continue;
-    cache.set(key, Texture.from(makeDummy(key)));
-    dummy++; tick();
-    if (++n % 8 === 0) await new Promise((r) => setTimeout(r));
-  }
-  if (failed.length) console.warn('[assets] 파일 로드 실패 → 더미 사용:', failed.join(', '));
-  stats = { real, dummy, forced: forceDummy, failed };
   return stats;
 }
 
@@ -135,28 +187,23 @@ export function assetStats() { return stats; }
 export function getFxTexture(name) { return cache.get(`fx:${name}`); }
 
 /**
- * 타원으로 잘라낸 텍스처 (카메오). 마스크 대신 미리 구워 성능을 아낀다.
- * 실제 이미지든 더미든 같은 방식으로 처리된다.
+ * 타원으로 잘라낸 텍스처 (카메오). 로드 시 이미 구워 캐시돼 있다.
+ * 아직 백그라운드 로드 중인 카드면 투명 자리표시자를 돌려준다 (cardsReady() 후 사용 권장).
  */
 export function getOval(key) {
-  const ck = `oval:${key}`;
-  let t = cache.get(ck);
+  const t = cache.get(`oval:${key}`);
   if (t) return t;
-  const src = getTexture(key).source.resource;
-  const w = src.width, h = src.height;
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  const ctx = c.getContext('2d');
-  ctx.beginPath(); ctx.ellipse(w / 2, h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); ctx.clip();
-  ctx.drawImage(src, 0, 0, w, h);
-  t = Texture.from(c);
-  cache.set(ck, t);
-  return t;
+  if (!placeholder) {
+    const [w, h] = NORMALIZE.card;
+    placeholder = Texture.from(Object.assign(document.createElement('canvas'), { width: w, height: h }));
+  }
+  return placeholder;
 }
+let placeholder = null;
 
-/** 캐시된 텍스처 반환 */
+/** 캐시된 텍스처 반환. card:/portrait: 키는 사각형을 보관하지 않으므로 타원 텍스처를 돌려준다 */
 export function getTexture(key) {
-  const t = cache.get(key);
+  const t = cache.get(key) ?? cache.get(`oval:${key}`);
   if (!t) throw new Error(`Texture not loaded: ${key}`);
   return t;
 }

@@ -203,7 +203,14 @@ export function makeCameo(texKey, r, ring = C.gold) {
 
 /** 짧은 안내 토스트 */
 export function toast(parent, str, y = 1300) {
+  // 부모당 토스트는 하나만: 같은 문구면 무시, 다른 문구면 이전 것을 바로 치운다
+  const cur = parent._toast;
+  if (cur && !cur.c.destroyed) {
+    if (cur.str === str) return;
+    cur.c.destroy({ children: true });
+  }
   const c = new Container();
+  parent._toast = { c, str };
   const t = makeText(str, { size: 32, bold: true, fill: C.goldLight });
   const w = Math.max(360, t.width + 70);
   c.addChild(darkPlate(w, 76, 38, 0.9), t);
@@ -213,5 +220,5 @@ export function toast(parent, str, y = 1300) {
   tween(200, (_t, e) => { c.alpha = e; c.y = y + 20 * (1 - e); }, ease.outCubic)
     .then(() => new Promise((r) => setTimeout(r, 1300)))
     .then(() => tween(300, (_t, e) => { c.alpha = 1 - e; }))
-    .then(() => c.destroy({ children: true }));
+    .then(() => { if (!c.destroyed) c.destroy({ children: true }); });
 }
