@@ -1,6 +1,7 @@
 # 7 Princess Match — 앱 전환 계획 (Android APK · Steam 가로형)
 
 > 2026-12-17 · 기준: `claude/gifted-hopper-a0926h` (14일 런) · 상태: **계획안. 결정 대기 항목은 §6**
+> **진행 (2026-12-17)**: 0-1~0-5 완료 · A1~A6, A8(설정), A9 완료 — gradle 빌드·실기기 확인은 사용자 PC/CI 필요 (`docs/ANDROID.md`) · Android 폴더는 `platforms/android` 대신 Capacitor 기본 `android/` 사용 · 다음: B1·B2
 > 카드 이미지는 사용자가 별도로 수정 중 → 이 계획의 에셋 작업은 그 결과물을 받은 뒤 진행.
 
 ---

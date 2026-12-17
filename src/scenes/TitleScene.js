@@ -5,6 +5,7 @@ import { FINAL_DAY } from '../logic/run.js';
 import { getTexture, getEmblem, cardsReady } from '../assets/AssetLoader.js';
 import { kwLabel } from '../data/keywords.js';
 import { sfx } from '../core/sfx.js';
+import { storage } from '../core/storage.js';
 import { C } from '../view/theme.js';
 import { makeText, makeButton, makePanel, makeRibbon, makeCameo, fitText, shadeNum } from '../view/ui.js';
 import { ClockDial, dayAngle } from '../view/ClockDial.js';
@@ -60,8 +61,7 @@ export class TitleScene {
     this.startBtn.position.set(540, 1720);
     c.addChild(this.startBtn);
 
-    let rec = {};
-    try { rec = JSON.parse(localStorage.getItem('7pm.best14') || '{}'); } catch { /* 무시 */ }
+    const rec = storage.getJSON('7pm.best14', {});
     const best = makeText(rec.bestDay ? `최고 기록 · ${rec.bestDay}일차 · 대관식 ${rec.victories ?? 0}회` : '시곗바늘이 자정을 가리키면, 왕관의 주인이 정해진다', { size: 24, fill: C.cream });
     best.alpha = 0.8;
     best.position.set(540, 1850);

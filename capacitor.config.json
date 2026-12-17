@@ -1,0 +1,16 @@
+{
+  "appId": "com.sevenprincess.match",
+  "appName": "7 Princess Match",
+  "webDir": "dist",
+  "backgroundColor": "#07030c",
+  "android": {
+    "backgroundColor": "#07030c"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css",
+      "style": "DARK",
+      "hidden": true
+    }
+  }
+}

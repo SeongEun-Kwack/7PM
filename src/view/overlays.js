@@ -14,8 +14,25 @@ import { getEmblem } from '../assets/AssetLoader.js';
 import { tween, tweenTo, wait, ease } from './tween.js';
 import { Sprite } from 'pixi.js';
 
-/** 반투명 배경 + 페이드 인. close() 로 페이드 아웃 후 제거 */
-export function modal(layer, { dim = 0.78, tapClose = false, peek = false } = {}) {
+// 열려 있는 모달 스택 (안드로이드 뒤로가기용). 닫는 중/파괴된 항목은 조회 때 걸러낸다.
+const openModals = [];
+
+/**
+ * 뒤로가기 처리: 열린 모달이 있으면 true(처리됨). 맨 위 모달이 backClose 를 가졌으면 그것을 실행한다.
+ * 선택지(보상·칙령 등)처럼 backClose 가 없는 모달은 닫지 않고 무시만 한다.
+ */
+export function handleModalBack() {
+  for (let i = openModals.length - 1; i >= 0; i--) {
+    const m = openModals[i];
+    if (m.destroyed || m.closing) { openModals.splice(i, 1); continue; }
+    m.backClose?.();
+    return true;
+  }
+  return false;
+}
+
+/** 반투명 배경 + 페이드 인. close() 로 페이드 아웃 후 제거. backClose: 뒤로가기로 닫을 때 부를 함수(생략 시 tapClose 면 close) */
+export function modal(layer, { dim = 0.78, tapClose = false, peek = false, backClose } = {}) {
   const m = new Container();
   const bg = new Graphics().rect(0, 0, 1080, 1920).fill({ color: 0x0a0410, alpha: dim });
   bg.eventMode = 'static';
@@ -32,6 +49,8 @@ export function modal(layer, { dim = 0.78, tapClose = false, peek = false } = {}
     return m._closing;
   };
   if (tapClose) bg.on('pointertap', () => m.close());
+  m.backClose = backClose ?? (tapClose ? () => m.close() : null);
+  openModals.push(m);
   m.bg = bg;
   if (peek) addPeek(m);
   return m;

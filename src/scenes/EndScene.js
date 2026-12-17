@@ -3,6 +3,7 @@ import { Container, Sprite } from 'pixi.js';
 import { getTexture } from '../assets/AssetLoader.js';
 import { format } from '../core/bignum.js';
 import { sfx } from '../core/sfx.js';
+import { storage } from '../core/storage.js';
 import { PRINCESS_BY_ID } from '../data/princesses.js';
 import { FINAL_DAY } from '../logic/run.js';
 import { C } from '../view/theme.js';
@@ -54,8 +55,7 @@ export class EndScene {
       b.position.set(880, 965 + i * 60);
       c.addChild(a, b);
     });
-    let rec = {};
-    try { rec = JSON.parse(localStorage.getItem('7pm.best14') || '{}'); } catch { /* 무시 */ }
+    const rec = storage.getJSON('7pm.best14', {});
     const best = makeText(`최고 기록 ${rec.bestDay ?? run.day}일차 · 대관식 ${rec.victories ?? 0}회`, { size: 26, fill: C.cream });
     best.position.set(540, 1520);
     c.addChild(best);

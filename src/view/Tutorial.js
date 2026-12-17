@@ -2,6 +2,7 @@
 // 바깥을 눌러도 닫히지 않음. 좌우 스와이프 · 이전/다음/닫기 버튼 · 쪽 점. 아래 게임 입력은 모달 배경이 막는다.
 import { Container, Graphics } from 'pixi.js';
 import { sfx } from '../core/sfx.js';
+import { storage } from '../core/storage.js';
 import { KEYWORDS } from '../data/keywords.js';
 import { FINAL_DAY } from '../logic/run.js';
 import { C } from './theme.js';
@@ -10,21 +11,19 @@ import { CardView, CH, MEDALS } from './CardView.js';
 import { modal } from './overlays.js';
 import { tween, ease } from './tween.js';
 
-// ---- 한 번만 보여주는 플래그 (localStorage, 실패해도 무시) -----------------------
+// ---- 한 번만 보여주는 플래그 (storage) -----------------------
 
 /** 처음 호출하면 true 를 돌려주고 기록한다. 이후엔 false. */
 export function once(key) {
-  try {
-    if (localStorage.getItem(`spm.${key}`)) return false;
-    localStorage.setItem(`spm.${key}`, '1');
-  } catch { /* 저장소 사용 불가: 매번 보여줌 */ }
+  if (storage.get(`spm.${key}`)) return false;
+  storage.set(`spm.${key}`, '1');
   return true;
 }
 
 const HIDE_KEY = 'spm.tutorialHide';
-/** "다시 보지 않기" 상태 (localStorage, 실패해도 무시) */
-export function tutorialHidden() { try { return localStorage.getItem(HIDE_KEY) === '1'; } catch { return false; } }
-function setTutorialHidden(on) { try { if (on) localStorage.setItem(HIDE_KEY, '1'); else localStorage.removeItem(HIDE_KEY); } catch { /* 무시 */ } }
+/** "다시 보지 않기" 상태 (storage) */
+export function tutorialHidden() { return storage.get(HIDE_KEY) === '1'; }
+function setTutorialHidden(on) { if (on) storage.set(HIDE_KEY, '1'); else storage.remove(HIDE_KEY); }
 
 const PAGE_TITLES = ['카드 읽는 법', '하루의 흐름', '보드 & 레벨업', '전투 & 하트', '키워드 사전'];
 const PX = 540, PY = 950, PW = 980, PH = 1560;        // 패널 중심/크기
@@ -329,7 +328,7 @@ const PAGES = [page1, page2, page3, page4, page5];
  */
 export function showTutorial(layer, { startPage = 0, cards, auto = false } = {}) {
   return new Promise((resolve) => {
-    const m = modal(layer, { dim: 0.88 });
+    const m = modal(layer, { dim: 0.88, backClose: () => { if (closing) return; closing = true; m.close().then(resolve); } });
     m.label = 'tutorial';
     m.eventMode = 'static';
     const panel = makePanel(PW, PH);

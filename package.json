@@ -1,0 +1,26 @@
+{
+  "name": "seven-princess-match",
+  "version": "0.6.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "serve": "python3 -m http.server 8765",
+    "test": "node --test tests/*.test.js",
+    "sim": "node tests/sim.js 300",
+    "e2e": "node tests/e2e.mjs",
+    "build:web": "bash scripts/build-web.sh web",
+    "build:app": "bash scripts/build-web.sh app",
+    "cap:sync": "npm run build:app && npx cap sync android",
+    "android:debug": "npm run cap:sync && cd android && ./gradlew assembleDebug",
+    "android:release": "npm run cap:sync && cd android && ./gradlew bundleRelease"
+  },
+  "dependencies": {
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.7.1",
+    "@capacitor/preferences": "8.0.1"
+  },
+  "devDependencies": {
+    "@capacitor/android": "8.7.1",
+    "@capacitor/cli": "8.7.1"
+  }
+}

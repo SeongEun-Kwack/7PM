@@ -1,0 +1,19 @@
+node_modules/
+dist/
+screenshots/
+tests/out/
+*.log
+.DS_Store
+
+# Android (Capacitor) — android/.gitignore 도 별도로 생성/관리됨
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/app/src/main/res/xml/config.xml
+android/capacitor-cordova-android-plugins/
+*.jks
+*.keystore

@@ -1,4 +1,5 @@
 // 부트스트랩: Pixi Application, 1080x1920 논리 스테이지 레터박스, 씬 등록
+import './platform/native.js'; // 반드시 첫 import: 저장소 백엔드를 initStorage 전에 등록 (브라우저에서는 no-op)
 import { Application, Container, Graphics } from 'pixi.js';
 import { SceneManager } from './core/SceneManager.js';
 import { BootScene } from './scenes/BootScene.js';
@@ -6,11 +7,15 @@ import { TitleScene } from './scenes/TitleScene.js';
 import { RunScene } from './scenes/RunScene.js';
 import { EndScene } from './scenes/EndScene.js';
 import { tweenConfig } from './view/tween.js';
+import { initStorage } from './core/storage.js';
+import { handleModalBack } from './view/overlays.js';
+import { initLifecycle, pauseGame, resumeGame } from './core/lifecycle.js';
 
 export const STAGE_W = 1080;
 export const STAGE_H = 1920;
 
 async function main() {
+  await initStorage(); // 저장 데이터를 캐시로 읽어온 뒤 씬 시작
   const app = new Application();
   await app.init({
     resizeTo: window,
@@ -52,6 +57,14 @@ async function main() {
     app, scenes, tweenConfig,
     toScreen: (x, y) => ({ x: root.x + x * root.scale.x, y: root.y + y * root.scale.y }),
   };
+
+  // 일시정지/재개: 탭 숨김 + 네이티브 셸(Capacitor/Electron)에서 직접 호출
+  initLifecycle(app);
+  document.addEventListener('visibilitychange', () => (document.hidden ? pauseGame('hidden') : resumeGame('hidden')));
+  window.__7pmLifecycle = { pauseGame, resumeGame };
+
+  // 뒤로가기(안드로이드): 모달 닫기 → 씬 처리(런: 타이틀 확인) → false 면 네이티브 셸이 앱을 내린다
+  window.__7pmBack = () => handleModalBack() || (scenes.current?.onBack?.() ?? false);
 
   await scenes.go('boot');
 }

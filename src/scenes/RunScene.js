@@ -7,9 +7,10 @@ import { EVENT_INFO } from '../data/events.js';
 import { Run, FINAL_DAY } from '../logic/run.js';
 import { buildSide, starsOf, isTurret } from '../logic/stats.js';
 import { sfx } from '../core/sfx.js';
+import { storage } from '../core/storage.js';
 import { format } from '../core/bignum.js';
 import { C } from '../view/theme.js';
-import { makeText, makeButton, makeRibbon, makeCameo, darkPlate, icon, toast, fitText } from '../view/ui.js';
+import { makeText, makePanel, makeButton, makeRibbon, makeCameo, darkPlate, icon, toast, fitText } from '../view/ui.js';
 import { Fx } from '../view/fx.js';
 import { Hud } from '../view/Hud.js';
 import { BoardView, slotPos, LAYOUT } from '../view/BoardView.js';
@@ -26,14 +27,21 @@ const DISCARD = { x: 150, y: BOTTOM_Y, w: 240, h: 150 };
 const DECK = { x: 950, y: BOTTOM_Y };
 const SPEED_KEY = '7pm.speed';
 const RUSH = 5; // 아침 연출 탭 빨리감기 배속
-let battleSpeed = loadSpeed(); // 전투 배속 (localStorage 에 저장)
+let battleSpeed = null; // 전투 배속 (storage 에 저장, 첫 사용 때 읽음 — initStorage 이후)
 
 function loadSpeed() {
-  try { const v = Number(localStorage.getItem(SPEED_KEY)); return [1, 2, 4].includes(v) ? v : 1; } catch { return 1; }
+  const v = Number(storage.get(SPEED_KEY));
+  return [1, 2, 4].includes(v) ? v : 1;
 }
 
 /** 배속을 매 프레임 따르는 대기 (빨리감기 중 남은 대기도 바로 줄어든다) */
 const introWait = (ms) => tween(ms, () => {}, ease.linear);
+
+/** ?seed=123 : 런 시드 고정 (버그 재현·e2e 기준 스크린샷용) */
+function urlSeed() {
+  const v = new URLSearchParams(globalThis.location?.search ?? '').get('seed');
+  return v != null && /^\d+$/.test(v) ? Number(v) : null;
+}
 
 export class RunScene {
   constructor(mgr) {
@@ -44,7 +52,7 @@ export class RunScene {
   }
 
   async enter({ princessId, run } = {}) {
-    this.run = run ?? new Run({ princessId, cards: this.mgr.data.cards, seed: (Math.random() * 1e9) | 0 });
+    this.run = run ?? new Run({ princessId, cards: this.mgr.data.cards, seed: urlSeed() ?? ((Math.random() * 1e9) | 0) });
     this.build();
     this.refreshBoard();
     this.syncHand(false);
@@ -190,6 +198,7 @@ export class RunScene {
     const bb = (this.battleBar = new Container());
     this.roundText = makeText('', { size: 52, bold: true, fill: C.goldLight, title: false });
     this.roundText.position.set(540, 1560);
+    battleSpeed ??= loadSpeed();
     this.speedBtn = makeButton(`×${battleSpeed}`, { width: 220, height: 110, size: 44, onTap: () => this.cycleSpeed() });
     this.speedBtn.position.set(330, BOTTOM_Y);
     this.skipBtn = makeButton('건너뛰기', { width: 300, height: 110, size: 38, onTap: () => this.skipBattle() });
@@ -299,6 +308,25 @@ export class RunScene {
     if (this.rushing || !this.rushHit.visible) return;
     this.rushing = true;
     this.setIntro(true);
+  }
+
+  /** 안드로이드 뒤로가기(모달이 없을 때): 타이틀 복귀 확인 창. 항상 처리됨(true) */
+  onBack() {
+    if (this.exitAsking) return true;
+    this.exitAsking = true;
+    const done = () => { this.exitAsking = false; };
+    const m = modal(this.overlay, { dim: 0.85, backClose: () => { m.close(); done(); } });
+    const panel = makePanel(820, 560);
+    panel.position.set(540, 940);
+    const t = makeText('타이틀로 돌아갈까요?', { size: 54, bold: true, fill: C.ink });
+    t.position.set(540, 810);
+    const sub = makeText('진행 중인 판은 저장되지 않아요.', { size: 36, fill: C.ink });
+    sub.position.set(540, 910);
+    const no = makeButton('아니오', { width: 320, height: 112, size: 42, dark: true, onTap: () => { m.close(); done(); } });
+    const yes = makeButton('예', { width: 320, height: 112, size: 42, onTap: () => { m.close(); this.mgr.go('title'); } });
+    no.position.set(540 - 190, 1090); yes.position.set(540 + 190, 1090);
+    m.addChild(panel, t, sub, no, yes);
+    return true;
   }
 
   /** 도움말 모달 (전투 중에는 열지 않음) */
@@ -856,7 +884,7 @@ export class RunScene {
     battleSpeed = battleSpeed === 1 ? 2 : battleSpeed === 2 ? 4 : 1;
     this.speedBtn.setLabel(`×${battleSpeed}`);
     tweenConfig.battle = battleSpeed;
-    try { localStorage.setItem(SPEED_KEY, String(battleSpeed)); } catch { /* 저장소 사용 불가 */ }
+    storage.set(SPEED_KEY, String(battleSpeed));
   }
 
   /** 건너뛰기: 한 번 누르면 배속·건너뛰기 버튼 모두 잠근다 */
@@ -1034,18 +1062,18 @@ export class RunScene {
     await Promise.all([a, this.say(l, 'lose', 1000)]);
   }
 
-  /** 최고 기록 저장 (localStorage) */
+  /** 최고 기록 저장 (storage) */
   saveRecord(victory, progressOnly = false) {
-    try {
+    {
       const key = '7pm.best14'; // 14일 런 기록 (21일 시절 기록과 분리)
-      const rec = JSON.parse(localStorage.getItem(key) || '{}');
+      const rec = storage.getJSON(key, {});
       rec.bestDay = Math.max(rec.bestDay ?? 0, this.run.day);
       rec.byPrincess = rec.byPrincess ?? {};
       const p = (rec.byPrincess[this.run.princess.id] ??= { wins: 0, bestDay: 0 });
       p.bestDay = Math.max(p.bestDay, this.run.day);
       if (victory && !progressOnly) { rec.victories = (rec.victories ?? 0) + 1; p.wins++; }
       rec.bestHit = Math.max(rec.bestHit ?? 0, this.run.stats.bestHit);
-      localStorage.setItem(key, JSON.stringify(rec));
-    } catch { /* 저장소 사용 불가 */ }
+      storage.setJSON(key, rec);
+    }
   }
 }
