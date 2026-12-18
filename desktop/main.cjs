@@ -51,6 +51,7 @@ function saveSettings(win) {
 }
 
 // ---- Steam --------------------------------------------------------------
+const WINDOW_PRESETS = [[1280, 720], [1600, 900], [1920, 1080]];
 let steam = null;
 function initSteam() {
   try {
@@ -136,6 +137,29 @@ app.whenReady().then(() => {
     if (value === null) delete d[key]; else d[key] = String(value);
     clearTimeout(saveTimer); saveTimer = setTimeout(flushSave, 300);
     return true;
+  });
+  // 설정 메뉴: 전체화면 · 창 크기 프리셋 (허용된 값만 처리, settings.json 에 저장)
+  const winOf = (e) => BrowserWindow.fromWebContents(e.sender);
+  const stateOf = (win) => { const [w, h] = win.getContentSize(); return { fullscreen: win.isFullScreen(), width: w, height: h }; };
+  ipcMain.handle('desktop:getWindowState', (e) => { const win = winOf(e); return win ? stateOf(win) : null; });
+  ipcMain.handle('desktop:setFullScreen', (e, on) => {
+    const win = winOf(e);
+    if (!win || typeof on !== 'boolean') return null;
+    win.setFullScreen(on);
+    settings.fullscreen = on;
+    try { writeJSONAtomic(settingsFile, settings); } catch { /* 무시 */ }
+    return { ...stateOf(win), fullscreen: on };
+  });
+  ipcMain.handle('desktop:setWindowSize', (e, w, h) => {
+    const win = winOf(e);
+    if (!win || !WINDOW_PRESETS.some(([pw, ph]) => pw === w && ph === h)) return null;
+    if (win.isFullScreen()) win.setFullScreen(false);
+    if (win.isMaximized()) win.unmaximize();
+    win.setContentSize(w, h);
+    win.center();
+    settings.fullscreen = false;
+    saveSettings(win);
+    return stateOf(win);
   });
   ipcMain.handle('steam:unlock', (_e, id) => {
     try { return !!(steam && typeof id === 'string' && steam.achievement.activate(id)); } catch { return false; }

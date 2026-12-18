@@ -2,6 +2,9 @@
 import { storage } from './storage.js';
 let ctx = null, master = null, noiseBuf = null;
 let muted = null; // 첫 사용 때 storage 에서 읽음 (initStorage 이후)
+let volume = null; // 0..1 (기본 1), 첫 사용 때 읽음
+const BASE_GAIN = 0.45;
+const gainNow = () => (isMuted() ? 0 : BASE_GAIN * getVolume());
 
 export function initAudio() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -9,7 +12,7 @@ export function initAudio() {
   if (!AC) return;
   ctx = new AC();
   master = ctx.createGain();
-  master.gain.value = isMuted() ? 0 : 0.45;
+  master.gain.value = gainNow();
   master.connect(ctx.destination);
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
@@ -30,7 +33,21 @@ export const isMuted = () => (muted ??= storage.get('7pm.muted') === '1');
 export function setMuted(m) {
   muted = m;
   storage.set('7pm.muted', m ? '1' : '0');
-  if (master) master.gain.value = m ? 0 : 0.45;
+  if (master) master.gain.value = gainNow();
+}
+
+/** 효과음 음량 0..1 ('7pm.volume' 에 0~100 정수로 저장) */
+export function getVolume() {
+  if (volume == null) {
+    const n = Number(storage.get('7pm.volume'));
+    volume = storage.get('7pm.volume') != null && Number.isFinite(n) ? Math.min(1, Math.max(0, n / 100)) : 1;
+  }
+  return volume;
+}
+export function setVolume(v) {
+  volume = Math.min(1, Math.max(0, v));
+  storage.set('7pm.volume', String(Math.round(volume * 100)));
+  if (master) master.gain.value = gainNow();
 }
 
 /** 단음: 주파수 f(Hz), 길이 dur(s) */

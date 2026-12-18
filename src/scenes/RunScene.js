@@ -9,6 +9,7 @@ import { buildSide, starsOf, isTurret } from '../logic/stats.js';
 import { unlock } from '../platform/achievements.js';
 import { sfx } from '../core/sfx.js';
 import { storage } from '../core/storage.js';
+import { getBattleSpeed, setBattleSpeed, onBattleSpeedChange } from '../core/prefs.js';
 import { format } from '../core/bignum.js';
 import { C } from '../view/theme.js';
 import { makeText, makePanel, makeButton, makeRibbon, makeCameo, darkPlate, icon, toast, fitText } from '../view/ui.js';
@@ -21,6 +22,7 @@ import { CombatPlayer, SecondHand } from '../view/CombatPlayer.js';
 import { showInspect, showBanner, chooseCard, chooseOption, showShop, showClock, modal } from '../view/overlays.js';
 import { tween, tweenTo, tweenConfig, wait, ease } from '../view/tween.js';
 import { showTutorial, tutorialHidden, once } from '../view/Tutorial.js';
+import { openSettings } from '../view/Settings.js';
 import { Dialogue } from '../view/SpeechBubble.js';
 import { pickLine } from '../data/lines.js';
 
@@ -64,14 +66,7 @@ const L_LANDSCAPE = {
 let L = L_PORTRAIT;
 let DISCARD = L.discard;
 let DECK = L.deck;
-const SPEED_KEY = '7pm.speed';
 const RUSH = 5; // 아침 연출 탭 빨리감기 배속
-let battleSpeed = null; // 전투 배속 (storage 에 저장, 첫 사용 때 읽음 — initStorage 이후)
-
-function loadSpeed() {
-  const v = Number(storage.get(SPEED_KEY));
-  return [1, 2, 4].includes(v) ? v : 1;
-}
 
 /** 배속을 매 프레임 따르는 대기 (빨리감기 중 남은 대기도 바로 줄어든다) */
 const introWait = (ms) => tween(ms, () => {}, ease.linear);
@@ -101,7 +96,7 @@ export class RunScene {
     await this.nextDay();
   }
 
-  exit() { this.fx?.destroy(); tweenConfig.battle = 1; this.talk?.finishTyping(false); }
+  exit() { this.offSpeed?.(); this.fx?.destroy(); tweenConfig.battle = 1; this.talk?.finishTyping(false); }
 
   // ---- 화면 구성 ------------------------------------------------------------
 
@@ -160,7 +155,7 @@ export class RunScene {
     hit.on('pointertap', (e) => this.onBoardTap(this.toStage(e.global)));
     this.world.addChildAt(hit, 0);
 
-    this.hud = new Hud(this.run, this.fx, { onHelp: () => this.openHelp(), toFx: (p) => this.bp(p) });
+    this.hud = new Hud(this.run, this.fx, { onHelp: () => this.openHelp(), onSettings: () => openSettings(this.overlay, { inRun: true }), toFx: (p) => this.bp(p) });
     this.ui.addChild(this.hud);
     this.buildBottom();
   }
@@ -272,9 +267,14 @@ export class RunScene {
     const bb = (this.battleBar = new Container());
     this.roundText = makeText('', { size: 52, bold: true, fill: C.goldLight, title: false });
     this.roundText.position.set(L.round.x, L.round.y);
-    battleSpeed ??= loadSpeed();
-    this.speedBtn = makeButton(`×${battleSpeed}`, { width: L.speed.w, height: L.speed.h, size: 44, onTap: () => this.cycleSpeed() });
+    this.speedBtn = makeButton(`×${getBattleSpeed()}`, { width: L.speed.w, height: L.speed.h, size: 44, onTap: () => this.cycleSpeed() });
     this.speedBtn.position.set(L.speed.x, L.speed.y);
+    // 배속은 prefs 가 보관: 버튼 탭·설정 메뉴 어느 쪽으로 바꿔도 라벨과 (전투 중이면) 재생 배속이 따라간다
+    this.offSpeed?.();
+    this.offSpeed = onBattleSpeedChange((v) => {
+      this.speedBtn.setLabel(`×${v}`);
+      if (this.player && !this.player.skip) tweenConfig.battle = v;
+    });
     this.skipBtn = makeButton('건너뛰기', { width: L.skip.w, height: L.skip.h, size: 38, onTap: () => this.skipBattle() });
     this.skipBtn.position.set(L.skip.x, L.skip.y);
     const sl = makeText('전투 배속', { size: 24, fill: C.cream }); sl.position.set(L.speedLabel.x, L.speedLabel.y);
@@ -983,10 +983,8 @@ export class RunScene {
 
   cycleSpeed() {
     if (!this.player || this.player.skip) return; // 전투 재생 중에만 (끝 대사·배너 연출 배속은 건드리지 않음)
-    battleSpeed = battleSpeed === 1 ? 2 : battleSpeed === 2 ? 4 : 1;
-    this.speedBtn.setLabel(`×${battleSpeed}`);
-    tweenConfig.battle = battleSpeed;
-    storage.set(SPEED_KEY, String(battleSpeed));
+    const cur = getBattleSpeed();
+    setBattleSpeed(cur === 1 ? 2 : cur === 2 ? 4 : 1); // 리스너(onEnter)가 라벨·tweenConfig 갱신
   }
 
   /** 건너뛰기: 한 번 누르면 배속·건너뛰기 버튼 모두 잠근다 */
@@ -1043,8 +1041,8 @@ export class RunScene {
         views.set(v.uid, v);
       }
     }
-    tweenConfig.battle = battleSpeed;
-    this.speedBtn.setLabel(`×${battleSpeed}`);
+    tweenConfig.battle = getBattleSpeed();
+    this.speedBtn.setLabel(`×${getBattleSpeed()}`);
     this.setBattleButtons(true);
     this.player = new CombatPlayer({
       views, fx: this.fx, hand: this.hand2, cardLayer: this.board.cardLayer,
@@ -1066,7 +1064,7 @@ export class RunScene {
     this.setBattleButtons(false); // 끝 대사·배너 동안은 눌러도 소용없으니 잠근다
 
     // 끝 대사 → (끝나면) 배너 / 패배 팝업 / 하트 / 보상. 건너뛰기 후에도 잠깐은 보이게 배속을 낮춘다.
-    tweenConfig.battle = skipped ? 2 : battleSpeed;
+    tweenConfig.battle = skipped ? 2 : getBattleSpeed();
     await this.talk.flush();
     await this.endLines(end);
     tweenConfig.battle = 1;

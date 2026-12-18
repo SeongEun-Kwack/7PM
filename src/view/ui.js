@@ -162,6 +162,13 @@ export function drawIcon(g, kind, s, color) {
       g.roundRect(-k * 0.5, k * 0.28, k, k * 0.16, k * 0.06).fill({ color: C.gold }).stroke({ color: 0x30241a, width: s * 0.04 });
       g.rect(-k * 0.08, k * 0.44, k * 0.16, k * 0.4).fill({ color: C.goldDark });
       break;
+    case 'gear': { // 톱니바퀴 (설정)
+      const pts = [];
+      for (let i = 0; i < 32; i++) { const a = (i / 32) * Math.PI * 2 - Math.PI / 32, r = (i >> 1) % 2 === 0 ? k : k * 0.78; pts.push(Math.cos(a) * r, Math.sin(a) * r); }
+      g.poly(pts).fill({ color: color ?? C.goldLight });
+      g.circle(0, 0, k * 0.34).cut();
+      break;
+    }
     case 'clock':
       g.circle(0, 0, k).fill({ color: color ?? C.ivory }).stroke({ color: C.goldDark, width: s * 0.08 });
       g.moveTo(0, 0).lineTo(0, -k * 0.7).stroke({ color: C.ink, width: s * 0.09 });

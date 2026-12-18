@@ -1,7 +1,7 @@
-// 상단 HUD: 내 공주 카메오 · 하트 7 · 골드 · 도움말 · 음소거 · 일차 시계
+// 상단 HUD: 내 공주 카메오 · 하트 7 · 골드 · 도움말 · 설정 · 일차 시계
 import { Container, Graphics } from 'pixi.js';
 import { format } from '../core/bignum.js';
-import { sfx, isMuted, setMuted } from '../core/sfx.js';
+import { sfx } from '../core/sfx.js';
 import { FINAL_DAY } from '../logic/run.js';
 import { C } from './theme.js';
 import { makeText, makeCameo, icon, drawIcon } from './ui.js';
@@ -10,7 +10,7 @@ import { tween, ease } from './tween.js';
 import { STAGE } from './layout.js';
 
 export class Hud extends Container {
-  constructor(run, fx, { onHelp, toFx = (p) => p } = {}) {
+  constructor(run, fx, { onHelp, onSettings, toFx = (p) => p } = {}) {
     super();
     this.run = run;
     this.fx = fx;
@@ -42,29 +42,23 @@ export class Hud extends Container {
     this.gold = run.gold;
     this.addChild(this.coin, this.goldText);
 
-    // 우측 묶음(? · 음소거 · 일차 · 시계): 가로에서는 스테이지 오른쪽 끝으로 붙인다 (세로는 오프셋 0)
+    // 우측 묶음(? · ⚙ · 일차 · 시계): 가로에서는 스테이지 오른쪽 끝으로 붙인다 (세로는 오프셋 0)
     const right = new Container();
     right.position.set(STAGE.w - 1080, 0);
     this.addChild(right);
 
-    // 음소거
-    const mute = new Container();
-    mute.position.set(745, 62);
-    const mg = new Graphics();
-    const paintMute = () => {
-      mg.clear().circle(0, 0, 30).fill({ color: C.wineDeep }).stroke({ color: C.gold, width: 2 });
-      drawIcon(mg, 'speaker', 34, C.goldLight);
-      if (isMuted()) mg.moveTo(6, -9).lineTo(20, 9).moveTo(20, -9).lineTo(6, 9).stroke({ color: C.rose, width: 4 });
-      else { mg.arc(4, 0, 9, -0.8, 0.8).stroke({ color: C.goldLight, width: 3 }); mg.arc(4, 0, 16, -0.8, 0.8).stroke({ color: C.goldLight, width: 3 }); }
-    };
-    paintMute();
-    mute.addChild(mg);
-    mute.eventMode = 'static'; mute.cursor = 'pointer';
-    mute.hitArea = { contains: (x, y) => x * x + y * y < 40 * 40 };
-    mute.on('pointertap', () => { setMuted(!isMuted()); paintMute(); sfx.click(); });
-    right.addChild(mute);
+    // 설정 ⚙ (음소거는 설정 메뉴로 이동). 전투 중에도 열 수 있다
+    const gear = new Container();
+    gear.position.set(745, 62);
+    const gg = new Graphics().circle(0, 0, 30).fill({ color: C.wineDeep }).stroke({ color: C.gold, width: 2 });
+    drawIcon(gg, 'gear', 40, C.goldLight);
+    gear.addChild(gg);
+    gear.eventMode = 'static'; gear.cursor = 'pointer';
+    gear.hitArea = { contains: (x, y) => x * x + y * y < 44 * 44 };
+    gear.on('pointertap', () => { sfx.click(); onSettings?.(); });
+    right.addChild(gear);
 
-    // 도움말 '?' (음소거 왼쪽). 전투 중에는 setHelpEnabled(false)
+    // 도움말 '?' (⚙ 왼쪽). 전투 중에는 setHelpEnabled(false)
     const help = (this.helpBtn = new Container());
     help.position.set(665, 62);
     const hg = new Graphics().circle(0, 0, 30).fill({ color: C.wineDeep }).stroke({ color: C.gold, width: 2 });

@@ -1,7 +1,10 @@
+import { storage } from '../core/storage.js';
 // 레이아웃 프로필: 세로(1080x1920, 모바일) / 가로(1920x1080, Steam·태블릿)
 // - 방향은 시작할 때 한 번 정한다 (?layout=portrait|landscape 로 강제 가능). 실행 중 회전 전환은 아직 없음.
 // - 기존 화면은 세로 좌표(PW x PH)로 저작돼 있다. 가로 전용 배치가 없는 화면은 fitPortrait 로 세로 좌표계를 가로 스테이지 안에 축소 배치한다.
 // - 새 좌표는 pick(세로값, 가로값) 또는 씬별 L 표로 관리한다.
+
+export const LAYOUT_KEY = '7pm.layout';
 
 /** 세로 저작 기준 크기 */
 export const PW = 1080;
@@ -14,7 +17,10 @@ export const STAGE = { w: PW, h: PH, landscape: false };
 export function initLayout(win = globalThis) {
   const q = new URLSearchParams(win.location?.search ?? '').get('layout');
   const w = win.innerWidth || PW, h = win.innerHeight || PH;
-  const landscape = q === 'landscape' ? true : q === 'portrait' ? false : w / h >= 1.2;
+  // 설정의 '화면 방향'('7pm.layout': auto|landscape|portrait). 쿼리가 우선, 안드로이드(세로 고정)에서는 무시
+  const pref = win.Capacitor?.isNativePlatform?.() ? 'auto' : storage.get(LAYOUT_KEY);
+  const mode = q === 'landscape' || q === 'portrait' ? q : pref;
+  const landscape = mode === 'landscape' ? true : mode === 'portrait' ? false : w / h >= 1.2;
   STAGE.landscape = landscape;
   STAGE.w = landscape ? PH : PW;
   STAGE.h = landscape ? PW : PH;

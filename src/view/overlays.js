@@ -21,6 +21,11 @@ const openModals = [];
 /** 스테이지 가로 중앙 (세로 540 / 가로 960) */
 const cx = () => STAGE.w / 2;
 
+/** 이 레이어에 열려 있는(닫는 중이 아닌) 모달이 있는가 */
+export function hasOpenModal(layer) {
+  return openModals.some((m) => !m.destroyed && !m.closing && m.parent === layer);
+}
+
 /**
  * 뒤로가기 처리: 열린 모달이 있으면 true(처리됨). 맨 위 모달이 backClose 를 가졌으면 그것을 실행한다.
  * 선택지(보상·칙령 등)처럼 backClose 가 없는 모달은 닫지 않고 무시만 한다.
