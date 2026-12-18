@@ -5,6 +5,7 @@ import { makeText } from './ui.js';
 import { tween, tweenConfig, ease } from './tween.js';
 import { format } from '../core/bignum.js';
 import { getFxTexture } from '../assets/AssetLoader.js';
+import { STAGE } from './layout.js';
 
 // 파티클 텍스처 (캔버스로 1회 생성)
 const TEX = {};
@@ -51,9 +52,12 @@ export class Fx {
    * @param {Container} layer  효과가 그려질 레이어 (스테이지 좌표 1080x1920)
    * @param {Container} shakeTarget 흔들 대상(월드 컨테이너)
    */
-  constructor(layer, shakeTarget) {
+  constructor(layer, shakeTarget, { topLayer = layer, textBoost = 1 } = {}) {
     this.layer = layer;
+    this.topLayer = topLayer; // 전체 화면 번쩍임이 올라가는, 변환 없는 스테이지 좌표 레이어
+    this.textBoost = textBoost; // 레이어가 축소돼 있을 때 떠오르는 글자를 키우는 배율
     this.shakeTarget = shakeTarget;
+    this.shakeOrigin = { x: shakeTarget.x, y: shakeTarget.y }; // 흔들림이 끝나면 돌아갈 기준 위치
     this.parts = [];
     this.shakePower = 0;
     textures();
@@ -82,11 +86,11 @@ export class Fx {
     }
     // 화면 흔들림 (감쇠)
     if (this.shakePower > 0.3) {
-      this.shakeTarget.x = (Math.random() - 0.5) * this.shakePower;
-      this.shakeTarget.y = (Math.random() - 0.5) * this.shakePower;
+      this.shakeTarget.x = this.shakeOrigin.x + (Math.random() - 0.5) * this.shakePower;
+      this.shakeTarget.y = this.shakeOrigin.y + (Math.random() - 0.5) * this.shakePower;
       this.shakePower *= Math.pow(0.0008, dt);
     } else if (this.shakePower) {
-      this.shakePower = 0; this.shakeTarget.x = 0; this.shakeTarget.y = 0;
+      this.shakePower = 0; this.shakeTarget.x = this.shakeOrigin.x; this.shakeTarget.y = this.shakeOrigin.y;
     }
   }
 
@@ -142,7 +146,7 @@ export class Fx {
 
   /** 떠오르는 숫자/글자. big=0..1 크기 가중 */
   floatText(x, y, str, { color = 0xffffff, size = 52, stroke = 0x2a0a10, rise = 110, ms = 900, big = 0 } = {}) {
-    const t = makeText(str, { size: size * (1 + big * 0.9), bold: true, fill: color, stroke, strokeWidth: 8, title: /^[-+0-9.,KMBTa-z×]+$/.test(str) });
+    const t = makeText(str, { size: size * this.textBoost * (1 + big * 0.9), bold: true, fill: color, stroke, strokeWidth: 8, title: /^[-+0-9.,KMBTa-z×]+$/.test(str) });
     t.position.set(x, y);
     this.layer.addChild(t);
     const y0 = y;
@@ -206,9 +210,9 @@ export class Fx {
 
   /** 전체 화면 번쩍임 */
   flash(color = 0xffffff, alpha = 0.5, ms = 300) {
-    const g = new Graphics().rect(0, 0, 1080, 1920).fill({ color });
+    const g = new Graphics().rect(0, 0, STAGE.w, STAGE.h).fill({ color });
     g.alpha = alpha;
-    this.layer.addChild(g);
+    this.topLayer.addChild(g);
     return tween(ms, (_t, e) => { g.alpha = alpha * (1 - e); }).then(() => g.destroy());
   }
 }

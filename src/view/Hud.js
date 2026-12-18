@@ -7,16 +7,18 @@ import { C } from './theme.js';
 import { makeText, makeCameo, icon, drawIcon } from './ui.js';
 import { ClockDial } from './ClockDial.js';
 import { tween, ease } from './tween.js';
+import { STAGE } from './layout.js';
 
 export class Hud extends Container {
-  constructor(run, fx, { onHelp } = {}) {
+  constructor(run, fx, { onHelp, toFx = (p) => p } = {}) {
     super();
     this.run = run;
     this.fx = fx;
+    this.toFx = toFx; // HUD(스테이지) 좌표 → 효과 레이어 좌표
     const bar = new Graphics()
-      .rect(0, 0, 1080, 122).fill({ color: 0x12081a, alpha: 0.92 })
-      .rect(0, 118, 1080, 3).fill({ color: C.gold, alpha: 0.8 })
-      .rect(0, 123, 1080, 1).fill({ color: C.goldDark, alpha: 0.8 });
+      .rect(0, 0, STAGE.w, 122).fill({ color: 0x12081a, alpha: 0.92 })
+      .rect(0, 118, STAGE.w, 3).fill({ color: C.gold, alpha: 0.8 })
+      .rect(0, 123, STAGE.w, 1).fill({ color: C.goldDark, alpha: 0.8 });
     this.addChild(bar);
 
     this.cameo = makeCameo(`portrait:${run.princess.id}`, 40);
@@ -40,6 +42,11 @@ export class Hud extends Container {
     this.gold = run.gold;
     this.addChild(this.coin, this.goldText);
 
+    // 우측 묶음(? · 음소거 · 일차 · 시계): 가로에서는 스테이지 오른쪽 끝으로 붙인다 (세로는 오프셋 0)
+    const right = new Container();
+    right.position.set(STAGE.w - 1080, 0);
+    this.addChild(right);
+
     // 음소거
     const mute = new Container();
     mute.position.set(745, 62);
@@ -55,7 +62,7 @@ export class Hud extends Container {
     mute.eventMode = 'static'; mute.cursor = 'pointer';
     mute.hitArea = { contains: (x, y) => x * x + y * y < 40 * 40 };
     mute.on('pointertap', () => { setMuted(!isMuted()); paintMute(); sfx.click(); });
-    this.addChild(mute);
+    right.addChild(mute);
 
     // 도움말 '?' (음소거 왼쪽). 전투 중에는 setHelpEnabled(false)
     const help = (this.helpBtn = new Container());
@@ -66,7 +73,7 @@ export class Hud extends Container {
     help.eventMode = 'static'; help.cursor = 'pointer';
     help.hitArea = { contains: (x, y) => x * x + y * y < 44 * 44 };
     help.on('pointertap', () => { if (help.enabled !== false) { sfx.click(); onHelp?.(); } });
-    this.addChild(help);
+    right.addChild(help);
 
     this.dayText = makeText('', { size: 36, bold: true, fill: C.goldLight, anchor: [1, 0.5] });
     this.dayText.position.set(944, 44);
@@ -74,7 +81,7 @@ export class Hud extends Container {
     this.daySub.position.set(944, 88);
     this.dial = new ClockDial(46, { labels: false });
     this.dial.position.set(1012, 62);
-    this.addChild(this.dayText, this.daySub, this.dial);
+    right.addChild(this.dayText, this.daySub, this.dial);
     this.refresh();
   }
 
@@ -99,7 +106,8 @@ export class Hud extends Container {
     for (let k = from - 1; k >= Math.max(0, to); k--) {
       const h = this.hearts[k];
       sfx.hit(0.6);
-      this.fx.burst(h.x, h.y, { n: 14, tex: 'shard', colors: [C.hp, 0xff8090, 0x5a0a1a], speed: 300, g: 900, life: 0.8, scale: 0.6 });
+      const q = this.toFx({ x: h.x, y: h.y });
+      this.fx.burst(q.x, q.y, { n: 14, tex: 'shard', colors: [C.hp, 0xff8090, 0x5a0a1a], speed: 300, g: 900, life: 0.8, scale: 0.6 });
       this.fx.shake(8);
       await tween(260, (t) => h.scale.set(1 + 0.5 * Math.sin(t * Math.PI)), ease.linear);
       h.alpha = 0.22; h.g.tint = 0x666666;

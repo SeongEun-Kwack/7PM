@@ -12,6 +12,26 @@ import { ClockDial, dayAngle } from '../view/ClockDial.js';
 import { CardView } from '../view/CardView.js';
 import { tween, tweenTo, ease } from '../view/tween.js';
 import { showTutorial } from '../view/Tutorial.js';
+import { STAGE, pick, fitPortrait, coverBg } from '../view/layout.js';
+
+// 배치 표: 세로는 기존 리터럴 그대로, 가로는 좌(제목·시계) / 우(공주 정보·보석·시작) 2단
+const L = () => pick({
+  titleX: 540, t1: 150, t2: 250, t3: 318,
+  dialX: 540, dialY: 580, dialR: 196,
+  infoX: 540, infoY: 1124,
+  gemX0: 120, gemDx: 140, gemY: 1540, gemYOn: 1528,
+  startX: 540, startY: 1720,
+  bestX: 540, bestY: 1850,
+  helpX: 950, helpY: 70,
+}, {
+  titleX: 480, t1: 150, t2: 245, t3: 310,
+  dialX: 480, dialY: 650, dialR: 235,
+  infoX: 1380, infoY: 420,
+  gemX0: 960, gemDx: 140, gemY: 822, gemYOn: 810,
+  startX: 1380, startY: 965,
+  bestX: 480, bestY: 1020,
+  helpX: 120, helpY: 70, // 우상단은 정보 패널과 겹쳐서 좌상단
+});
 
 export class TitleScene {
   constructor(mgr) {
@@ -22,29 +42,32 @@ export class TitleScene {
 
   enter() {
     const c = this.container;
-    c.addChild(new Sprite(getTexture('ui:bg')));
+    const l = this.L = L();
+    const bg = new Sprite(getTexture('ui:bg'));
+    if (STAGE.landscape) coverBg(bg);
+    c.addChild(bg);
     const t1 = makeText('7 Princess', { size: 116, title: true, bold: true, italic: true, fill: C.goldLight, stroke: 0x2a0e1c, strokeWidth: 6, shadow: true });
-    t1.position.set(540, 150);
+    t1.position.set(l.titleX, l.t1);
     const t2 = makeText('MATCH', { size: 80, title: true, bold: true, fill: C.gold, spacing: 18, stroke: 0x2a0e1c, strokeWidth: 5 });
-    t2.position.set(540, 250);
+    t2.position.set(l.titleX, l.t2);
     const t3 = makeText(`세븐 프린세스 매치 · 운명의 ${FINAL_DAY}일`, { size: 32, fill: C.cream });
-    t3.position.set(540, 318);
+    t3.position.set(l.titleX, l.t3);
     c.addChild(t1, t2, t3);
 
     // 시계: 바늘이 고른 공주의 보석을 가리킨다
-    this.dial = new ClockDial(196);
-    this.dial.position.set(540, 580);
+    this.dial = new ClockDial(l.dialR);
+    this.dial.position.set(l.dialX, l.dialY);
     c.addChild(this.dial);
 
     // 정보 패널
     this.info = new Container();
-    this.info.position.set(540, 1124);
+    this.info.position.set(l.infoX, l.infoY);
     c.addChild(this.info);
 
     // 공주 선택 보석 7개
     this.gems = PRINCESSES.map((p, k) => {
       const g = new Container();
-      g.position.set(120 + k * 140, 1540);
+      g.position.set(l.gemX0 + k * l.gemDx, l.gemY);
       const ring = new Graphics();
       const em = new Sprite(getEmblem(p));
       em.anchor.set(0.5); em.scale.set(0.5); em.tint = shadeNum(p.color, -0.55);
@@ -58,19 +81,20 @@ export class TitleScene {
     });
 
     this.startBtn = makeButton('운명 시작', { width: 560, height: 128, size: 46, onTap: () => this.start() });
-    this.startBtn.position.set(540, 1720);
+    this.startBtn.position.set(l.startX, l.startY);
     c.addChild(this.startBtn);
 
     const rec = storage.getJSON('7pm.best14', {});
     const best = makeText(rec.bestDay ? `최고 기록 · ${rec.bestDay}일차 · 대관식 ${rec.victories ?? 0}회` : '시곗바늘이 자정을 가리키면, 왕관의 주인이 정해진다', { size: 24, fill: C.cream });
     best.alpha = 0.8;
-    best.position.set(540, 1850);
+    best.position.set(l.bestX, l.bestY);
     c.addChild(best);
     // 도움말 (같은 모달)
     const help = makeButton('도움말', { width: 200, height: 100, size: 36, onTap: () => this.openHelp() });
-    help.position.set(950, 70);
+    help.position.set(l.helpX, l.helpY);
     c.addChild(help);
     this.overlay = new Container();
+    fitPortrait(this.overlay, { top: 150, bottom: 1750 }); // 가로: 도움말 모달(세로 저작)을 스테이지 높이에 맞춤
     c.addChild(this.overlay);
     this.select(0, true);
   }
@@ -95,7 +119,7 @@ export class TitleScene {
         .circle(0, 0, 58).fill({ color: C.goldDark })
         .circle(0, 0, 54).fill({ color: on ? col : shadeNum(col, -0.35) })
         .circle(0, 0, 48).stroke({ color: on ? 0xffffff : C.gold, width: on ? 4 : 2 });
-      tweenTo(g, { 'scale.x': on ? 1.15 : 0.92, 'scale.y': on ? 1.15 : 0.92, y: on ? 1528 : 1540 }, 180, ease.outBack);
+      tweenTo(g, { 'scale.x': on ? 1.15 : 0.92, 'scale.y': on ? 1.15 : 0.92, y: on ? this.L.gemYOn : this.L.gemY }, 180, ease.outBack);
     });
     const to = dayAngle(k + 1);
     const from = this.dial.hand.rotation % (Math.PI * 2);
@@ -171,7 +195,7 @@ export class TitleScene {
     box.addChildAt(panel, 0);
     if (!instant) {
       box.alpha = 0;
-      tween(200, (_t, e) => { box.alpha = e; box.x = 540 + 30 * (1 - e); }, ease.outCubic);
+      tween(200, (_t, e) => { box.alpha = e; box.x = this.L.infoX + 30 * (1 - e); }, ease.outCubic);
     }
   }
 

@@ -9,14 +9,16 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BASE = process.env.BASE_URL || 'http://localhost:8765';
 const DAYS = Number(process.env.DAYS || 3);
 const PRINCESS = Number(process.env.PRINCESS || 0);
-const OUT = path.join(ROOT, 'tests/out'), BASELINE = path.join(ROOT, 'tests/baseline');
+// LAYOUT=landscape : 가로 레이아웃 (960x540 창, 결과는 tests/out-landscape, 기준선 tests/baseline-landscape)
+const LAND = process.env.LAYOUT === 'landscape';
+const OUT = path.join(ROOT, LAND ? 'tests/out-landscape' : 'tests/out'), BASELINE = path.join(ROOT, LAND ? 'tests/baseline-landscape' : 'tests/baseline');
 const LOCAL_PIXI = path.join(ROOT, 'vendor/pixi/pixi.min.mjs');
 const PIXI = fs.existsSync(LOCAL_PIXI) ? LOCAL_PIXI : '/tmp/claude-0/s/063493368355/scratchpad/pixi/package/dist/pixi.min.mjs';
 fs.mkdirSync(OUT, { recursive: true });
 fs.mkdirSync(BASELINE, { recursive: true });
 
 const browser = await chromium.launch({ headless: !process.env.HEADED });
-const ctx = await browser.newContext({ viewport: { width: 540, height: 960 }, deviceScaleFactor: 1 });
+const ctx = await browser.newContext({ viewport: LAND ? { width: 960, height: 540 } : { width: 540, height: 960 }, deviceScaleFactor: 1 });
 await ctx.addInitScript(() => { try { localStorage.setItem('spm.tutorialAuto', '1'); } catch {} });
 const page = await ctx.newPage();
 const errors = [];
@@ -32,7 +34,7 @@ const state = () => page.evaluate(() => {
 });
 const fail = async (msg) => { console.error('FAIL:', msg); await shot('fail').catch(() => {}); await browser.close(); process.exit(1); };
 
-await page.goto(`${BASE}/?fast=1&seed=${process.env.SEED ?? 12345}`);
+await page.goto(`${BASE}/?fast=1&seed=${process.env.SEED ?? 12345}${LAND ? '&layout=landscape' : '&layout=portrait'}`);
 await page.waitForFunction(() => window.__game?.scenes?.currentName === 'title', null, { timeout: 120000 })
   .catch(() => fail('title scene not reached'));
 await page.waitForTimeout(1500);
@@ -71,7 +73,9 @@ for (;;) {
   const sig = JSON.stringify(st);
   stuck = sig === lastSig ? stuck + 1 : 0;
   lastSig = sig;
-  const spots = [[270, 480], [270, 900], [270, 700], [270, 300], [135, 600], [405, 600]];
+  const spots = LAND
+    ? [[480, 200], [480, 270], [480, 340], [480, 440], [400, 270], [560, 270]]
+    : [[270, 480], [270, 900], [270, 700], [270, 300], [135, 600], [405, 600]];
   const [x, y] = spots[stuck % spots.length];
   if (st.phase !== 'prep' || stuck > 4) await page.mouse.click(x, y);
   await page.waitForTimeout(250);

@@ -7,6 +7,7 @@ import { PRINCESS_BY_ID } from '../data/princesses.js';
 import { buildingText, isTurret } from '../logic/stats.js';
 import { actionCount, RULES } from '../logic/combat.js';
 import { C } from './theme.js';
+import { pick } from './layout.js';
 import { makeText, makePanel, makeButton, makeRibbon, makeRerollButton, icon, darkPlate, toast } from './ui.js';
 import { CardView, CW, CH } from './CardView.js';
 import { ClockDial } from './ClockDial.js';
@@ -34,7 +35,7 @@ export function handleModalBack() {
 /** 반투명 배경 + 페이드 인. close() 로 페이드 아웃 후 제거. backClose: 뒤로가기로 닫을 때 부를 함수(생략 시 tapClose 면 close) */
 export function modal(layer, { dim = 0.78, tapClose = false, peek = false, backClose } = {}) {
   const m = new Container();
-  const bg = new Graphics().rect(0, 0, 1080, 1920).fill({ color: 0x0a0410, alpha: dim });
+  const bg = new Graphics().rect(-2000, -2000, 6000, 6000).fill({ color: 0x0a0410, alpha: dim }); // 오버레이 레이어가 fitPortrait 로 축소·이동돼도 스테이지 전체를 덮는다
   bg.eventMode = 'static';
   m.addChild(bg);
   m.alpha = 0;
@@ -63,7 +64,7 @@ const PEEK_MS = 350;
  */
 function addPeek(m) {
   const hint = makeText('빈 곳을 길게 누르면 보드 보기', { size: 26, fill: C.cream });
-  hint.position.set(540, 1862);
+  hint.position.set(540, pick(1862, 1770)); // 가로: fitPortrait 구간(~1800) 안
   hint.alpha = 0.7;
   m.addChild(hint);
   let timer = null, start = null, peeking = false, token = 0, saved = [];

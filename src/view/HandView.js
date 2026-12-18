@@ -2,9 +2,11 @@
 import { Container } from 'pixi.js';
 import { CardView, CW } from './CardView.js';
 import { tween, ease } from './tween.js';
+import { pick } from './layout.js';
 
 export const HAND_Y = 1548;
-const MAX_W = 1000;
+/** 손패 홈 위치/배율/폭 (가로: 보드 아래 중앙 띠, 카드 약간 축소). 숨김 y 는 화면 밖 */
+export const handHome = () => pick({ x: 540, y: HAND_Y, scale: 1, hideY: 2150, maxW: 1000 }, { x: 960, y: 930, scale: 0.88, hideY: 1250, maxW: 1100 });
 const DRAG_START = 14;   // px (스테이지 좌표)
 const LONG_PRESS = 430;  // ms
 
@@ -17,7 +19,9 @@ export class HandView extends Container {
   constructor(o) {
     super();
     this.o = o;
-    this.position.set(540, HAND_Y);
+    this.home = handHome();
+    this.position.set(this.home.x, this.home.y);
+    this.scale.set(this.home.scale);
     /** @type {CardView[]} */
     this.cards = [];
     this.selected = null;
@@ -59,7 +63,7 @@ export class HandView extends Container {
 
   /** 배치 계산 (index → 위치/회전) */
   slotFor(i, n) {
-    const step = n > 1 ? Math.min(CW + 12, (MAX_W - CW) / (n - 1)) : 0;
+    const step = n > 1 ? Math.min(CW + 12, (this.home.maxW - CW) / (n - 1)) : 0;
     const mid = (n - 1) / 2, d = i - mid;
     return { x: d * step, y: Math.abs(d) * Math.abs(d) * (n > 6 ? 1.5 : 4), r: n > 1 ? d * Math.min(0.05, 0.3 / n) : 0 };
   }
@@ -125,7 +129,8 @@ export class HandView extends Container {
         const dl = this.o.dragLayer;
         dl.addChild(v);
         v.rotation = 0;
-        tween(120, (_t, e) => v.scale.set(1 + (0.9 - 1) * e));
+        const s0 = this.home.scale, s1 = this.home.scale === 1 ? 0.9 : 0.8; // 끌 때 살짝 축소 (가로는 손패 배율에서 출발)
+        tween(120, (_t, e) => v.scale.set(s0 + (s1 - s0) * e));
         this.layout(200);
         this.o.onDragStart(v);
       }

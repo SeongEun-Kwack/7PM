@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = path.join(ROOT, 'tests/out'), BASE = path.join(ROOT, 'tests/baseline');
+const LAND = process.env.LAYOUT === 'landscape';
+const OUT = path.join(ROOT, LAND ? 'tests/out-landscape' : 'tests/out'), BASE = path.join(ROOT, LAND ? 'tests/baseline-landscape' : 'tests/baseline');
 const THRESHOLD = Number(process.env.THRESHOLD ?? 0.5);
 const PIXEL_TOL = 16; // 채널당 허용 오차 (안티앨리어싱 노이즈)
 

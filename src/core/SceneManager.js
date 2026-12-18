@@ -1,9 +1,10 @@
 // 씬 매니저: register(name, factory) → go(name, params). 전환 시 검은 막으로 페이드
 import { Graphics } from 'pixi.js';
 import { tween } from '../view/tween.js';
+import { STAGE } from '../view/layout.js';
 
 export class SceneManager {
-  /** @param {import('pixi.js').Container} root 논리 스테이지(1080x1920) @param {import('pixi.js').Application} app */
+  /** @param {import('pixi.js').Container} root 논리 스테이지(STAGE) @param {import('pixi.js').Application} app */
   constructor(root, app) {
     this.root = root;
     this.app = app;
@@ -11,7 +12,7 @@ export class SceneManager {
     this.current = null;
     this.currentName = '';
     this.data = null;
-    this.curtain = new Graphics().rect(0, 0, 1080, 1920).fill({ color: 0x07030c });
+    this.curtain = new Graphics().rect(0, 0, STAGE.w, STAGE.h).fill({ color: 0x07030c });
     this.curtain.alpha = 0;
     this.curtain.eventMode = 'none';
     app.ticker.add((t) => this.current?.update?.(t.deltaMS));
