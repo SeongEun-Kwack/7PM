@@ -23,7 +23,7 @@ const L = () => pick({
   gemX0: 120, gemDx: 140, gemY: 1540, gemYOn: 1528,
   startX: 540, startY: 1720,
   bestX: 540, bestY: 1850,
-  helpX: 950, helpY: 70, gearX: 780, gearY: 70,
+  helpX: 830, helpY: 70, gearX: 950, gearY: 70, // HUD 와 같은 순서: ? · ⚙
 }, {
   titleX: 480, t1: 150, t2: 245, t3: 310,
   dialX: 480, dialY: 650, dialR: 235,
@@ -31,7 +31,7 @@ const L = () => pick({
   gemX0: 960, gemDx: 140, gemY: 822, gemYOn: 810,
   startX: 1380, startY: 965,
   bestX: 480, bestY: 1020,
-  helpX: 120, helpY: 70, gearX: 290, gearY: 70, // 우상단은 정보 패널과 겹쳐서 좌상단
+  helpX: 80, helpY: 70, gearX: 200, gearY: 70, // 우상단은 정보 패널과 겹쳐서 좌상단
 });
 
 export class TitleScene {
@@ -92,10 +92,10 @@ export class TitleScene {
     c.addChild(best);
     this.bestText = best;
     // 도움말 (같은 모달)
-    const help = makeButton('도움말', { width: 200, height: 100, size: 36, onTap: () => this.openHelp() });
+    const help = makeButton('?', { width: 100, height: 100, size: 52, onTap: () => this.openHelp() });
     help.position.set(l.helpX, l.helpY);
     c.addChild(help);
-    // 설정 ⚙ (도움말 옆)
+    // 설정 ⚙ (? 오른쪽)
     const gear = makeButton('', { width: 100, height: 100, size: 36, onTap: () => this.openSettings() });
     gear.children[0].addChild(drawIcon(new Graphics(), 'gear', 54, C.ink));
     gear.position.set(l.gearX, l.gearY);

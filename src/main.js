@@ -7,7 +7,7 @@ import { TitleScene } from './scenes/TitleScene.js';
 import { RunScene } from './scenes/RunScene.js';
 import { EndScene } from './scenes/EndScene.js';
 import { tweenConfig } from './view/tween.js';
-import { STAGE, initLayout } from './view/layout.js';
+import { STAGE, initLayout, wantLandscape, applyLayout } from './view/layout.js';
 import { initStorage } from './core/storage.js';
 import { handleModalBack } from './view/overlays.js';
 import { initLifecycle, pauseGame, resumeGame } from './core/lifecycle.js';
@@ -49,6 +49,22 @@ async function main() {
     .register('title', (m) => new TitleScene(m))
     .register('run', (m) => new RunScene(m))
     .register('end', (m) => new EndScene(m));
+
+  // '자동' 방향: 화면비가 기준(1.2)을 넘나들면 다음 씬부터 새 방향. 타이틀·결과 화면은 바로 다시 만든다.
+  // 런 화면은 상태를 잃지 않도록 그대로 두고(레터박스) 런이 끝나 씬이 바뀔 때 적용된다.
+  scenes.beforeBuild = () => {
+    const want = wantLandscape();
+    if (want !== STAGE.landscape) { applyLayout(want); fit(); }
+  };
+  let relayoutTimer = 0;
+  app.renderer.on('resize', () => {
+    clearTimeout(relayoutTimer);
+    relayoutTimer = setTimeout(() => {
+      const name = scenes.currentName;
+      if (scenes.busy || wantLandscape() === STAGE.landscape) return;
+      if (name === 'title' || name === 'end') scenes.go(name, scenes.params);
+    }, 300); // 창 크기를 끄는 동안 여러 번 다시 만들지 않도록
+  });
 
   // ?fast=1 : 연출 4배속 (테스트용)
   if (new URLSearchParams(location.search).has('fast')) tweenConfig.base = 4;

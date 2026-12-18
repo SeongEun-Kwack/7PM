@@ -1,6 +1,7 @@
 import { storage } from '../core/storage.js';
 // 레이아웃 프로필: 세로(1080x1920, 모바일) / 가로(1920x1080, Steam·태블릿)
-// - 방향은 시작할 때 한 번 정한다 (?layout=portrait|landscape 로 강제 가능). 실행 중 회전 전환은 아직 없음.
+// - 방향은 시작할 때 정하고, '자동'에서 화면비가 바뀌면 다음 씬 전환 때 다시 정한다 (타이틀·결과 화면은 즉시 다시 그림).
+//   진행 중인 런 화면은 전환하지 않고 레터박스로 유지한다 (런 도중 재구성은 미지원).
 // - 기존 화면은 세로 좌표(PW x PH)로 저작돼 있다. 가로 전용 배치가 없는 화면은 fitPortrait 로 세로 좌표계를 가로 스테이지 안에 축소 배치한다.
 // - 새 좌표는 pick(세로값, 가로값) 또는 씬별 L 표로 관리한다.
 
@@ -13,19 +14,25 @@ export const PH = 1920;
 /** 현재 논리 스테이지. initLayout() 이후 값이 확정된다 */
 export const STAGE = { w: PW, h: PH, landscape: false };
 
-/** 화면 비율로 방향 결정 (가로/세로 ≥ 1.2 → 가로). 쿼리 ?layout= 이 우선 */
-export function initLayout(win = globalThis) {
+/** 원하는 방향: 쿼리 ?layout= > 설정('7pm.layout') > 화면 비율(가로/세로 ≥ 1.2 → 가로). 안드로이드(세로 고정)에서는 설정 무시 */
+export function wantLandscape(win = globalThis) {
   const q = new URLSearchParams(win.location?.search ?? '').get('layout');
   const w = win.innerWidth || PW, h = win.innerHeight || PH;
-  // 설정의 '화면 방향'('7pm.layout': auto|landscape|portrait). 쿼리가 우선, 안드로이드(세로 고정)에서는 무시
   const pref = win.Capacitor?.isNativePlatform?.() ? 'auto' : storage.get(LAYOUT_KEY);
   const mode = q === 'landscape' || q === 'portrait' ? q : pref;
-  const landscape = mode === 'landscape' ? true : mode === 'portrait' ? false : w / h >= 1.2;
+  return mode === 'landscape' ? true : mode === 'portrait' ? false : w / h >= 1.2;
+}
+
+/** STAGE 를 해당 방향으로 바꾼다. 이미 만들어진 화면은 바뀌지 않으므로 씬을 새로 만들 때만 호출한다 */
+export function applyLayout(landscape) {
   STAGE.landscape = landscape;
   STAGE.w = landscape ? PH : PW;
   STAGE.h = landscape ? PW : PH;
   return STAGE;
 }
+
+/** 시작 시 방향 결정 */
+export function initLayout(win = globalThis) { return applyLayout(wantLandscape(win)); }
 
 /** 방향별 값 선택 */
 export const pick = (portrait, landscape) => (STAGE.landscape ? landscape : portrait);
