@@ -10,6 +10,7 @@ import { makeText, makePanel, makeButton, makeRibbon, icon } from './ui.js';
 import { CardView, CH, MEDALS } from './CardView.js';
 import { modal } from './overlays.js';
 import { tween, ease } from './tween.js';
+import { STAGE, pick } from './layout.js';
 
 // ---- 한 번만 보여주는 플래그 (storage) -----------------------
 
@@ -26,7 +27,8 @@ export function tutorialHidden() { return storage.get(HIDE_KEY) === '1'; }
 function setTutorialHidden(on) { if (on) storage.set(HIDE_KEY, '1'); else storage.remove(HIDE_KEY); }
 
 const PAGE_TITLES = ['카드 읽는 법', '하루의 흐름', '보드 & 레벨업', '전투 & 하트', '키워드 사전'];
-const PX = 540, PY = 950, PW = 980, PH = 1560;        // 패널 중심/크기
+// 패널 중심/크기 (세로 980x1560 / 가로 1700x960 — 가로는 오버레이를 축소하지 않고 스테이지 좌표로 직접 배치)
+// (initLayout 이후에 정해지므로 showTutorial 안에서 계산)
 const NAME = { unit: '유닛', building: '건물', spell: '주문' };
 
 // ---- 작은 그리기 도우미 ---------------------------------------------------------
@@ -60,6 +62,9 @@ function slotBox(g, x, y, w, h, fill = C.cream, alpha = 0.55, stroke = C.gold) {
   g.roundRect(x - w / 2, y - h / 2, w, h, 14).fill({ color: fill, alpha }).stroke({ color: stroke, width: 3 });
 }
 
+/** 가로 배치용: 세로 좌표로 그린 묶음을 (x, y) 에서 s 배로 옮겨 놓는 컨테이너. 세로에서는 호출하지 않는다 */
+function sub(parent, x, y, s = 1) { const c = new Container(); c.position.set(x, y); c.scale.set(s); parent.addChild(c); return c; }
+
 const sampleUnit = (defs, prefer) => defs.find(prefer) ?? defs.find((d) => d.type === 'unit');
 
 // ---- 1쪽: 카드 읽는 법 ----------------------------------------------------------
@@ -69,7 +74,9 @@ function page1(pg, { cards }) {
   const def = sampleUnit(units, (d) => d.kw?.guard && Object.keys(d.kw).length >= 1);
   const s = def.stats;
   const stats = { hp: s.hp * 8, atk: s.atk * 8, loyalty: s.loyalty, speed: s.speed * 2, kw: def.kw };
-  const sc = 1.5, cx = 540, cy = 610, R_BADGE = 21 * sc;
+  const sc = pick(1.5, 2), cx = pick(540, 600), cy = pick(610, 500), R_BADGE = 21 * sc;
+  const LB = pick({ exL: 372, lxL: 366, exR: 708, lxR: 714, wrap: 250, ns: 30, ds: 24, lh: 32, dy: 38 },
+    { exL: 386, lxL: 380, exR: 814, lxR: 820, wrap: 230, ns: 32, ds: 26, lh: 34, dy: 40 });
   const card = new CardView({ def, level: 4, stats });
   place(pg, card, cx, cy, sc);
   const g = new Graphics();
@@ -78,14 +85,14 @@ function page1(pg, { cards }) {
 
   // 라벨: side 'L' 은 오른쪽 정렬(x 가 오른쪽 끝), 'R' 은 왼쪽 정렬
   const label = (side, bx, by, ly, name, desc, color) => {
-    const ex = side === 'L' ? 372 : 708, lx = side === 'L' ? 366 : 714;
+    const ex = side === 'L' ? LB.exL : LB.exR, lx = side === 'L' ? LB.lxL : LB.lxR;
     const al = side === 'L' ? 'right' : 'left', an = side === 'L' ? [1, 0] : [0, 0];
     const sx = bx + (side === 'L' ? -1 : 1) * (R_BADGE + 6);
     line(g, sx, by, ex, ly + 18, color);
-    const n = T(name, { size: 30, bold: true, fill: color, anchor: an, align: al });
+    const n = T(name, { size: LB.ns, bold: true, fill: color, anchor: an, align: al });
     n.position.set(lx, ly);
-    const d = T(desc, { size: 24, anchor: an, align: al, wrap: 250, lineHeight: 32 });
-    d.position.set(lx, ly + 38);
+    const d = T(desc, { size: LB.ds, anchor: an, align: al, wrap: LB.wrap, lineHeight: LB.lh });
+    d.position.set(lx, ly + LB.dy);
     pg.addChild(n, d);
   };
   const dk = (c) => c; // 글자색: 메달 색이 양피지 위에서 읽히도록 약간 어둡게
@@ -95,20 +102,22 @@ function page1(pg, { cards }) {
   label('L', at.x, at.y, at.y - 18, '공격 ATK', '1회 공격의 피해량', dk(0xb87818));
   label('R', hp.x, hp.y, hp.y - 18, '체력 HP', '0이 되면 쓰러진다', dk(0xb02c45));
   // 키워드 줄 (카드 하단 문구)
-  label('L', cx - 62 + R_BADGE + 6, cy + 76 * sc + 12, 636, '키워드', '특수 능력 (수호 등)', C.wine);
+  label('L', cx - 62 + R_BADGE + 6, cy + 76 * sc + 12, cy + pick(26, 26), '키워드', '특수 능력 (수호 등)', C.wine);
   // ★ (위)와 Lv (아래)
   const star = T('★ 별 · 3레벨마다 1개, 스탯 2배', { size: 28, bold: true, fill: C.goldDark });
-  star.position.set(540, 342);
-  line(g, 540, cy - 114 * sc + 4, 540, 366, C.goldDark);
+  const starY = pick(342, 175), lvY = pick(876, 830);
+  star.position.set(cx, starY);
+  line(g, cx, cy - 114 * sc + 4, cx, starY + 24, C.goldDark);
   const lv = T('Lv 레벨 · 같은 카드를 겹치면 +1', { size: 28, bold: true, fill: C.wine });
-  lv.position.set(540, 876);
-  line(g, 540, cy + (CH / 2 - 16) * sc + 8, 540, 860, C.wine);
+  lv.position.set(cx, lvY);
+  line(g, cx, cy + (CH / 2 - 16) * sc + 8, cx, lvY - 16, C.wine);
   pg.addChild(star, lv);
 
   // 카드 타입 3종
   const head = T('카드 종류', { size: 34, bold: true, fill: C.wine });
-  head.position.set(540, 945);
+  head.position.set(pick(540, 1430), pick(945, 180));
   pg.addChild(head);
+  if (STAGE.landscape) g.moveTo(1050, 165).lineTo(1050, 865).stroke({ color: C.gold, width: 2, alpha: 0.8 });
   const princess = def.princess;
   const kinds = [
     ['unit', '전열·후열에 배치. 4스탯으로 싸워요'],
@@ -117,6 +126,13 @@ function page1(pg, { cards }) {
   ];
   kinds.forEach(([type, desc], k) => {
     const d = cards.find((c) => c.type === type && c.princess === princess) ?? cards.find((c) => c.type === type);
+    if (STAGE.landscape) { // 가로: 카드 왼쪽, 이름·설명 오른쪽의 세 줄
+      const y = 345 + k * 215;
+      place(pg, new CardView({ def: d, level: 1 }), 1190, y, 0.72);
+      pg.addChild(TL(NAME[type], 1300, y - 62, { size: 36, bold: true, fill: C.wine }));
+      pg.addChild(TL(desc, 1300, y - 10, { size: 29, wrap: 450, lineHeight: 38 }));
+      return;
+    }
     const x = 230 + k * 310;
     place(pg, new CardView({ def: d, level: 1 }), x, 1105, 0.72);
     const n = T(NAME[type], { size: 32, bold: true, fill: C.wine });
@@ -139,6 +155,7 @@ function page2(pg) {
   ];
   const g = new Graphics();
   pg.addChild(g);
+  if (STAGE.landscape) { page2L(pg, g, steps); return; }
   const y0 = 350, dy = 190;
   steps.forEach(([ic, name, desc], k) => {
     const y = y0 + k * dy;
@@ -159,9 +176,35 @@ function page2(pg) {
   pg.addChild(d);
 }
 
+/** 가로: 5단계를 한 줄로 */
+function page2L(pg, g, steps) {
+  const x0 = 310, dx = 325, y = 275;
+  steps.forEach(([ic, name, desc], k) => {
+    const x = x0 + k * dx;
+    if (k < steps.length - 1) arrow(g, x + 56, y, x + dx - 58, y, C.goldDark);
+    g.circle(x, y, 52).fill({ color: C.wine }).stroke({ color: C.gold, width: 4 });
+    g.circle(x, y, 43).stroke({ color: C.goldLight, width: 1.5, alpha: 0.8 });
+    place(pg, icon(ic, 52), x, y - 2);
+    const num = chip(`${k + 1}`, 40, 40, C.goldDark, 24);
+    num.position.set(x - 38, y - 44);
+    pg.addChild(num);
+    const n = T(name, { size: 38, bold: true, fill: C.wine }); n.position.set(x, y + 90);
+    const d = T(desc, { size: 29, wrap: 290, lineHeight: 39 }); d.anchor.set(0.5, 0); d.position.set(x, y + 128);
+    pg.addChild(n, d);
+  });
+  g.moveTo(180, 595).lineTo(1740, 595).stroke({ color: C.gold, width: 2, alpha: 0.8 });
+  place(pg, makeRibbon(`${FINAL_DAY}일차 자정 · 대관식`, { width: 700, height: 90, size: 44, color: 0x1b1f4a }), 960, 675);
+  const d = T('자정의 여왕을 이기면 왕관은 당신 것.\n하트 7개가 모두 깨지거나 여왕에게 지면 끝나요', { size: 32, wrap: 1200, lineHeight: 44 });
+  d.position.set(960, 790);
+  pg.addChild(d);
+}
+
 // ---- 3쪽: 보드 & Match ----------------------------------------------------------
 
-function page3(pg, { cards }) {
+function page3(root, { cards }) {
+  const L = STAGE.landscape;
+  // 가로: 보드 그림은 왼쪽 열(1.15배), Match 는 오른쪽 열. 둘 다 세로 좌표계 그대로 그려 컨테이너로 옮긴다
+  const pg = L ? sub(root, 190 - 118 * 1.15, 265 - 333 * 1.15, 1.15) : root;
   const g = new Graphics();
   pg.addChild(g);
   const fx = [318, 466, 614, 762], bx = [392, 540, 688], fy = 385, by = 530, w = 130, h = 104;
@@ -181,13 +224,16 @@ function page3(pg, { cards }) {
   const up2 = T('+버프', { size: 26, bold: true, fill: C.wine });
   up2.position.set(466, fy); up.x = 614;
   pg.addChild(bt, up, up2);
-  const note = T('건물은 인접한 전열 2칸을 강화해요.\n후열은 원거리만 공격해요.\n나머지는 전열이 비면 전진해요', { size: 27, wrap: 800, lineHeight: 38 });
+  const note = T('건물은 인접한 전열 2칸을 강화해요.\n후열은 원거리만 공격해요.\n나머지는 전열이 비면 전진해요', { size: 27, wrap: pick(800, 720), lineHeight: 38 });
   note.position.set(540, 665);
   pg.addChild(note);
 
   // Match
+  const mg = L ? sub(root, 910, -620) : root; // 가로: 오른쪽 열 (세로 y 770..1440 → 150..820)
+  { const pg = mg;
+  if (L) root.addChild(new Graphics().moveTo(1050, 165).lineTo(1050, 865).stroke({ color: C.gold, width: 2, alpha: 0.8 }));
   const sep = new Graphics().moveTo(130, 750).lineTo(950, 750).stroke({ color: C.gold, width: 2, alpha: 0.8 });
-  pg.addChild(sep);
+  if (!L) pg.addChild(sep);
   const head = T('같은 카드를 겹치면 레벨업', { size: 36, bold: true, fill: C.wine });
   head.position.set(540, 800);
   pg.addChild(head);
@@ -211,14 +257,17 @@ function page3(pg, { cards }) {
   const gl = T('선물 카드 3택 1', { size: 26, bold: true, fill: C.wine }); gl.position.set(650, y2 + 104);
   const l3 = T('Lv 3 → ★ 진화', { size: 26, bold: true, fill: C.wine }); l3.position.set(260, y2 + 104);
   pg.addChild(gl, l3);
-  const foot = T('3레벨마다 ★ 진화 + 선물 카드\n스탯 = 기본 × 레벨 × 2^★ (속도는 × 2^★만)', { size: 27, wrap: 800 });
+  const foot = T('3레벨마다 ★ 진화 + 선물 카드\n스탯 = 기본 × 레벨 × 2^★ (속도는 × 2^★만)', { size: 27, wrap: pick(800, 640) });
   foot.position.set(540, 1405);
   pg.addChild(foot);
+  }
 }
 
 // ---- 4쪽: 전투 & 하트 -----------------------------------------------------------
 
-function page4(pg) {
+function page4(root) {
+  const L = STAGE.landscape;
+  let pg = L ? sub(root, 60, -120) : root; // 가로: 왼쪽 열에 세로 좌표 그대로 (전투 도식·규칙·하트)
   const g = new Graphics();
   pg.addChild(g);
   const xs = [315, 465, 615, 765], ey = 335, my = 505, w = 124, h = 92;
@@ -260,8 +309,11 @@ function page4(pg) {
   pg.addChild(lost, ex);
 
   const sep = new Graphics().moveTo(130, 965).lineTo(950, 965).stroke({ color: C.gold, width: 2, alpha: 0.8 });
-  pg.addChild(sep);
-  pg.addChild(Object.assign(T('조작', { size: 36, bold: true, fill: C.wine }), { x: 540, y: 1008 }));
+  if (L) { // 가로: 조작 설명은 오른쪽 열
+    root.addChild(new Graphics().moveTo(1050, 165).lineTo(1050, 865).stroke({ color: C.gold, width: 2, alpha: 0.8 }));
+    pg = sub(root, 990, -818);
+  } else pg.addChild(sep);
+  pg.addChild(Object.assign(T('조작', { size: 36, bold: true, fill: C.wine }), { x: pick(540, 450), y: 1008 }));
   const ctr = [
     ['끌기', '카드를 슬롯이나 버리기 존에 끌어 놓아요'],
     ['탭', '카드를 누른 뒤 슬롯이나 버리기 존을 눌러요'],
@@ -269,17 +321,16 @@ function page4(pg) {
     ['배속', '전투 중 ×1 / ×2 / ×4 전환. 건너뛰기도 돼요'],
   ];
   ctr.forEach(([k, d], i) => {
-    const y = 1085 + i * 96;
+    const y = 1085 + i * pick(96, 150);
     place(pg, chip(k, 130, 60, C.wine, 30, C.goldLight), 200, y);
-    pg.addChild(TL(d, 290, y - 22, { size: 28, wrap: 660, lineHeight: 36 }));
+    pg.addChild(TL(d, 290, y - 22, { size: pick(28, 30), wrap: pick(660, 430), lineHeight: pick(36, 39) }));
   });
 }
 
 // ---- 5쪽: 키워드 사전 (세로 스크롤) ---------------------------------------------
 
-const VIEW = { x: 100, y: 285, w: 880, h: 1150 };
-
 function page5(pg) {
+  const VIEW = pick({ x: 100, y: 285, w: 880, h: 1150 }, { x: 150, y: 150, w: 1620, h: 690 });
   const list = new Container();
   const content = new Container();
   list.addChild(content);
@@ -289,16 +340,28 @@ function page5(pg) {
   let y = VIEW.y + 6;
   const g = new Graphics();
   content.addChild(g);
-  for (const K of Object.values(KEYWORDS)) {
-    const name = K.ko + (K.val ? ' X' : '');
-    const d = T(K.desc, { size: 30, anchor: [0, 0], align: 'left', wrap: 560, lineHeight: 40 });
-    const h = Math.max(d.height, 56) + 28;
-    place(content, chip(name, 230, 56, C.wine, 30, C.goldLight), VIEW.x + 135, y + 14 + 28);
-    d.position.set(VIEW.x + 270, y + 12);
-    content.addChild(d);
-    g.moveTo(VIEW.x + 10, y + h - 4).lineTo(VIEW.x + VIEW.w - 10, y + h - 4).stroke({ color: C.gold, width: 1.5, alpha: 0.5 });
-    y += h;
+  const cols = pick(1, 2), colW = VIEW.w / cols; // 가로: 2열 (앞 절반 / 뒤 절반)
+  const kws = Object.values(KEYWORDS);
+  const ds = kws.map((K) => T(K.desc, { size: 30, anchor: [0, 0], align: 'left', wrap: colW - pick(320, 290), lineHeight: 40 }));
+  const hs = ds.map((d) => Math.max(d.height, 56) + pick(28, 18));
+  let half = kws.length; // 2열이면 두 열 높이가 가장 비슷해지는 분할 지점
+  if (cols > 1) {
+    let best = Infinity, acc = 0;
+    const sum = hs.reduce((a, b) => a + b, 0);
+    hs.forEach((h, i) => { acc += h; const m = Math.max(acc, sum - acc); if (m < best) { best = m; half = i + 1; } });
   }
+  let ox = 0, yEnd = y;
+  kws.forEach((K, i) => {
+    if (cols > 1 && i === half) { ox = colW; yEnd = Math.max(yEnd, y); y = VIEW.y + 6; }
+    const name = K.ko + (K.val ? ' X' : '');
+    const d = ds[i], h = hs[i];
+    place(content, chip(name, 230, 56, C.wine, 30, C.goldLight), VIEW.x + ox + 135, y + pick(14, 9) + 28);
+    d.position.set(VIEW.x + ox + pick(270, 260), y + pick(12, 7));
+    content.addChild(d);
+    g.moveTo(VIEW.x + ox + 10, y + h - 4).lineTo(VIEW.x + ox + colW - 10, y + h - 4).stroke({ color: C.gold, width: 1.5, alpha: 0.5 });
+    y += h;
+  });
+  y = Math.max(y, yEnd);
   const total = y - VIEW.y + 6;
   const max = Math.max(0, total - VIEW.h);
   const bar = new Graphics();
@@ -311,8 +374,8 @@ function page5(pg) {
     bar.clear().roundRect(VIEW.x + VIEW.w + 4, by, 8, bh, 4).fill({ color: C.goldDark, alpha: 0.8 });
   };
   scrollBy(0);
-  const hint = T('위아래로 밀어 보세요 · 카드를 길게 눌러도 볼 수 있어요', { size: 24, fill: C.goldDark });
-  hint.position.set(540, VIEW.y + VIEW.h + 30);
+  const hint = T(pick('위아래로 밀어 보세요 · ', '') + '카드를 길게 눌러도 볼 수 있어요', { size: 24, fill: C.goldDark });
+  hint.position.set(pick(540, 960), VIEW.y + VIEW.h + pick(30, 24));
   pg.addChild(hint);
   return { scrollBy };
 }
@@ -327,6 +390,8 @@ const PAGES = [page1, page2, page3, page4, page5];
  * @param {{startPage?:number, cards:any[]}} o cards: 카드 정의 배열(샘플 카드 표시용)
  */
 export function showTutorial(layer, { startPage = 0, cards, auto = false } = {}) {
+  const PX = pick(540, 960), PY = pick(950, 540), PW = pick(980, 1700), PH = pick(1560, 960);
+  const NAV_Y = pick(1640, 940), DOT_Y = pick(1535, 940);
   return new Promise((resolve) => {
     const m = modal(layer, { dim: 0.88, backClose: () => { if (closing) return; closing = true; m.close().then(resolve); } });
     m.label = 'tutorial';
@@ -346,7 +411,7 @@ export function showTutorial(layer, { startPage = 0, cards, auto = false } = {})
     const dotG = [];
     PAGES.forEach((_, k) => {
       const d = new Graphics();
-      d.position.set(PX + 200 + (k - (PAGES.length - 1) / 2) * 52, 1535);
+      d.position.set(pick(PX + 200, 1620) + (k - (PAGES.length - 1) / 2) * 52, DOT_Y);
       d.eventMode = 'static'; d.cursor = 'pointer';
       d.hitArea = { contains: (x, y) => Math.abs(x) < 28 && Math.abs(y) < 28 };
       d.on('pointertap', () => go(k));
@@ -355,10 +420,11 @@ export function showTutorial(layer, { startPage = 0, cards, auto = false } = {})
     });
     m.addChild(pager);
 
-    const prev = makeButton('이전', { width: 270, height: 110, size: 40, onTap: () => go(page - 1) });
-    const next = makeButton('다음', { width: 270, height: 110, size: 40, onTap: () => go(page + 1) });
-    const close = makeButton('닫기', { width: 270, height: 110, size: 40, dark: true, onTap: () => { if (closing) return; closing = true; m.close().then(resolve); } });
-    prev.position.set(PX - 300, 1640); close.position.set(PX, 1640); next.position.set(PX + 300, 1640);
+    const BH = pick(110, 80);
+    const prev = makeButton('이전', { width: 270, height: BH, size: 40, onTap: () => go(page - 1) });
+    const next = makeButton('다음', { width: 270, height: BH, size: 40, onTap: () => go(page + 1) });
+    const close = makeButton('닫기', { width: 270, height: BH, size: 40, dark: true, onTap: () => { if (closing) return; closing = true; m.close().then(resolve); } });
+    prev.position.set(PX - 300, NAV_Y); close.position.set(PX, NAV_Y); next.position.set(PX + 300, NAV_Y);
     m.addChild(prev, close, next);
 
     // 다시 보지 않기 체크박스 (터치 영역 가로 360 × 세로 90)
@@ -369,7 +435,7 @@ export function showTutorial(layer, { startPage = 0, cards, auto = false } = {})
     const lab = makeText('다시 보지 않기', { size: 32, bold: true, fill: C.ink });
     box.position.set(-110, 0); mark.position.set(-110, 0); lab.position.set(30, 0);
     chk.addChild(box, mark, lab);
-    chk.position.set(PX - 250, 1535);
+    chk.position.set(pick(PX - 250, 370), DOT_Y);
     chk.eventMode = 'static'; chk.cursor = 'pointer';
     chk.hitArea = { contains: (x, y) => Math.abs(x) < 170 && Math.abs(y) < 45 };
     const sync = () => { mark.visible = tutorialHidden(); };

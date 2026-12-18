@@ -74,7 +74,7 @@ for (;;) {
   stuck = sig === lastSig ? stuck + 1 : 0;
   lastSig = sig;
   const spots = LAND
-    ? [[480, 200], [480, 270], [480, 340], [480, 440], [400, 270], [560, 270]]
+    ? [[480, 260], [480, 300], [645, 460], [380, 250], [315, 300], [580, 250]]
     : [[270, 480], [270, 900], [270, 700], [270, 300], [135, 600], [405, 600]];
   const [x, y] = spots[stuck % spots.length];
   if (st.phase !== 'prep' || stuck > 4) await page.mouse.click(x, y);

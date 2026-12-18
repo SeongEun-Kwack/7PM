@@ -47,3 +47,13 @@ export function coverBg(sprite) {
   sprite.position.set((STAGE.w - tw * s) / 2, (STAGE.h - th * s) / 2);
   return sprite;
 }
+
+/**
+ * 세로 좌표의 한 점을 가로 스테이지로 옮긴다 (축소 없음). 세로에서는 그대로.
+ * x: 세로 중앙(540) 기준 오프셋을 가로 중앙(960) 기준으로. y: 0..PH 를 0..STAGE.h 로 비례 배치.
+ * 토스트·배너·힌트처럼 위치만 맞으면 되는 요소에 쓴다.
+ */
+export function mapPortrait(x, y) {
+  if (!STAGE.landscape) return { x, y };
+  return { x: x + (STAGE.w - PW) / 2, y: (y * STAGE.h) / PH };
+}

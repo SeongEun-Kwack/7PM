@@ -12,7 +12,7 @@ import { ClockDial, dayAngle } from '../view/ClockDial.js';
 import { CardView } from '../view/CardView.js';
 import { tween, tweenTo, ease } from '../view/tween.js';
 import { showTutorial } from '../view/Tutorial.js';
-import { STAGE, pick, fitPortrait, coverBg } from '../view/layout.js';
+import { STAGE, pick, coverBg } from '../view/layout.js';
 
 // 배치 표: 세로는 기존 리터럴 그대로, 가로는 좌(제목·시계) / 우(공주 정보·보석·시작) 2단
 const L = () => pick({
@@ -94,7 +94,6 @@ export class TitleScene {
     help.position.set(l.helpX, l.helpY);
     c.addChild(help);
     this.overlay = new Container();
-    fitPortrait(this.overlay, { top: 150, bottom: 1750 }); // 가로: 도움말 모달(세로 저작)을 스테이지 높이에 맞춤
     c.addChild(this.overlay);
     this.select(0, true);
   }

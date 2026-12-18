@@ -15,7 +15,7 @@ import { makeText, makePanel, makeButton, makeRibbon, makeCameo, darkPlate, icon
 import { Fx } from '../view/fx.js';
 import { Hud } from '../view/Hud.js';
 import { BoardView, slotPos, LAYOUT, setupBoardLayout } from '../view/BoardView.js';
-import { STAGE, pick, fitPortrait, coverBg } from '../view/layout.js';
+import { STAGE, pick, coverBg } from '../view/layout.js';
 import { HandView } from '../view/HandView.js';
 import { CombatPlayer, SecondHand } from '../view/CombatPlayer.js';
 import { showInspect, showBanner, chooseCard, chooseOption, showShop, showClock, modal } from '../view/overlays.js';
@@ -124,7 +124,6 @@ export class RunScene {
       const s = Math.min(avail / h, (L.board.right - L.board.left) / LAYOUT.zoneW);
       this.bt = { s, x: STAGE.w / 2 - 540 * s, y: L.board.top + (avail - h * s) / 2 - 228 * s };
       for (const k of [this.world, this.fxLayer]) { k.scale.set(s); k.position.set(this.bt.x, this.bt.y); }
-      fitPortrait(this.overlay, { top: 200, bottom: 1800 });
     }
     // 아침 연출 동안만 켜지는 전체 화면 탭 막: 누르면 남은 연출을 빨리감기 (아래 카드/보드로 탭이 새지 않음)
     this.rushHit = new Graphics().rect(0, 0, STAGE.w, STAGE.h).fill({ color: 0xffffff, alpha: 0.001 });
@@ -403,15 +402,16 @@ export class RunScene {
     this.exitAsking = true;
     const done = () => { this.exitAsking = false; };
     const m = modal(this.overlay, { dim: 0.85, backClose: () => { m.close(); done(); } });
+    const cx = STAGE.w / 2, cy = pick(940, 540);
     const panel = makePanel(820, 560);
-    panel.position.set(540, 940);
+    panel.position.set(cx, cy);
     const t = makeText('타이틀로 돌아갈까요?', { size: 54, bold: true, fill: C.ink });
-    t.position.set(540, 810);
+    t.position.set(cx, cy - 130);
     const sub = makeText('진행 중인 판은 저장되지 않아요.', { size: 36, fill: C.ink });
-    sub.position.set(540, 910);
+    sub.position.set(cx, cy - 30);
     const no = makeButton('아니오', { width: 320, height: 112, size: 42, dark: true, onTap: () => { m.close(); done(); } });
     const yes = makeButton('예', { width: 320, height: 112, size: 42, onTap: () => { m.close(); this.mgr.go('title'); } });
-    no.position.set(540 - 190, 1090); yes.position.set(540 + 190, 1090);
+    no.position.set(cx - 190, cy + 150); yes.position.set(cx + 190, cy + 150);
     m.addChild(panel, t, sub, no, yes);
     return true;
   }
@@ -447,13 +447,13 @@ export class RunScene {
     const r = this.run, p = PRINCESS_BY_ID[rival.princessId];
     const m = modal(this.overlay, { dim: 0.85 });
     const dial = new ClockDial(300);
-    dial.position.set(540, 860);
+    dial.position.set(STAGE.w / 2, pick(860, 555));
     dial.setDay(Math.min(r.day, FINAL_DAY));
     this.spunDial = dial; // 검증용
     const t = makeText('오늘의 도전자는…', { size: 60, bold: true, fill: C.goldLight });
-    t.position.set(540, 410);
+    t.position.set(STAGE.w / 2, pick(410, 95));
     const s = makeText(' ', { size: 44, fill: C.cream });
-    s.position.set(540, 1290);
+    s.position.set(STAGE.w / 2, pick(1290, 1010));
     m.addChild(dial, t, s);
     await introWait(150);
     await dial.spinToRival(rival.boss ? -1 : rival.princessId, { laps: 1, ms: 800, onTick: () => sfx.tick() });

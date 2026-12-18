@@ -4,6 +4,7 @@ import { getTexture, getOval } from '../assets/AssetLoader.js';
 import { sfx } from '../core/sfx.js';
 import { C, FONT, TITLE_FONT } from './theme.js';
 import { tween, ease } from './tween.js';
+import { mapPortrait } from './layout.js';
 
 /**
  * 텍스트 생성
@@ -201,8 +202,9 @@ export function makeCameo(texKey, r, ring = C.gold) {
   return c;
 }
 
-/** 짧은 안내 토스트 */
-export function toast(parent, str, y = 1300) {
+/** 짧은 안내 토스트. y 는 세로 좌표 기준이며 가로에서는 mapPortrait 로 옮긴다 */
+export function toast(parent, str, py = 1300) {
+  const { x: tx, y } = mapPortrait(540, py);
   // 부모당 토스트는 하나만: 같은 문구면 무시, 다른 문구면 이전 것을 바로 치운다
   const cur = parent._toast;
   if (cur && !cur.c.destroyed) {
@@ -214,7 +216,7 @@ export function toast(parent, str, y = 1300) {
   const t = makeText(str, { size: 32, bold: true, fill: C.goldLight });
   const w = Math.max(360, t.width + 70);
   c.addChild(darkPlate(w, 76, 38, 0.9), t);
-  c.position.set(540, y);
+  c.position.set(tx, y);
   c.alpha = 0;
   parent.addChild(c);
   tween(200, (_t, e) => { c.alpha = e; c.y = y + 20 * (1 - e); }, ease.outCubic)
