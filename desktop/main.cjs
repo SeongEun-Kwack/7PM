@@ -156,4 +156,3 @@ app.whenReady().then(() => {
 
 app.on('before-quit', flushSave);
 app.on('window-all-closed', () => { flushSave(); app.quit(); });
-app.on('before-quit', flushSave); // app.quit() 경로에서는 window-all-closed 가 오지 않음
