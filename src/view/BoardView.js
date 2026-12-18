@@ -150,14 +150,18 @@ export class BoardView extends Container {
 
   /** 스테이지 좌표 p 아래의 슬롯 (기본: 플레이어 쪽) */
   slotAt(p, side = 'player') {
+    let best = null, bestD = Infinity;
     for (const row of ['F', 'B']) {
       const n = row === 'F' ? 4 : 3;
       for (let i = 0; i < n; i++) {
         const s = slotPos(side, row, i);
-        if (Math.abs(p.x - s.x) <= (CW / 2 + 14) * s.scale && Math.abs(p.y - s.y) <= (CH / 2 + 10) * s.scale) return { row, i };
+        if (Math.abs(p.x - s.x) <= (CW / 2 + 14) * s.scale && Math.abs(p.y - s.y) <= (CH / 2 + 10) * s.scale) {
+          const d = (p.x - s.x) ** 2 + (p.y - s.y) ** 2; // 겹치는 후보 중 중심이 가장 가까운 슬롯
+          if (d < bestD) { bestD = d; best = { row, i }; }
+        }
       }
     }
-    return null;
+    return best;
   }
 
   /** 스테이지 좌표 p 아래의 카드 뷰 (양 진영) */

@@ -62,7 +62,7 @@ async function main() {
     relayoutTimer = setTimeout(() => {
       const name = scenes.currentName;
       if (scenes.busy || wantLandscape() === STAGE.landscape) return;
-      if (name === 'title' || name === 'end') scenes.go(name, scenes.params);
+      if (name === 'title' || name === 'end') scenes.go(name, { ...scenes.params, relayout: true });
     }, 300); // 창 크기를 끄는 동안 여러 번 다시 만들지 않도록
   });
 

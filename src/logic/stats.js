@@ -7,7 +7,7 @@ export const starsOf = (level) => Math.floor(level / 3);
 /** 스탯 배율 = 레벨 × 2^별 */
 export const mult = (level) => level * 2 ** starsOf(level);
 /** 속도는 별로만 성장 (행동 횟수 폭주 방지) [구현] */
-export const speedMult = (level) => 2 ** starsOf(level);
+const speedMult = (level) => 2 ** starsOf(level);
 
 /** 공격하는 건물(포탑) */
 export const isTurret = (def) => def.type === 'building' && !!def.kw?.turret;
@@ -15,7 +15,7 @@ export const isTurret = (def) => def.type === 'building' && !!def.kw?.turret;
 export const emptyBoard = () => ({ F: [null, null, null, null], B: [null, null, null] });
 
 /** 후열 Bi 가 버프하는 전열 인덱스 */
-export const auraTargets = (i) => [i, i + 1];
+const auraTargets = (i) => [i, i + 1];
 
 /** 키워드 합치기: 수치 키워드는 값을 더하고 배율 m 을 곱한다 */
 function addKw(into, kw = {}, m = 1) {
@@ -89,7 +89,7 @@ export function buildSide(board, defs, { passive = {}, mods = {}, gold = 0 } = {
 }
 
 /** 건물 오라 설명 (레벨 배율 포함) */
-export function auraText(def, level = 1) {
+function auraText(def, level = 1) {
   const a = def.aura ?? {}, m = mult(level), sm = speedMult(level);
   const parts = [];
   if (a.atk) parts.push(`공격 +${Math.round(a.atk * m)}%`);

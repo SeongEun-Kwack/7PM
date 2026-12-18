@@ -41,7 +41,8 @@
       "desktop/**",
       "dist/**",
       "package.json",
-      "!desktop/steam/**"
+      "!desktop/steam/**",
+      "!desktop/steam_appid.txt"
     ],
     "asarUnpack": [
       "node_modules/steamworks.js/**"

@@ -55,8 +55,11 @@ export class HandView extends Container {
     }, ease.outCubic);
   }
 
+  /** 손패에서 뺀 카드(버림·사용 연출로 날아가는 중)는 더 이상 입력을 받지 않는다 */
   remove(v) {
     this.stopLayout(v);
+    v.eventMode = 'none';
+    v.hover = false;
     this.cards = this.cards.filter((c) => c !== v);
     if (this.selected === v) this.selected = null;
   }
@@ -83,6 +86,7 @@ export class HandView extends Container {
   }
 
   select(v) {
+    if (v && !this.cards.includes(v)) return; // 이미 손패에서 빠진 카드 (부모가 dragLayer 라 setChildIndex 불가)
     this.selected = this.selected === v ? null : v;
     if (this.selected) this.setChildIndex(this.selected, this.children.length - 1);
     this.layout(180);
@@ -109,17 +113,17 @@ export class HandView extends Container {
           v.position.set(lp.x, lp.y);
           this.layout(240);
         }
-      } else this.o.onTap(v);
+      } else if (this.cards.includes(v)) this.o.onTap(v);
     };
     v.on('pointerdown', (ev) => {
-      if (!this.enabled) return;
+      if (!this.enabled || !this.cards.includes(v)) return;
       const at = this.o.toStage(ev.global);
       press = { x: at.x, y: at.y, long: false, timer: setTimeout(() => {
-        if (press && !v.dragging) { press.long = true; this.o.onLongPress(v); }
+        if (press && !v.dragging && this.cards.includes(v)) { press.long = true; this.o.onLongPress(v); }
       }, LONG_PRESS) };
     });
     v.on('globalpointermove', (ev) => {
-      if (!press || press.long || !this.enabled) return;
+      if (!press || press.long || !this.enabled || (!v.dragging && !this.cards.includes(v))) return;
       const at = this.o.toStage(ev.global);
       if (!v.dragging && Math.hypot(at.x - press.x, at.y - press.y) > DRAG_START) {
         clearTimeout(press.timer);

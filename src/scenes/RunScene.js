@@ -96,7 +96,8 @@ export class RunScene {
     await this.nextDay();
   }
 
-  exit() { this.offSpeed?.(); this.fx?.destroy(); tweenConfig.battle = 1; this.talk?.finishTyping(false); }
+  /** 씬 종료: dead 를 세워 아직 진행 중인 비동기 흐름(전투·아침 연출·카드 연출)이 await 뒤에 조용히 멈추게 한다 */
+  exit() { this.dead = true; this.offSpeed?.(); this.fx?.destroy(); tweenConfig.battle = 1; this.talk?.finishTyping(false); }
 
   // ---- 화면 구성 ------------------------------------------------------------
 
@@ -155,7 +156,7 @@ export class RunScene {
     hit.on('pointertap', (e) => this.onBoardTap(this.toStage(e.global)));
     this.world.addChildAt(hit, 0);
 
-    this.hud = new Hud(this.run, this.fx, { onHelp: () => this.openHelp(), onSettings: () => openSettings(this.overlay, { inRun: true }), toFx: (p) => this.bp(p) });
+    this.hud = new Hud(this.run, this.fx, { onHelp: () => this.openHelp(), onSettings: () => this.openSettingsModal(), toFx: (p) => this.bp(p) });
     this.ui.addChild(this.hud);
     this.buildBottom();
   }
@@ -328,12 +329,13 @@ export class RunScene {
     const fresh = this.run.hand.filter((c) => !have.has(c.uid) && !this.incoming.has(c.uid));
     for (const c of fresh) this.incoming.add(c.uid);
     for (const card of fresh) {
+      if (this.dead) return;
       this.incoming.delete(card.uid);
       if (!this.run.hand.includes(card)) continue; // 기다리는 사이 손패에서 빠진 카드
       this.handView.add(card, this.run.defs[card.defId], animate ? from : null);
       if (animate) { sfx.draw(); this.handView.layout(300); await wait(110); }
     }
-    await this.handView.layout(animate ? 300 : 0);
+    if (!this.dead) await this.handView.layout(animate ? 300 : 0);
   }
 
   updatePrep() {
@@ -364,27 +366,33 @@ export class RunScene {
       sub: boss ? '열두 번째 종이 울린다' : r.day > FINAL_DAY ? `엔들리스 ${r.day - FINAL_DAY}일째` : `대관식까지 ${FINAL_DAY - r.day}일`,
       onTick: () => sfx.tick(),
     });
+    if (this.dead) return;
     this.hud.refresh();
     this.hud.setGold(goldBefore, false);
     // 골드 수입
     this.fx.floatText(540, 300, `+${income} 골드`, { color: C.goldLight, size: 44 });
     sfx.coin();
     await this.fx.coins({ x: 540, y: 340 }, this.bp(this.hud.goldPos()), Math.min(8, income), () => sfx.coin());
+    if (this.dead) return;
     this.hud.setGold(r.gold);
     await this.syncHand(true);
-    if (event) { this.setIntro(false); await this.runEvent(event); this.setIntro(true); } // 이벤트 선택은 보통 속도로
+    if (this.dead) return;
+    if (event) { this.setIntro(false); await this.runEvent(event); if (this.dead) return; this.setIntro(true); } // 이벤트 선택은 보통 속도로
     await this.challenge();
+    if (this.dead) return;
     this.rushing = false;
     this.setIntro(false);
     this.enterPrep();
     // 도움말 자동 표시는 처음 플레이하는 1일차에 한 번만 (? 버튼으로는 언제든)
     if (r.day === 1 && !tutorialHidden() && once('tutorialAuto')) await this.openHelp(true);
+    if (this.dead) return;
     await this.maybeAutoBattle(); // 손패가 처음부터 1장 이하면 바로 전투
   }
 
   /** 아침 연출 구간 on/off: 켜져 있는 동안 탭하면 빨리감기, 끄면 원래 속도 */
   setIntro(on) {
-    this.rushHit.visible = on;
+    this.introOn = on;
+    this.rushHit.visible = on && !this.exitAsking; // 타이틀 복귀 확인 창이 떠 있으면 탭 막을 치우지 않는다(창 위를 덮음)
     const fast = on && this.rushing;
     tweenConfig.battle = fast ? RUSH : 1; // 전투 밖에서는 battle 배수가 1 이므로 빨리감기에 빌려 쓴다
     this.talk.finishTyping(fast);
@@ -400,7 +408,8 @@ export class RunScene {
   onBack() {
     if (this.exitAsking) return true;
     this.exitAsking = true;
-    const done = () => { this.exitAsking = false; };
+    this.rushHit.visible = false; // 아침 연출 중이어도 확인 창이 탭을 받도록 빨리감기 막을 잠시 치운다
+    const done = () => { this.exitAsking = false; if (!this.dead) this.rushHit.visible = !!this.introOn; };
     const m = modal(this.overlay, { dim: 0.85, backClose: () => { m.close(); done(); } });
     const cx = STAGE.w / 2, cy = pick(940, 540);
     const panel = makePanel(820, 560);
@@ -410,7 +419,7 @@ export class RunScene {
     const sub = makeText('진행 중인 판은 저장되지 않아요.', { size: 36, fill: C.ink });
     sub.position.set(cx, cy - 30);
     const no = makeButton('아니오', { width: 320, height: 112, size: 42, dark: true, onTap: () => { m.close(); done(); } });
-    const yes = makeButton('예', { width: 320, height: 112, size: 42, onTap: () => { m.close(); this.mgr.go('title'); } });
+    const yes = makeButton('예', { width: 320, height: 112, size: 42, onTap: () => { m.close(); this.dead = true; this.mgr.go('title'); } });
     no.position.set(cx - 190, cy + 150); yes.position.set(cx + 190, cy + 150);
     m.addChild(panel, t, sub, no, yes);
     return true;
@@ -422,7 +431,16 @@ export class RunScene {
     this.helpOpen = true;
     await showTutorial(this.overlay, { cards: this.run.cards, auto });
     this.helpOpen = false;
-    this.maybeAutoBattle();
+    if (!this.dead) this.maybeAutoBattle();
+  }
+
+  /** 설정 모달: 열려 있는 동안은 자동 전투를 미루고, 닫히면 다시 확인 */
+  async openSettingsModal() {
+    if (this.settingsOpen) return;
+    this.settingsOpen = true;
+    await openSettings(this.overlay, { inRun: true });
+    this.settingsOpen = false;
+    if (!this.dead) this.maybeAutoBattle();
   }
 
   /** 처음 한 번만 보이는 안내 토스트 */
@@ -467,11 +485,13 @@ export class RunScene {
   async challenge() {
     const r = this.run, rival = r.rival;
     await this.spinClock(rival);
+    if (this.dead) return;
     this.setEnemyHeader(rival);
     const h = this.enemyHeader;
     h.x = -L.headerSlide;
     sfx.whoosh();
     await tweenTo(h, { x: 0 }, 380, ease.outCubic);
+    if (this.dead) return;
     const p = PRINCESS_BY_ID[rival.princessId];
     showBanner(this.overlay, rival.boss ? '대관식 무도회' : '도전장', { sub: `${p.title} ${p.nameKo}`, color: rival.boss ? 0x1b1f4a : C.wine, hold: 600 });
     // 적 카드: 뒷면으로 떨어진 뒤 차례로 뒤집힘
@@ -480,11 +500,13 @@ export class RunScene {
     this.board.sync('enemy', rival.board, r.defs, m.B, { faceUp: false });
     const views = [...this.board.views.enemy.values()];
     await Promise.all(views.map((v, k) => wait(k * 70).then(() => this.board.dropIn(v))));
-    for (const v of views) { sfx.flip(); v.flip(true, 220); await introWait(90); }
+    for (const v of views) { if (this.dead) return; sfx.flip(); v.flip(true, 220); await introWait(90); }
     await introWait(300);
+    if (this.dead) return;
     // 인사: 적이 먼저, 잠시 뒤 내 공주가 답한다 (둘 다 끝날 때까지 대기)
     const a = this.say('enemy', 'intro', 1300);
     await introWait(900);
+    if (this.dead) return;
     await Promise.all([a, this.say('player', 'intro', 1300)]);
   }
 
@@ -507,7 +529,8 @@ export class RunScene {
 
   /** 손패가 1장이 되면(연출·모달이 모두 끝난 뒤) 자동으로 전투 시작 */
   async maybeAutoBattle() {
-    if (this.phase !== 'prep' || !this.run.ready || this.helpOpen || this.run.pendingDiscover || this.run.pendingRewind) return;
+    // phase 가 'prep' → 'starting' 으로 동기적으로 바뀌므로 여기가 전투 시작의 유일한 관문(중복 시작 불가)
+    if (this.dead || this.phase !== 'prep' || !this.run.ready || this.helpOpen || this.settingsOpen || this.run.pendingDiscover || this.run.pendingRewind) return;
     this.phase = 'starting';
     this.handView.enabled = false;
     this.handView.selected = null;
@@ -518,6 +541,7 @@ export class RunScene {
     this.fx.flash(C.goldLight, 0.3, 350);
     setTimeout(() => sfx.tick(), 260 / tweenConfig.speed);
     await showBanner(this.overlay, '전투 개시', { hold: 300 });
+    if (this.dead) return;
     await this.battle();
   }
 
@@ -701,6 +725,7 @@ export class RunScene {
     this.fx.burst(vp.x, vp.y, { n: 20, tex: 'spark', colors: [C.rose, 0xffffff], speed: 360, g: 0, life: 0.7, scale: 0.6 });
     v.destroy({ children: true });
     await this.swapFx(res);
+    if (this.dead) return;
     if (res.bonusGold) {
       this.fx.floatText(...this.goldFloat(), `+${res.bonusGold}`, { color: C.goldLight, size: 36 });
       sfx.coin();
@@ -772,6 +797,8 @@ export class RunScene {
     this.hud.setGold(r.gold);
     if (r.pendingDiscover) await this.discover();
     if (r.pendingRewind) await this.rewindPick();
+    // 카드 연출('play')·맞바꾸기('swap') 중에만 준비 단계로 복귀. 그 사이 전투가 시작됐거나 씬이 끝났으면 되살리지 않는다
+    if (this.dead || (this.phase !== 'play' && this.phase !== 'swap')) return;
     this.phase = 'prep';
     this.syncHand(true, from); // 보충 카드는 뒤에서 날아오고, 입력은 바로 받는다 (손패 수는 run 기준)
     this.handView.enabled = true;
@@ -836,6 +863,7 @@ export class RunScene {
     this.discardGlow.visible = false;
     this.handView.layout();
     await tweenTo(v, { x: DISCARD.x, y: DISCARD.y - 20, 'scale.x': 0.4, 'scale.y': 0.4, rotation: 0.5 }, 220, ease.inQuad);
+    if (this.dead) return;
     const dp = this.bp({ x: DISCARD.x, y: DISCARD.y - 20 });
     this.fx.burst(dp.x, dp.y, { n: 14, colors: [0xffa040, C.goldLight, 0x803020], speed: 200, g: -300, life: 0.7, scale: 0.6 });
     v.destroy({ children: true });
@@ -844,13 +872,14 @@ export class RunScene {
     this.fx.floatText(dq.x, dq.y, '+1', { color: C.goldLight, size: 44 });
     this.fx.coins(this.bp({ x: DISCARD.x, y: DISCARD.y - 30 }), this.bp(this.hud.goldPos()), 1).then(() => this.hud.setGold(this.run.gold));
     if (this.phase === 'prep') this.updatePrep();
-    await this.maybeAutoBattle();
+    await this.maybeAutoBattle(); // 그 사이 다른 카드를 내는 중('play')이면 그쪽 finishPlay 가 대신 확인한다
   }
 
   async doPlay(v, ref) {
     const r = this.run;
     const res = r.play(v.card.uid, ref);
     if (!res) return;
+    this.phase = 'play'; // 연출 중: 버리기 연출이 먼저 끝나도 전투를 시작하지 않는다 (finishPlay 가 'prep' 으로 되돌린 뒤 확인)
     this.handView.enabled = false;
     this.handView.remove(v);
     if (v.parent !== this.dragLayer) this.lift(v);
@@ -887,6 +916,7 @@ export class RunScene {
       this.fx.floatText(...this.goldFloat(), `+${res.bonusGold}`, { color: C.goldLight, size: 36 });
       sfx.coin();
     }
+    if (this.dead) return;
     await this.finishPlay(ref ? tgt : DECK);
   }
 
@@ -1026,6 +1056,7 @@ export class RunScene {
       tweenTo(this.discardZone, { alpha: 0 }, 200),
       tweenTo(this.deck, { alpha: 0 }, 200),
     ]);
+    if (this.dead) return;
     this.status.visible = false;
     this.battleBar.visible = true;
     this.battleBar.alpha = 0;
@@ -1059,6 +1090,7 @@ export class RunScene {
     this.updateScale(views);
     this.hpStart = { ...this.hpSum };
     await this.player.play(events);
+    if (this.dead) return;
     const skipped = this.player.skip;
     this.player = null;
     this.setBattleButtons(false); // 끝 대사·배너 동안은 눌러도 소용없으니 잠근다
@@ -1066,17 +1098,21 @@ export class RunScene {
     // 끝 대사 → (끝나면) 배너 / 패배 팝업 / 하트 / 보상. 건너뛰기 후에도 잠깐은 보이게 배속을 낮춘다.
     tweenConfig.battle = skipped ? 2 : getBattleSpeed();
     await this.talk.flush();
+    if (this.dead) return;
     await this.endLines(end);
+    if (this.dead) return;
     tweenConfig.battle = 1;
 
     const res = r.applyResult(end);
     await wait(150);
+    if (this.dead) return;
     if (res.win) { unlock('FIRST_WIN'); sfx.victory(); await showBanner(this.overlay, '승리!', { color: 0x8a6414, sub: `${end.rounds}라운드 · 생존 ${end.survivors.A}`, hold: 900 }); }
     else if (end.winner === 'B') {
       sfx.defeat();
       await showBanner(this.overlay, '패배', { color: 0x3a1020, sub: `남은 적 ${end.survivors.B} → 하트 -${res.heartsLost}`, hold: 700 });
       await this.hud.loseHearts(r.hearts + res.heartsLost, r.hearts);
     } else await showBanner(this.overlay, '무승부', { color: 0x3a3050, sub: '하트 손실 없음', hold: 800 });
+    if (this.dead) return;
 
     this.battleBar.visible = false;
     this.hud.setHelpEnabled(true);
@@ -1089,10 +1125,12 @@ export class RunScene {
     const rivalTitle = PRINCESS_BY_ID[r.rival.princessId].title;
     const rewardPool = r.rival.pool;
     await this.cleanupBattle();
+    if (this.dead) return;
     if (res.assistant) {
       const p = PRINCESS_BY_ID[res.assistant];
       sfx.chime();
       await showBanner(this.overlay, '보조 공주 합류', { color: C.wine, sub: `${p.title} ${p.nameKo}의 카드가 풀에 들어와요`, hold: 1300 });
+      if (this.dead) return;
     }
     if (res.stolen.length) toast(this.overlay, `영구 포섭! ${res.stolen.length}장이 손패로`, 1000);
     if (res.rewards) {
@@ -1100,8 +1138,10 @@ export class RunScene {
         title: '운명의 카드', sub: `${rivalTitle}의 카드 한 장을 포섭하세요`, faceDown: true,
         reroll: this.rerollOpts(() => rewardPool),
       });
+      if (this.dead) return;
       r.takeReward(id);
       await this.flyToDeck(id);
+      if (this.dead) return;
       toast(this.overlay, `${r.defs[id]?.nameKo ?? '카드'} — 손패와 풀에 추가`, 1400);
     }
     this.saveRecord(false, true);

@@ -19,7 +19,7 @@ export class EndScene {
     this.container = new Container();
   }
 
-  enter({ run, victory }) {
+  enter({ run, victory, relayout = false }) {
     const c = this.container;
     const bg = new Sprite(getTexture('ui:bg'));
     if (STAGE.landscape) coverBg(bg);
@@ -77,10 +77,10 @@ export class EndScene {
     }
     c.addChild(fxLayer);
     if (victory) {
-      sfx.victory();
+      if (!relayout) sfx.victory();
       const shower = () => { if (!c.destroyed) { this.fx.burst(Math.random() * STAGE.w, -20, { n: 6, tex: 'star', colors: [C.goldLight, 0xffffff, C.rose], speed: 120, g: 260, dir: Math.PI / 2, spread: 1, life: 3, scale: 0.5, shrink: false }); } };
       this.timer = setInterval(shower, 250);
-    } else sfx.defeat();
+    } else if (!relayout) sfx.defeat();
     cam.scale.set(0.6);
     tween(500, (_t, e) => cam.scale.set(0.6 + 0.4 * e), ease.outBack);
   }

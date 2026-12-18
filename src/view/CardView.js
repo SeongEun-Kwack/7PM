@@ -22,7 +22,7 @@ export const MEDALS = {
 };
 
 /** 카드 설명 한 줄 (주문/건물 효과, 유닛 키워드) */
-export function cardRules(def, level = 1, kw = null) {
+function cardRules(def, level = 1, kw = null) {
   if (def.type === 'building') return buildingText(def, level);
   if (def.type === 'spell') return def.text;
   return kwLabel(kw ?? def.kw);

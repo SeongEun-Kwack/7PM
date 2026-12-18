@@ -1,5 +1,5 @@
 // 에셋 로더: manifest.json의 키마다 "실제 파일이 있으면 사용, 없으면 더미 생성"
-import { Assets, Texture } from 'pixi.js';
+import { Texture } from 'pixi.js';
 import * as Dummy from './DummyArt.js';
 import { PRINCESS_BY_ID } from '../data/princesses.js';
 
@@ -100,14 +100,10 @@ async function loadOval(url, size) {
       const s = Math.max(w / iw, h / ih), sw = Math.round(w / s), sh = Math.round(h / s);
       const bmp = await createImageBitmap(blob, Math.round((iw - sw) / 2), Math.round((ih - sh) / 2), sw, sh,
         { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' });
-      const c = bakeOval(bmp, w, h, size, false);
-      bmp.close();
-      return c;
+      try { return bakeOval(bmp, w, h, size, false); } finally { bmp.close(); }
     }
     const bmp = await createImageBitmap(blob); // 크기를 모르면 전체 디코딩 후 크롭
-    const c = bakeOval(bmp, bmp.width, bmp.height, size);
-    bmp.close();
-    return c;
+    try { return bakeOval(bmp, bmp.width, bmp.height, size); } finally { bmp.close(); }
   } catch { /* 폴백 */ }
   const img = await loadImage(url);
   return img ? bakeOval(img, img.naturalWidth || img.width, img.naturalHeight || img.height, size) : null;
@@ -172,9 +168,21 @@ export async function loadAll(manifest, cards, onProgress) {
     cache.set(size ? `oval:${key}` : key, Texture.from(src));
   };
 
+  // 한 키의 실패가 전체 로드를 막지 않도록: 실패 시 더미로 폴백, 그것도 실패하면 로그만 남기고 계속
+  const safeLoad = async (key) => {
+    try { await loadKey(key); return; } catch (e) { console.warn('[assets] 로드 예외 → 더미 폴백:', key, e?.message ?? e); }
+    try {
+      const kind = key.split(':')[0], size = NORMALIZE[kind];
+      let src = makeDummy(key);
+      if (size) src = bakeOval(src, src.width, src.height, size);
+      failed.push(key);
+      cache.set(size ? `oval:${key}` : key, Texture.from(src));
+    } catch (e) { console.error('[assets] 더미 생성도 실패:', key, e?.message ?? e); }
+  };
+
   let done = 0;
-  await pool(first, 8, async (key) => { await loadKey(key); onProgress?.(++done / first.length); });
-  restPromise = pool(rest, 8, loadKey).then(() => {
+  await pool(first, 8, async (key) => { await safeLoad(key); onProgress?.(++done / first.length); });
+  restPromise = pool(rest, 8, safeLoad).catch((e) => console.error('[assets]', e)).then(() => {
     if (failed.length) console.warn('[assets] 파일 로드 실패 → 더미 사용:', failed.join(', '));
   });
   return stats;

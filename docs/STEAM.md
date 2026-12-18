@@ -54,6 +54,5 @@ Steamworks → Application → Cloud → Auto-Cloud 에 루트 경로를 추가�
 
 ## TODO
 - S5 키보드/게임패드 입력 계층 (마우스 없이 1런 완주)
-- S6 설정 메뉴(해상도·전체화면·음량·배속)
 - 아이콘(`build.win.icon` / `build.linux.icon`), 실제 appId/App ID 확정, Windows 코드서명(선택)
 - Steam 클라이언트·Windows 실기 검증

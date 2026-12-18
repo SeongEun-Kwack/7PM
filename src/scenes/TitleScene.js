@@ -109,9 +109,10 @@ export class TitleScene {
   async openHelp() {
     if (this.helpOpen) return;
     this.helpOpen = true;
-    await cardsReady(); // 도움말 카드 미리보기는 전체 카드 로드 후
-    await showTutorial(this.overlay, { cards: this.mgr.data.cards });
-    this.helpOpen = false;
+    try {
+      await cardsReady(); // 도움말 카드 미리보기는 전체 카드 로드 후
+      await showTutorial(this.overlay, { cards: this.mgr.data.cards });
+    } catch (e) { console.error('[help]', e); } finally { this.helpOpen = false; }
   }
 
   /** 설정 모달. 닫힌 뒤 최고 기록 문구를 다시 읽는다 (기록 초기화 반영) */
@@ -215,11 +216,18 @@ export class TitleScene {
   async start() {
     this.startBtn.setEnabled(false);
     sfx.chime();
-    // 나머지 카드 아트가 아직 로드 중이면 기다린다 (보통 이미 끝나 있음)
-    let done = false;
-    const wait = cardsReady().then(() => { done = true; });
-    await Promise.resolve();
-    if (!done) { this.startBtn.setLabel('준비 중…'); await wait; }
-    await this.mgr.go('run', { princessId: PRINCESSES[this.index].id });
+    try {
+      // 나머지 카드 아트가 아직 로드 중이면 기다린다 (보통 이미 끝나 있음)
+      let done = false;
+      const wait = cardsReady().then(() => { done = true; });
+      await Promise.resolve();
+      if (!done) { this.startBtn.setLabel('준비 중…'); await wait; }
+      await this.mgr.go('run', { princessId: PRINCESSES[this.index].id });
+    } catch (e) {
+      console.error('[start]', e);
+      this.startBtn.setLabel('운명 시작');
+    } finally {
+      if (!this.startBtn.destroyed) this.startBtn.setEnabled(true);
+    }
   }
 }

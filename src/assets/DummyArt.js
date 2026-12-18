@@ -1,15 +1,15 @@
 // 절차적 더미 아트 (Canvas2D) — 실제 이미지가 없을 때만 사용된다.
 // 스타일: 로코코 카메오(파스텔 배경 위 상아색 부조 실루엣) + 금박 장식.
-export const hex = (n) => '#' + n.toString(16).padStart(6, '0');
+const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 
 /** 색 밝기 조절 (f>0 밝게, f<0 어둡게) */
-export function shade(color, f) {
+function shade(color, f) {
   const r = (color >> 16) & 255, g = (color >> 8) & 255, b = color & 255;
   const m = (c) => Math.max(0, Math.min(255, Math.round(f >= 0 ? c + (255 - c) * f : c * (1 + f))));
   return (m(r) << 16) | (m(g) << 8) | m(b);
 }
 
-const GOLD = '#c9a24a', GOLD_L = '#f3dc9a', GOLD_D = '#7a5a1e', IVORY = '#fbf3e0';
+const GOLD = '#c9a24a', GOLD_L = '#f3dc9a', GOLD_D = '#7a5a1e';
 const TITLE_FONT = '"Cormorant Garamond", "Gowun Batang", serif';
 
 function makeCanvas(w, h) {
@@ -83,7 +83,7 @@ function damask(ctx, w, h, step, color) {
  * 문양. (cx,cy) 중심, r 반경
  * @param {string} shape coin|shield|heart|halo|eye|skull|wing|clock|sword
  */
-export function drawEmblem(ctx, shape, cx, cy, r, fill = '#fff', stroke = 'rgba(0,0,0,.45)') {
+function drawEmblem(ctx, shape, cx, cy, r, fill = '#fff', stroke = 'rgba(0,0,0,.45)') {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.fillStyle = fill; ctx.strokeStyle = stroke;
@@ -461,14 +461,11 @@ export function emblemIcon(shape) {
   return c;
 }
 
-/** 교체 가능한 문양 아이콘 이름 (emblem:<name>) */
-export const EMBLEM_NAMES = ['coin', 'shield', 'heart', 'halo', 'eye', 'skull', 'wing', 'clock', 'sword'];
-
 /**
  * 파티클/연출용 흰색 텍스처 (fx.js 의 기본 절차 텍스처와 동일한 모양). name: dot|spark|shard|star|ray
  * 파일 교체용 내보내기에 사용. 흰색 + 알파로 만들어야 tint 가 먹는다.
  */
-export const FX_SPECS = { dot: 32, spark: 48, shard: 32, star: 48, ray: 64 };
+const FX_SPECS = { dot: 32, spark: 48, shard: 32, star: 48, ray: 64 };
 export function fxTexture(name) {
   const size = FX_SPECS[name];
   const [c, x] = makeCanvas(size, size);
@@ -499,4 +496,3 @@ export function fxTexture(name) {
   return c;
 }
 
-export { IVORY };

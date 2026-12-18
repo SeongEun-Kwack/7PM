@@ -9,7 +9,7 @@ const TYPE_MS = 25;
 const TRIGGER_GAP = 4000; // 같은 진영의 전투 중 대사 최소 간격(ms, 배속 반영)
 
 /** 15자 넘으면 공백(없으면 가운데)에서 두 줄로 나눈다 */
-export function breakLines(text) {
+function breakLines(text) {
   if (text.length <= 15) return text;
   const mid = text.length / 2;
   let at = -1;

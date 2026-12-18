@@ -1,11 +1,11 @@
 // Electron 메인 프로세스: 창 / app:// 프로토콜 / 세이브 파일 / Steam(steamworks.js)
 'use strict';
-const { app, BrowserWindow, protocol, net, ipcMain, dialog, Menu } = require('electron');
+const { app, BrowserWindow, protocol, net, ipcMain, dialog, Menu, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
 
-const SMOKE = process.env.SEVENPM_SMOKE; // 스모크 테스트: 렌더러 콘솔을 stdout 으로 내고 N초 뒤 종료
+const SMOKE = app.isPackaged ? undefined : process.env.SEVENPM_SMOKE; // 스모크 테스트: 렌더러 콘솔을 stdout 으로 내고 N초 뒤 종료
 const DIST = path.join(__dirname, '..', 'dist');
 
 protocol.registerSchemesAsPrivileged([
@@ -18,27 +18,48 @@ if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 function readJSON(file, fallback) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; }
 }
-function writeJSONAtomic(file, obj) {
+function writeJSONAtomic(file, obj, keepBackup = false) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = file + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(obj));
+  if (keepBackup) { try { fs.copyFileSync(file, file + '.bak'); } catch { /* 이전 파일 없음 */ } }
   fs.renameSync(tmp, file);
+}
+// 세이브 읽기: 본 파일이 깨졌으면 .corrupt-<ts> 로 보존하고 .bak 으로 복구, 둘 다 안 되면 빈 객체
+function readSave(file) {
+  let raw = null;
+  try { raw = fs.readFileSync(file, 'utf8'); } catch { /* 없음 */ }
+  if (raw === null) return {};
+  try { return JSON.parse(raw); } catch (e) {
+    console.error('[save] 세이브 파일 손상:', e.message);
+    try { fs.renameSync(file, `${file}.corrupt-${Date.now()}`); } catch { /* 무시 */ }
+    try { const b = JSON.parse(fs.readFileSync(file + '.bak', 'utf8')); console.log('[save] .bak 으로 복구'); return b; } catch { return {}; }
+  }
 }
 
 // ---- 세이브 (Steam Auto-Cloud 대상: <userData>/save/7pm-save.json) ----------
 let saveFile, saveData = null, saveTimer = null;
 function loadSave() {
   if (saveData) return saveData;
-  const d = readJSON(saveFile, {});
+  const d = readSave(saveFile);
   saveData = d && typeof d === 'object' ? d : {};
   return saveData;
 }
 function flushSave() {
   clearTimeout(saveTimer); saveTimer = null;
-  if (saveData) { try { writeJSONAtomic(saveFile, saveData); } catch (e) { console.error('[save]', e.message); } }
+  if (saveData) { try { writeJSONAtomic(saveFile, saveData, true); } catch (e) { console.error('[save]', e.message); } }
 }
 
 // ---- 창 설정 ------------------------------------------------------------
+const MIN_W = 1280, MIN_H = 720, MAX_DIM = 8192;
+function sanitizeSettings(s) {
+  const o = {};
+  if (!s || typeof s !== 'object') return o;
+  const ok = (v, min) => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= MAX_DIM;
+  if (ok(s.width, MIN_W) && ok(s.height, MIN_H)) { o.width = Math.round(s.width); o.height = Math.round(s.height); }
+  if (typeof s.fullscreen === 'boolean') o.fullscreen = s.fullscreen;
+  return o;
+}
 let settingsFile, settings = {};
 function saveSettings(win) {
   if (!win || win.isDestroyed()) return;
@@ -59,7 +80,10 @@ function initSteam() {
     if (!id) {
       try { id = Number(fs.readFileSync(path.join(__dirname, 'steam_appid.txt'), 'utf8').trim()); } catch { /* 없음 */ }
     }
-    if (!id) id = 480; // Spacewar (개발용)
+    if (!id) {
+      if (app.isPackaged) { console.log('[steam] appId 미설정 — Steam 초기화 건너뜀'); return; }
+      id = 480; // Spacewar (개발용)
+    }
     const steamworks = require('steamworks.js');
     steam = steamworks.init(id);
     steamworks.electronEnableSteamOverlay();
@@ -85,6 +109,12 @@ function createWindow() {
     },
   });
   win.removeMenu();
+  // 외부 탐색/새 창 차단 (app:// 만 허용)
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://game/')) e.preventDefault(); });
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//i.test(url)) shell.openExternal(url).catch(() => {});
+    return { action: 'deny' };
+  });
   win.once('ready-to-show', () => win.show());
   const toggleFs = () => win.setFullScreen(!win.isFullScreen());
   win.webContents.on('before-input-event', (e, input) => {
@@ -113,12 +143,18 @@ app.whenReady().then(() => {
   const ud = app.getPath('userData');
   saveFile = path.join(ud, 'save', '7pm-save.json');
   settingsFile = path.join(ud, 'settings.json');
-  settings = readJSON(settingsFile, {});
+  settings = sanitizeSettings(readJSON(settingsFile, {}));
 
   // dist/ 를 app://game/ 으로 서빙 (ES 모듈·importmap·fetch 가 file:// 에서는 막히므로)
   const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.otf': 'font/otf', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav' };
   protocol.handle('app', async (req) => {
-    let p = decodeURIComponent(new URL(req.url).pathname);
+    let p;
+    try {
+      const u = new URL(req.url);
+      if (u.hostname !== 'game') return new Response('forbidden', { status: 403 });
+      p = decodeURIComponent(u.pathname);
+    } catch { return new Response('bad request', { status: 400 }); }
+    if (p.includes('\0')) return new Response('bad request', { status: 400 });
     if (p === '/' || p === '') p = '/index.html';
     const file = path.normalize(path.join(DIST, p));
     if (!file.startsWith(DIST + path.sep)) return new Response('forbidden', { status: 403 });
