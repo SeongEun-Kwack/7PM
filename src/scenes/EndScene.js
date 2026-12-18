@@ -5,6 +5,7 @@ import { format } from '../core/bignum.js';
 import { sfx } from '../core/sfx.js';
 import { storage } from '../core/storage.js';
 import { PRINCESS_BY_ID } from '../data/princesses.js';
+import { unlock } from '../platform/achievements.js';
 import { FINAL_DAY } from '../logic/run.js';
 import { C } from '../view/theme.js';
 import { makeText, makeButton, makePanel, makeRibbon, makeCameo } from '../view/ui.js';
@@ -70,7 +71,7 @@ export class EndScene {
     home.position.set(victory ? L.rx - 230 : L.rx, L.btn);
     c.addChild(home);
     if (victory) {
-      const more = makeButton('계속 (엔들리스)', { width: 420, height: 120, size: 36, onTap: () => { run.continueEndless(); this.mgr.go('run', { run }); } });
+      const more = makeButton('계속 (엔들리스)', { width: 420, height: 120, size: 36, onTap: () => { unlock('ENDLESS'); run.continueEndless(); this.mgr.go('run', { run }); } });
       more.position.set(L.rx + 240, L.btn);
       c.addChild(more);
     }

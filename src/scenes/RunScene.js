@@ -6,6 +6,7 @@ import { PRINCESS_BY_ID } from '../data/princesses.js';
 import { EVENT_INFO } from '../data/events.js';
 import { Run, FINAL_DAY } from '../logic/run.js';
 import { buildSide, starsOf, isTurret } from '../logic/stats.js';
+import { unlock } from '../platform/achievements.js';
 import { sfx } from '../core/sfx.js';
 import { storage } from '../core/storage.js';
 import { format } from '../core/bignum.js';
@@ -893,6 +894,8 @@ export class RunScene {
   async levelUpFx(tv, slot, starUp) {
     this.refreshBoard();
     sfx.match(slot.level);
+    if (slot.level >= 5) unlock('MATCH_LV5');
+    if (starUp) unlock('STAR_1');
     this.fx.ring(tv.x, tv.y, { color: C.goldLight, r1: 220 });
     this.fx.burst(tv.x, tv.y, { n: 16, tex: 'spark', colors: [C.goldLight, 0xffffff], speed: 380, g: 200, life: 0.6, scale: 0.6 });
     this.fx.floatText(tv.x, tv.y - 120, `Lv ${slot.level}`, { color: C.goldLight, size: 46 });
@@ -1070,7 +1073,7 @@ export class RunScene {
 
     const res = r.applyResult(end);
     await wait(150);
-    if (res.win) { sfx.victory(); await showBanner(this.overlay, '승리!', { color: 0x8a6414, sub: `${end.rounds}라운드 · 생존 ${end.survivors.A}`, hold: 900 }); }
+    if (res.win) { unlock('FIRST_WIN'); sfx.victory(); await showBanner(this.overlay, '승리!', { color: 0x8a6414, sub: `${end.rounds}라운드 · 생존 ${end.survivors.A}`, hold: 900 }); }
     else if (end.winner === 'B') {
       sfx.defeat();
       await showBanner(this.overlay, '패배', { color: 0x3a1020, sub: `남은 적 ${end.survivors.B} → 하트 -${res.heartsLost}`, hold: 700 });
@@ -1081,6 +1084,7 @@ export class RunScene {
     this.hud.setHelpEnabled(true);
     if (res.over || res.victory) {
       this.saveRecord(res.victory);
+      if (res.victory) unlock(`CORONATION_${r.princess.id.toUpperCase()}`);
       return this.mgr.go('end', { run: r, victory: res.victory });
     }
     // 보상 화면 전에 보드를 전투 전 상태(내 카드 원본)로 되돌린다

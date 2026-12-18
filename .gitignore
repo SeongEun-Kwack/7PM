@@ -18,3 +18,4 @@ android/capacitor-cordova-android-plugins/
 *.jks
 *.keystore
 tests/out-landscape/
+release/

@@ -67,3 +67,31 @@ if (native) {
     });
   }
 }
+
+// ---- 데스크톱 셸 (Electron, Steam) ------------------------------------------
+// preload 가 contextBridge 로 window.__7pmDesktop 을 노출한다. 일반 브라우저/Capacitor 에서는 없음 → no-op.
+const desk = globalThis.__7pmDesktop;
+if (desk) {
+  const PREFIXES = ['7pm.', 'spm.'];
+  const own = (k) => PREFIXES.some((p) => k.startsWith(p));
+  globalThis.__7pmStorageBackend = {
+    async load() {
+      const out = { ...(await desk.loadSave()) };
+      // 1회 이전: 세이브 파일이 비어 있고 localStorage 에 옛 데이터가 있으면 복사
+      if (!Object.keys(out).length) {
+        try {
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && own(k)) { out[k] = localStorage.getItem(k); desk.saveSet(k, out[k]); }
+          }
+        } catch { /* localStorage 사용 불가 */ }
+      }
+      return out;
+    },
+    save(key, value) { return desk.saveSet(key, value); },
+  };
+  // 창이 포커스를 잃으면(알트탭/최소화) 렌더·오디오 정지
+  desk.onFocus((on) => (on ? window.__7pmLifecycle?.resumeGame('app') : window.__7pmLifecycle?.pauseGame('app')));
+  // Esc: 게임이 처리(모달 닫기·타이틀 확인)하면 끝, 아니면(타이틀) 종료 확인
+  desk.onEsc(() => { if (!window.__7pmBack?.()) desk.quitConfirm(); });
+}

@@ -12,15 +12,60 @@
     "build:app": "bash scripts/build-web.sh app",
     "cap:sync": "npm run build:app && npx cap sync android",
     "android:debug": "npm run cap:sync && cd android && ./gradlew assembleDebug",
-    "android:release": "npm run cap:sync && cd android && ./gradlew bundleRelease"
+    "android:release": "npm run cap:sync && cd android && ./gradlew bundleRelease",
+    "desktop:dev": "npm run build:app && electron .",
+    "desktop:dist": "npm run build:app && electron-builder --win --linux"
   },
   "dependencies": {
     "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.7.1",
-    "@capacitor/preferences": "8.0.1"
+    "@capacitor/preferences": "8.0.1",
+    "steamworks.js": "0.4.0"
   },
   "devDependencies": {
     "@capacitor/android": "8.7.1",
-    "@capacitor/cli": "8.7.1"
+    "@capacitor/cli": "8.7.1",
+    "electron": "45.8.1",
+    "electron-builder": "26.18.0"
+  },
+  "main": "desktop/main.cjs",
+  "description": "7 Princess Match",
+  "author": "7 Princess Match",
+  "build": {
+    "appId": "com.sevenprincess.match",
+    "productName": "7 Princess Match",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "desktop/**",
+      "dist/**",
+      "package.json",
+      "!desktop/steam/**"
+    ],
+    "asarUnpack": [
+      "node_modules/steamworks.js/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Game"
+    }
   }
 }
