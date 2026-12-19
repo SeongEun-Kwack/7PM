@@ -57,7 +57,7 @@ const L_LANDSCAPE = {
   speedLabel: { x: 1700, y: 462 },
   scaleA: { x: 1510, y: 222 }, scaleB: { x: 1890, y: 222 }, scaleTitle: { x: 1700, y: 178 },
   bar: { x0: 1512, w: 376, y: 268 },
-  talkEnemy: { x: 40, y: 640 }, talkPlayer: { x: 40, y: 810 },
+  talkEnemy: { x: 302, y: 300 }, talkPlayer: { x: 128, y: 72 }, // 꼬리 끝 = 대사 레이어 카메오 오른쪽
   cameoB: { x: 220, y: 300 },
   castY: 800, headerSlide: 520,
   mid: { x: 960, y: 450 },
@@ -130,6 +130,7 @@ export class RunScene {
     this.ui = new Container();
     this.fxLayer = new Container();
     this.bubbleLayer = new Container();
+    this.talkLayer = new Container(); // 가로: 공주 대사 전용 최상단 레이어 (어둠막 + 화자 카메오 + 말풍선)
     this.dragLayer = new Container();
     this.overlay = new Container();
     this.fxTop = new Container(); // 변환 없는 스테이지 좌표 효과 (전체 화면 번쩍임 · 덱으로 날아가는 카드)
@@ -151,10 +152,50 @@ export class RunScene {
     this.rushHit.eventMode = 'static';
     this.rushHit.visible = false;
     this.rushHit.on('pointerdown', () => this.rush());
-    c.addChild(this.world, this.ui, this.fxLayer, this.fxTop, this.bubbleLayer, this.dragLayer, this.overlay, this.rushHit);
+    c.addChild(this.world, this.ui, this.fxLayer, this.fxTop, this.bubbleLayer, this.dragLayer, this.talkLayer, this.overlay, this.rushHit);
     this.fx = new Fx(this.fxLayer, this.world, { topLayer: STAGE.landscape ? this.fxTop : this.fxLayer, textBoost: STAGE.landscape ? 0.9 / this.bt.s : 1 });
     // 말풍선 꼬리 끝 = 각 초상 카메오 오른쪽 (적: 도전장 헤더, 나: 상단 HUD)
-    this.talk = new Dialogue(this.bubbleLayer, this.talkAnchors);
+    if (STAGE.landscape) {
+      this.talkDim = new Graphics().rect(-4000, -4000, 10000, 10000).fill({ color: 0x000000, alpha: 1 }); // 넓어진 가시 영역까지 덮는다
+      this.talkDim.alpha = 0; this.talkDim.eventMode = 'none';
+      const pc = makeCameo(`portrait:${this.run.princess.id}`, 40);
+      pc.position.set(66, 62);
+      this.talkCams = { player: pc, enemy: null };
+      this.talkCamLayer = new Container(); this.talkCamLayer.eventMode = 'none';
+      pc.alpha = 0; pc.eventMode = 'none';
+      this.talkCamLayer.addChild(pc);
+      this.talkBubbles = new Container();
+      this.talkLayer.addChild(this.talkDim, this.talkCamLayer, this.talkBubbles);
+      this.talkCount = { player: 0, enemy: 0 };
+      this.talkTok = new WeakMap();
+      const fade = (obj, to, ms) => {
+        const tok = (this.talkTok.get(obj) || 0) + 1;
+        this.talkTok.set(obj, tok);
+        const from = obj.alpha;
+        tween(ms, (_t, e) => { if (obj.destroyed || this.talkTok.get(obj) !== tok) return; obj.alpha = from + (to - from) * e; }, ease.linear);
+      };
+      this.talk = new Dialogue(this.talkBubbles, this.talkAnchors, {
+        onActive: (side, on) => {
+          if (this.dead) return;
+          this.talkCount[side] += on ? 1 : -1;
+          if (side === 'enemy' && on && this.run.rival) {
+            const rv = this.run.rival, key = `${rv.princessId}:${!!rv.boss}`;
+            if (!this.talkCams.enemy || this.talkCams.enemyKey !== key) {
+              this.talkCams.enemy?.destroy({ children: true });
+              const ec = makeCameo(`portrait:${rv.princessId}`, 60, rv.boss ? C.goldLight : C.gold);
+              ec.position.set(220 + edge().left, L.cameoB.y); ec.alpha = 0; ec.eventMode = 'none';
+              this.talkCamLayer.addChild(ec);
+              this.talkCams.enemy = ec; this.talkCams.enemyKey = key;
+            }
+          }
+          const cam = this.talkCams[side];
+          if (cam) fade(cam, this.talkCount[side] > 0 ? 1 : 0, 160);
+          fade(this.talkDim, this.talkCount.player + this.talkCount.enemy > 0 ? 0.55 : 0, 180);
+        },
+      });
+    } else {
+      this.talk = new Dialogue(this.bubbleLayer, this.talkAnchors);
+    }
 
     // 전투선: 금박 장식선 + 초침 시계
     const line = new Graphics();
@@ -196,6 +237,10 @@ export class RunScene {
     DISCARD.x = L.discard.x + e.right;
     this.talkAnchors.enemy.x = L.talkEnemy.x + e.left;
     this.talkAnchors.player.x = L.talkPlayer.x + e.left;
+    this.talkAnchors.player.y = L.talkPlayer.y + e.top; // 내 대사 꼬리는 HUD 카메오를 따라 위쪽 끝까지
+    // 대사 레이어 카메오: HUD 카메오·좌 패널 초상 자리와 겹치도록
+    this.talkCams?.player?.position.set(66 + e.left, 62 + e.top);
+    if (this.talkCams?.enemy && !this.talkCams.enemy.destroyed) this.talkCams.enemy.x = 220 + e.left;
   }
 
   buildEnemyHeader() {

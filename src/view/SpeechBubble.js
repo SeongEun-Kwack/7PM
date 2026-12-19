@@ -42,8 +42,9 @@ function makeBubble(full) {
 
 export class Dialogue {
   /** @param {Container} layer @param {{player:{x:number,y:number}, enemy:{x:number,y:number}}} anchors 꼬리 끝(초상 옆) 좌표 */
-  constructor(layer, anchors) {
+  constructor(layer, anchors, { onActive } = {}) {
     this.layer = layer;
+    this.onActive = onActive; // (side, on) 말풍선이 뜨기 직전 true / 사라진 뒤 false
     this.anchors = anchors;
     this.epoch = 0;
     this.chain = { player: Promise.resolve(), enemy: Promise.resolve() };
@@ -86,6 +87,7 @@ export class Dialogue {
     const a = this.anchors[side];
     b.position.set(a.x, a.y - b.bh / 2);
     b.alpha = 0;
+    this.onActive?.(side, true);
     this.layer.addChild(b);
     this.lastAt[side] = performance.now();
     const alive = () => epoch === this.epoch && !b.destroyed;
@@ -100,5 +102,6 @@ export class Dialogue {
     const from = b.alpha;
     await tween(fast ? 110 : 240, (_t, e) => { b.alpha = from * (1 - e); }, ease.linear);
     b.destroy({ children: true });
+    this.onActive?.(side, false);
   }
 }
