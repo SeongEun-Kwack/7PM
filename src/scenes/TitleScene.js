@@ -2,15 +2,37 @@
 import { Container, Graphics, Sprite } from 'pixi.js';
 import { PRINCESSES } from '../data/princesses.js';
 import { FINAL_DAY } from '../logic/run.js';
-import { getTexture, getEmblem } from '../assets/AssetLoader.js';
+import { getTexture, getEmblem, cardsReady } from '../assets/AssetLoader.js';
 import { kwLabel } from '../data/keywords.js';
 import { sfx } from '../core/sfx.js';
+import { storage } from '../core/storage.js';
 import { C } from '../view/theme.js';
-import { makeText, makeButton, makePanel, makeRibbon, makeCameo, fitText, shadeNum } from '../view/ui.js';
+import { makeText, makeButton, makePanel, makeRibbon, makeCameo, fitText, shadeNum, drawIcon } from '../view/ui.js';
 import { ClockDial, dayAngle } from '../view/ClockDial.js';
 import { CardView } from '../view/CardView.js';
 import { tween, tweenTo, ease } from '../view/tween.js';
 import { showTutorial } from '../view/Tutorial.js';
+import { openSettings } from '../view/Settings.js';
+import { STAGE, pick, coverBg } from '../view/layout.js';
+
+// 배치 표: 세로는 기존 리터럴 그대로, 가로는 좌(제목·시계) / 우(공주 정보·보석·시작) 2단
+const L = () => pick({
+  titleX: 540, t1: 150, t2: 250, t3: 318,
+  dialX: 540, dialY: 580, dialR: 196,
+  infoX: 540, infoY: 1124,
+  gemX0: 120, gemDx: 140, gemY: 1540, gemYOn: 1528,
+  startX: 540, startY: 1720,
+  bestX: 540, bestY: 1850,
+  helpX: 830, helpY: 70, gearX: 950, gearY: 70, // HUD 와 같은 순서: ? · ⚙
+}, {
+  titleX: 480, t1: 150, t2: 245, t3: 310,
+  dialX: 480, dialY: 650, dialR: 235,
+  infoX: 1380, infoY: 420,
+  gemX0: 960, gemDx: 140, gemY: 822, gemYOn: 810,
+  startX: 1380, startY: 965,
+  bestX: 480, bestY: 1020,
+  helpX: 80, helpY: 70, gearX: 200, gearY: 70, // 우상단은 정보 패널과 겹쳐서 좌상단
+});
 
 export class TitleScene {
   constructor(mgr) {
@@ -21,29 +43,32 @@ export class TitleScene {
 
   enter() {
     const c = this.container;
-    c.addChild(new Sprite(getTexture('ui:bg')));
+    const l = this.L = L();
+    const bg = new Sprite(getTexture('ui:bg'));
+    if (STAGE.landscape) coverBg(bg);
+    c.addChild(bg);
     const t1 = makeText('7 Princess', { size: 116, title: true, bold: true, italic: true, fill: C.goldLight, stroke: 0x2a0e1c, strokeWidth: 6, shadow: true });
-    t1.position.set(540, 150);
+    t1.position.set(l.titleX, l.t1);
     const t2 = makeText('MATCH', { size: 80, title: true, bold: true, fill: C.gold, spacing: 18, stroke: 0x2a0e1c, strokeWidth: 5 });
-    t2.position.set(540, 250);
+    t2.position.set(l.titleX, l.t2);
     const t3 = makeText(`세븐 프린세스 매치 · 운명의 ${FINAL_DAY}일`, { size: 32, fill: C.cream });
-    t3.position.set(540, 318);
+    t3.position.set(l.titleX, l.t3);
     c.addChild(t1, t2, t3);
 
     // 시계: 바늘이 고른 공주의 보석을 가리킨다
-    this.dial = new ClockDial(196);
-    this.dial.position.set(540, 580);
+    this.dial = new ClockDial(l.dialR);
+    this.dial.position.set(l.dialX, l.dialY);
     c.addChild(this.dial);
 
     // 정보 패널
     this.info = new Container();
-    this.info.position.set(540, 1124);
+    this.info.position.set(l.infoX, l.infoY);
     c.addChild(this.info);
 
     // 공주 선택 보석 7개
     this.gems = PRINCESSES.map((p, k) => {
       const g = new Container();
-      g.position.set(120 + k * 140, 1540);
+      g.position.set(l.gemX0 + k * l.gemDx, l.gemY);
       const ring = new Graphics();
       const em = new Sprite(getEmblem(p));
       em.anchor.set(0.5); em.scale.set(0.5); em.tint = shadeNum(p.color, -0.55);
@@ -57,25 +82,48 @@ export class TitleScene {
     });
 
     this.startBtn = makeButton('운명 시작', { width: 560, height: 128, size: 46, onTap: () => this.start() });
-    this.startBtn.position.set(540, 1720);
+    this.startBtn.position.set(l.startX, l.startY);
     c.addChild(this.startBtn);
 
-    let rec = {};
-    try { rec = JSON.parse(localStorage.getItem('7pm.best14') || '{}'); } catch { /* 무시 */ }
+    const rec = storage.getJSON('7pm.best14', {});
     const best = makeText(rec.bestDay ? `최고 기록 · ${rec.bestDay}일차 · 대관식 ${rec.victories ?? 0}회` : '시곗바늘이 자정을 가리키면, 왕관의 주인이 정해진다', { size: 24, fill: C.cream });
     best.alpha = 0.8;
-    best.position.set(540, 1850);
+    best.position.set(l.bestX, l.bestY);
     c.addChild(best);
+    this.bestText = best;
     // 도움말 (같은 모달)
-    const help = makeButton('도움말', { width: 200, height: 100, size: 36, onTap: () => showTutorial(this.overlay, { cards: this.mgr.data.cards }) });
-    help.position.set(950, 70);
+    const help = makeButton('?', { width: 100, height: 100, size: 52, onTap: () => this.openHelp() });
+    help.position.set(l.helpX, l.helpY);
     c.addChild(help);
+    // 설정 ⚙ (? 오른쪽)
+    const gear = makeButton('', { width: 100, height: 100, size: 36, onTap: () => this.openSettings() });
+    gear.children[0].addChild(drawIcon(new Graphics(), 'gear', 54, C.ink));
+    gear.position.set(l.gearX, l.gearY);
+    c.addChild(gear);
     this.overlay = new Container();
     c.addChild(this.overlay);
     this.select(0, true);
   }
 
+  /** 도움말 모달 (닫힐 때까지 중복으로 열지 않음) */
+  async openHelp() {
+    if (this.helpOpen) return;
+    this.helpOpen = true;
+    try {
+      await cardsReady(); // 도움말 카드 미리보기는 전체 카드 로드 후
+      await showTutorial(this.overlay, { cards: this.mgr.data.cards });
+    } catch (e) { console.error('[help]', e); } finally { this.helpOpen = false; }
+  }
+
+  /** 설정 모달. 닫힌 뒤 최고 기록 문구를 다시 읽는다 (기록 초기화 반영) */
+  async openSettings() {
+    await openSettings(this.overlay, { inRun: false });
+    const rec = storage.getJSON('7pm.best14', {});
+    this.bestText.text = rec.bestDay ? `최고 기록 · ${rec.bestDay}일차 · 대관식 ${rec.victories ?? 0}회` : '시곗바늘이 자정을 가리키면, 왕관의 주인이 정해진다';
+  }
+
   select(k, instant = false) {
+    if (k === this.index && !instant) return; // 이미 고른 공주면 아무 일도 없음
     this.index = k;
     const p = PRINCESSES[k];
     if (!instant) sfx.tick();
@@ -85,7 +133,7 @@ export class TitleScene {
         .circle(0, 0, 58).fill({ color: C.goldDark })
         .circle(0, 0, 54).fill({ color: on ? col : shadeNum(col, -0.35) })
         .circle(0, 0, 48).stroke({ color: on ? 0xffffff : C.gold, width: on ? 4 : 2 });
-      tweenTo(g, { 'scale.x': on ? 1.15 : 0.92, 'scale.y': on ? 1.15 : 0.92, y: on ? 1528 : 1540 }, 180, ease.outBack);
+      tweenTo(g, { 'scale.x': on ? 1.15 : 0.92, 'scale.y': on ? 1.15 : 0.92, y: on ? this.L.gemYOn : this.L.gemY }, 180, ease.outBack);
     });
     const to = dayAngle(k + 1);
     const from = this.dial.hand.rotation % (Math.PI * 2);
@@ -161,13 +209,25 @@ export class TitleScene {
     box.addChildAt(panel, 0);
     if (!instant) {
       box.alpha = 0;
-      tween(200, (_t, e) => { box.alpha = e; box.x = 540 + 30 * (1 - e); }, ease.outCubic);
+      tween(200, (_t, e) => { box.alpha = e; box.x = this.L.infoX + 30 * (1 - e); }, ease.outCubic);
     }
   }
 
   async start() {
     this.startBtn.setEnabled(false);
     sfx.chime();
-    await this.mgr.go('run', { princessId: PRINCESSES[this.index].id });
+    try {
+      // 나머지 카드 아트가 아직 로드 중이면 기다린다 (보통 이미 끝나 있음)
+      let done = false;
+      const wait = cardsReady().then(() => { done = true; });
+      await Promise.resolve();
+      if (!done) { this.startBtn.setLabel('준비 중…'); await wait; }
+      await this.mgr.go('run', { princessId: PRINCESSES[this.index].id });
+    } catch (e) {
+      console.error('[start]', e);
+      this.startBtn.setLabel('운명 시작');
+    } finally {
+      if (!this.startBtn.destroyed) this.startBtn.setEnabled(true);
+    }
   }
 }

@@ -280,5 +280,5 @@ export class CombatPlayer {
   }
 
   /** 스킵: 남은 연출을 초고속으로 */
-  setSkip() { this.skip = true; tweenConfig.battle = 30; }
+  setSkip() { if (this.skip) return; this.skip = true; tweenConfig.battle = 30; }
 }

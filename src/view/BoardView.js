@@ -4,14 +4,32 @@ import { CardView, CW, CH } from './CardView.js';
 import { C } from './theme.js';
 import { makeText } from './ui.js';
 import { tween, ease } from './tween.js';
+import { pick } from './layout.js';
 
-export const LAYOUT = {
+// 보드 좌표는 세로 기준(1080 폭)으로 저작. 가로에서는 슬롯 간격만 넓히고, 보드 전체를 RunScene 이 축소 배치한다.
+const BOARD_PORTRAIT = {
   frontX: [195, 425, 655, 885],
   backX: [310, 540, 770],
   y: { enemy: { B: 352, F: 604 }, player: { F: 932, B: 1182 } },
   backScale: 0.86,
   lineY: 768,
+  zoneX: 20, zoneW: 1040, // 진영 띠 · 전투선 가로 범위
+  zoneE: [228, 512], zoneP: [796, 518], bottom: 1314, // 진영 띠 (y, h) · 보드 하단
 };
+// 가로: 후열을 전열보다 120 바깥쪽으로 어긋나게 두고(전열 사이 틈에 후열이 들어가도록 간격 372) 세로를 압축한다
+const BOARD_LANDSCAPE = {
+  ...BOARD_PORTRAIT,
+  frontX: [-18, 354, 726, 1098],
+  backX: [168, 540, 912],
+  y: { enemy: { B: 345, F: 465 }, player: { F: 793, B: 913 } },
+  lineY: 629,
+  zoneX: -140, zoneW: 1360,
+  zoneE: [228, 387], zoneP: [643, 391], bottom: 1034,
+};
+
+/** 방향이 확정된 뒤(initLayout 이후) 채워진다. setupBoardLayout() 이 멱등이므로 쓰기 전에 호출 */
+export const LAYOUT = { ...BOARD_PORTRAIT };
+export function setupBoardLayout() { Object.assign(LAYOUT, pick(BOARD_PORTRAIT, BOARD_LANDSCAPE)); return LAYOUT; }
 
 /** 슬롯 중심 (스테이지 좌표) */
 export function slotPos(side, row, i) {
@@ -27,6 +45,7 @@ const HL = { place: C.goldLight, match: 0xfff2a0, replace: C.rose, cast: 0x9fd4f
 export class BoardView extends Container {
   constructor() {
     super();
+    setupBoardLayout();
     this.slotLayer = new Container();
     this.cardLayer = new Container();
     this.addChild(this.slotLayer, this.cardLayer);
@@ -131,14 +150,18 @@ export class BoardView extends Container {
 
   /** 스테이지 좌표 p 아래의 슬롯 (기본: 플레이어 쪽) */
   slotAt(p, side = 'player') {
+    let best = null, bestD = Infinity;
     for (const row of ['F', 'B']) {
       const n = row === 'F' ? 4 : 3;
       for (let i = 0; i < n; i++) {
         const s = slotPos(side, row, i);
-        if (Math.abs(p.x - s.x) <= (CW / 2 + 14) * s.scale && Math.abs(p.y - s.y) <= (CH / 2 + 10) * s.scale) return { row, i };
+        if (Math.abs(p.x - s.x) <= (CW / 2 + 14) * s.scale && Math.abs(p.y - s.y) <= (CH / 2 + 10) * s.scale) {
+          const d = (p.x - s.x) ** 2 + (p.y - s.y) ** 2; // 겹치는 후보 중 중심이 가장 가까운 슬롯
+          if (d < bestD) { bestD = d; best = { row, i }; }
+        }
       }
     }
-    return null;
+    return best;
   }
 
   /** 스테이지 좌표 p 아래의 카드 뷰 (양 진영) */

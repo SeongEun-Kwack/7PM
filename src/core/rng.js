@@ -1,7 +1,7 @@
 // 시드 기반 난수 (mulberry32). 같은 시드 → 같은 전투 결과(리플레이/테스트용)
 
 /** 문자열 → 32비트 시드 */
-export function hashSeed(str) {
+function hashSeed(str) {
   let h = 1779033703 ^ str.length;
   for (let i = 0; i < str.length; i++) {
     h = Math.imul(h ^ str.charCodeAt(i), 3432918353);
@@ -26,8 +26,6 @@ export function mulberry32(seed) {
   };
 }
 
-/** [min, max] 정수 */
-export const randInt = (rng, min, max) => min + Math.floor(rng() * (max - min + 1));
 /** 배열에서 하나 선택 */
 export const pick = (rng, arr) => arr[Math.floor(rng() * arr.length)];
 /** Fisher-Yates 셔플 (복사본 반환) */

@@ -22,7 +22,7 @@ export const MEDALS = {
 };
 
 /** 카드 설명 한 줄 (주문/건물 효과, 유닛 키워드) */
-export function cardRules(def, level = 1, kw = null) {
+function cardRules(def, level = 1, kw = null) {
   if (def.type === 'building') return buildingText(def, level);
   if (def.type === 'spell') return def.text;
   return kwLabel(kw ?? def.kw);
@@ -174,6 +174,8 @@ export class CardView extends Container {
   }
 
   setLevel(level) {
+    if (this._lvBuilt === level) return; // 같은 레벨이면 별/레벨 태그를 다시 만들지 않음
+    this._lvBuilt = level;
     this.level = level;
     const n = starsOf(level);
     this.stars.removeChildren().forEach((c) => c.destroy());
@@ -201,6 +203,8 @@ export class CardView extends Container {
 
   /** 테두리 글로우: null | 색 */
   setGlow(color, alpha = 0.85) {
+    if (this._glowKey === `${color}|${alpha}`) return; // 같은 글로우면 다시 그리지 않음
+    this._glowKey = `${color}|${alpha}`;
     this.glow.clear();
     if (color == null) return;
     for (let k = 3; k >= 1; k--) {

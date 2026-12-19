@@ -1,0 +1,13 @@
+"appbuild"
+{
+	"appid" "YOUR_APP_ID"
+	"desc" "7 Princess Match build"
+	"buildoutput" "../../release/steam-output"
+	"contentroot" "../../release"
+	"setlive" ""
+	"depots"
+	{
+		"YOUR_WIN_DEPOT_ID" "depot_win.vdf"
+		"YOUR_LINUX_DEPOT_ID" "depot_linux.vdf"
+	}
+}

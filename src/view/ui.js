@@ -4,6 +4,7 @@ import { getTexture, getOval } from '../assets/AssetLoader.js';
 import { sfx } from '../core/sfx.js';
 import { C, FONT, TITLE_FONT } from './theme.js';
 import { tween, ease } from './tween.js';
+import { mapPortrait } from './layout.js';
 
 /**
  * 텍스트 생성
@@ -161,6 +162,13 @@ export function drawIcon(g, kind, s, color) {
       g.roundRect(-k * 0.5, k * 0.28, k, k * 0.16, k * 0.06).fill({ color: C.gold }).stroke({ color: 0x30241a, width: s * 0.04 });
       g.rect(-k * 0.08, k * 0.44, k * 0.16, k * 0.4).fill({ color: C.goldDark });
       break;
+    case 'gear': { // 톱니바퀴 (설정)
+      const pts = [];
+      for (let i = 0; i < 32; i++) { const a = (i / 32) * Math.PI * 2 - Math.PI / 32, r = (i >> 1) % 2 === 0 ? k : k * 0.78; pts.push(Math.cos(a) * r, Math.sin(a) * r); }
+      g.poly(pts).fill({ color: color ?? C.goldLight });
+      g.circle(0, 0, k * 0.34).cut();
+      break;
+    }
     case 'clock':
       g.circle(0, 0, k).fill({ color: color ?? C.ivory }).stroke({ color: C.goldDark, width: s * 0.08 });
       g.moveTo(0, 0).lineTo(0, -k * 0.7).stroke({ color: C.ink, width: s * 0.09 });
@@ -201,17 +209,25 @@ export function makeCameo(texKey, r, ring = C.gold) {
   return c;
 }
 
-/** 짧은 안내 토스트 */
-export function toast(parent, str, y = 1300) {
+/** 짧은 안내 토스트. y 는 세로 좌표 기준이며 가로에서는 mapPortrait 로 옮긴다 */
+export function toast(parent, str, py = 1300) {
+  const { x: tx, y } = mapPortrait(540, py);
+  // 부모당 토스트는 하나만: 같은 문구면 무시, 다른 문구면 이전 것을 바로 치운다
+  const cur = parent._toast;
+  if (cur && !cur.c.destroyed) {
+    if (cur.str === str) return;
+    cur.c.destroy({ children: true });
+  }
   const c = new Container();
+  parent._toast = { c, str };
   const t = makeText(str, { size: 32, bold: true, fill: C.goldLight });
   const w = Math.max(360, t.width + 70);
   c.addChild(darkPlate(w, 76, 38, 0.9), t);
-  c.position.set(540, y);
+  c.position.set(tx, y);
   c.alpha = 0;
   parent.addChild(c);
   tween(200, (_t, e) => { c.alpha = e; c.y = y + 20 * (1 - e); }, ease.outCubic)
     .then(() => new Promise((r) => setTimeout(r, 1300)))
     .then(() => tween(300, (_t, e) => { c.alpha = 1 - e; }))
-    .then(() => c.destroy({ children: true }));
+    .then(() => { if (!c.destroyed) c.destroy({ children: true }); });
 }
