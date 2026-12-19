@@ -210,7 +210,8 @@ export class Fx {
 
   /** 전체 화면 번쩍임 */
   flash(color = 0xffffff, alpha = 0.5, ms = 300) {
-    const g = new Graphics().rect(0, 0, STAGE.w, STAGE.h).fill({ color });
+    const v = STAGE.view;
+    const g = new Graphics().rect(v.x, v.y, v.w, v.h).fill({ color });
     g.alpha = alpha;
     this.topLayer.addChild(g);
     return tween(ms, (_t, e) => { g.alpha = alpha * (1 - e); }).then(() => g.destroy());

@@ -1,7 +1,10 @@
 // 씬 매니저: register(name, factory) → go(name, params). 전환 시 검은 막으로 페이드
 import { Graphics } from 'pixi.js';
 import { tween } from '../view/tween.js';
-import { STAGE } from '../view/layout.js';
+import { clearViewListeners } from '../view/layout.js';
+
+// 가시 영역이 스테이지보다 넓어도(가로 창) 다 덮도록 넉넉한 막
+const CURTAIN = [-4000, -4000, 10000, 10000];
 
 export class SceneManager {
   /** @param {import('pixi.js').Container} root 논리 스테이지(STAGE) @param {import('pixi.js').Application} app */
@@ -16,7 +19,7 @@ export class SceneManager {
     this.busy = false; // 전환 중
     /** @type {(() => void) | null} 새 씬을 만들기 직전 호출 (main.js: 방향 재결정) */
     this.beforeBuild = null;
-    this.curtain = new Graphics().rect(0, 0, STAGE.w, STAGE.h).fill({ color: 0x07030c });
+    this.curtain = new Graphics().rect(...CURTAIN).fill({ color: 0x07030c });
     this.curtain.alpha = 0;
     this.curtain.eventMode = 'none';
     app.ticker.add((t) => this.current?.update?.(t.deltaMS));
@@ -36,8 +39,8 @@ export class SceneManager {
       this.root.removeChild(this.current.container);
       this.current.container.destroy({ children: true });
     }
+    clearViewListeners(); // 이전 씬의 외곽 앵커·배경 맞춤 해제 (방향 재결정보다 먼저)
     this.beforeBuild?.();
-    this.curtain.clear().rect(0, 0, STAGE.w, STAGE.h).fill({ color: 0x07030c }); // 방향이 바뀌었을 수 있음
     const scene = factory(this);
     this.current = scene;
     this.currentName = name;
