@@ -78,12 +78,11 @@
   - 초상: `assets/inbox/portraits/honor.png`
 - 같은 ID를 여러 장 만들었다면 고른 한 장만 그 이름으로 둔다
 
-## 7. 템플릿에서 확인할 점 `[제안]`
+## 7. 템플릿 변경 기록
 
-현재 템플릿은 사용자가 정한 문구다. 시험 3장에서 아래 문제가 보이면 고친다.
-
-| 지점 | 걱정 | 제안 |
+| 날짜 | 바꾼 점 | 이유 |
 |---|---|---|
-| `simple pill-shaped dark eyes` | 시안의 눈은 크고 둥글며 하이라이트가 있다. 각 프롬프트 본문은 `simple large eyes`라고 해서 지시가 충돌한다 | `large round eyes with one small white highlight` |
-| `oversized round head` | 건물·주문 23장에도 붙는다. 물건에 얼굴이 생길 수 있다 | 유닛·초상에만 붙이기 |
-| `Duolingo app mascot inspired` | 실제 마스코트(초록 새)와 닮게 나올 수 있다. 기존 캐릭터를 베끼지 않는다는 규칙에 걸린다 | `friendly mobile-game mascot style` |
+| 12-20 | 타원 방지, AI 렌더 느낌 제거 문구 추가 | 시험 생성에서 그림이 타원으로 나옴 |
+| 12-20 | `simple pill-shaped dark eyes` → `large round eyes with one small white highlight` | 시안의 눈 모양과 맞추고, 본문의 `simple large eyes`와 충돌하지 않게 |
+| 12-20 | `oversized round head`와 눈 문구를 유닛·초상(34장)에만 | 건물·주문(23장)에 얼굴이 생기지 않게 |
+| 12-20 | `Duolingo app mascot inspired` → `friendly mobile-game mascot style` | 실제 마스코트를 닮지 않게 |

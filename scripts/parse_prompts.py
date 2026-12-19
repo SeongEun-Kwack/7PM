@@ -1,7 +1,7 @@
 """docs/CARD_ART_PROMPTS.md → scripts/assets_manifest.json
 
 헤더 `### <이름> — `<ID>` · <타입>` 와 바로 아래 ``` 코드 블록의 프롬프트를 읽어,
-고정 스타일 템플릿(PREFIX + 본문 + SUFFIX)을 붙인 최종 프롬프트로 저장한다.
+고정 스타일 템플릿(PREFIX + 본문 + SUFFIX. 인물 문구는 유닛·초상에만)을 붙인 최종 프롬프트로 저장한다.
 
   ID가 portraits/ 로 시작 → 초상, 목표 비율 8:9
   그 외(wealth_01 등)     → 카드, 목표 비율 4:5
@@ -21,11 +21,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 # 스타일 고정 템플릿. 바꾸면 이 스크립트를 다시 실행해 manifest를 갱신한다.
-PREFIX = (
-    "Duolingo app mascot inspired flat 2D vector illustration, thick soft rounded geometric shapes, "
-    "oversized round head, simple pill-shaped dark eyes, zero outlines, strictly single-step flat shading, "
+# 인물 문구(큰 머리, 눈)는 인물이 있는 그림(유닛, 초상)에만 붙인다. 건물·주문에 붙이면 물건에 얼굴이 생긴다
+PREFIX_HEAD = "friendly mobile-game mascot style flat 2D vector illustration, thick soft rounded geometric shapes, "
+PREFIX_CHARACTER = "oversized round head, large round eyes with one small white highlight, "
+PREFIX_TAIL = (
+    "zero outlines, strictly single-step flat shading, "
     "bold saturated solid colors, centered subject with generous empty margin (about 12%) on all sides, "
 )
+
+
+def prefix_for(has_character: bool) -> str:
+    return PREFIX_HEAD + (PREFIX_CHARACTER if has_character else "") + PREFIX_TAIL
 SUFFIX = (
     " Plain solid flat background with zero patterns, no gradients, no textures, no borders, "
     "no text, no letters, no watermark."
@@ -86,7 +92,7 @@ def parse(md: str) -> list[dict]:
             "section": section,
             "aspect_ratio": TARGET_RATIO[kind],
             "out": f"assets/inbox/{asset_id}.png",
-            "prompt": f"{PREFIX}{body}.{SUFFIX}",
+            "prompt": f"{prefix_for(kind == 'portrait' or h['type'] == '유닛')}{body}.{SUFFIX}",
             "body": body,
         })
         i = k + 1
@@ -150,7 +156,8 @@ def main() -> int:
     Path(a.out).write_text(json.dumps({
         "_doc": "parse_prompts.py가 생성한다. 직접 고치지 말고 docs/CARD_ART_PROMPTS.md나 템플릿을 고친 뒤 다시 만든다.",
         "source": Path(a.src).resolve().relative_to(ROOT).as_posix(),
-        "prefix": PREFIX,
+        "prefix_character": prefix_for(True),
+        "prefix_object": prefix_for(False),
         "suffix": SUFFIX,
         "assets": entries,
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
