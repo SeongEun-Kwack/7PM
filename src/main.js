@@ -117,6 +117,10 @@ async function main() {
 
   // 뒤로가기(안드로이드): 모달 닫기 → 씬 처리(런: 타이틀 확인) → false 면 네이티브 셸이 앱을 내린다
   window.__7pmBack = () => handleModalBack() || (scenes.current?.onBack?.() ?? false);
+  // 웹: Esc = 뒤로가기. Electron 은 셸이 desktop:esc 로 따로 보내므로(native.js) 여기서는 건너뛴다(이중 호출 방지)
+  if (!globalThis.__7pmDesktop) {
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.repeat) window.__7pmBack(); });
+  }
 
   await scenes.go('boot');
 }

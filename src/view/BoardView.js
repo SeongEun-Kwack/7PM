@@ -67,14 +67,20 @@ export class BoardView extends Container {
     c.position.set(p.x, p.y);
     c.scale.set(p.scale);
     const enemy = side === 'enemy';
-    const g = new Graphics()
-      .roundRect(-CW / 2, -CH / 2, CW, CH, 18).fill({ color: enemy ? 0x2a0c18 : 0x241028, alpha: 0.55 })
-      .roundRect(-CW / 2 + 8, -CH / 2 + 8, CW - 16, CH - 16, 12).stroke({ color: C.gold, width: 2, alpha: enemy ? 0.25 : 0.45 });
+    const back = row === 'B';
+    const sa = enemy ? 0.25 : 0.45;
+    const g = new Graphics().roundRect(-CW / 2, -CH / 2, CW, CH, 18).fill({ color: back ? (enemy ? 0x1c0610 : 0x170a1c) : enemy ? 0x2a0c18 : 0x241028, alpha: back ? 0.7 : 0.55 });
+    if (back) { // 후열: 점선 테두리로 전열(실선)과 형태를 구분
+      const x0 = -CW / 2 + 8, y0 = -CH / 2 + 8, x1 = CW / 2 - 8, y1 = CH / 2 - 8, d = 14, gap = 9;
+      for (let x = x0 + 8; x < x1 - 8; x += d + gap) { const e = Math.min(x + d, x1 - 8); g.moveTo(x, y0).lineTo(e, y0).moveTo(x, y1).lineTo(e, y1); }
+      for (let y = y0 + 8; y < y1 - 8; y += d + gap) { const e = Math.min(y + d, y1 - 8); g.moveTo(x0, y).lineTo(x0, e).moveTo(x1, y).lineTo(x1, e); }
+      g.stroke({ color: C.gold, width: 2, alpha: sa });
+    } else g.roundRect(-CW / 2 + 8, -CH / 2 + 8, CW - 16, CH - 16, 12).stroke({ color: C.gold, width: 2, alpha: sa });
     // 빈 슬롯 장식: 작은 타원 + 행 표시
     g.ellipse(0, -10, 34, 40).stroke({ color: C.gold, width: 1.5, alpha: enemy ? 0.15 : 0.3 });
-    const label = makeText(row === 'F' ? '전열' : '후열', { size: 20, fill: C.gold });
-    label.alpha = enemy ? 0.25 : 0.5;
-    label.y = 60;
+    const label = makeText(row === 'F' ? '전열' : '후열', { size: 26, bold: true, fill: C.gold });
+    label.alpha = enemy ? 0.55 : 0.75;
+    label.y = 58;
     const hl = new Graphics();
     c.addChild(hl, g, label);
     this.slotLayer.addChild(c);

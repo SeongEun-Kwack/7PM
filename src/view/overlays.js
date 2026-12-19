@@ -21,6 +21,51 @@ const openModals = [];
 /** 스테이지 가로 중앙 (세로 540 / 가로 960) */
 const cx = () => STAGE.w / 2;
 
+/** 모달 머리 공통 y (제목 리본, 부제, 골드). 보상, 이벤트, 상점이 같은 자리를 쓴다 */
+const MODAL_HEAD = { get rib() { return pick(330, 120); }, get sub() { return pick(420, 200); }, get gold() { return pick(480, 250); } };
+
+/** 어둡게 깔린 손패와 섞이지 않도록 반투명 어두운 pill 위에 올린 힌트 글자 */
+function hintPill(str, { size = 26, fill = C.cream } = {}) {
+  const t = makeText(str, { size, fill });
+  const w = t.width + 48, h = size + 26;
+  const c = new Container();
+  c.addChild(new Graphics().roundRect(-w / 2, -h / 2, w, h, h / 2).fill({ color: 0x0a0410, alpha: 0.85 }), t);
+  return c;
+}
+
+const LONG_PRESS = 430; // ms (HandView 와 같은 값)
+/** 카드 선택용 입력: 짧은 탭 = onTap, 길게 누르기 = onLong (길게 눌렀으면 탭은 무시) */
+function pressable(v, { onTap, onLong }) {
+  let timer = null, long = false;
+  const stop = () => { if (timer) { clearTimeout(timer); timer = null; } };
+  v.eventMode = 'static'; v.cursor = 'pointer';
+  v.on('pointerdown', () => { long = false; stop(); timer = setTimeout(() => { timer = null; long = true; onLong?.(); }, LONG_PRESS); });
+  v.on('pointerup', stop);
+  v.on('pointerupoutside', stop);
+  v.on('destroyed', stop);
+  v.on('pointertap', () => { if (long) { long = false; return; } onTap?.(); });
+}
+
+/** 선택된 카드 뒤에 깔리는 금색 테두리/글로우 (카드 자식, 처음엔 숨김) */
+function addPickGlow(v) {
+  const g = new Graphics();
+  g.roundRect(-CW / 2 - 14, -CH / 2 - 14, CW + 28, CH + 28, 22).fill({ color: C.goldLight, alpha: 0.35 });
+  g.roundRect(-CW / 2 - 6, -CH / 2 - 6, CW + 12, CH + 12, 16).stroke({ color: C.goldLight, width: 5, alpha: 0.95 });
+  g.visible = false;
+  v.addChildAt(g, 0);
+  return g;
+}
+
+/** 확정 버튼: [라벨 (동전) 비용]. cost 가 null 이면 비용칩 없음. 부족하면 비용이 붉게 */
+function makeConfirmButton(label, { width = 420, onTap, withCost = false } = {}) {
+  const b = /** @type {any} */ (makeRerollButton({ width, onTap }));
+  b.setLabel(label);
+  const chip = b.children[0].children[3], num = chip.children[2];
+  if (!withCost) { chip.visible = false; b.children[0].children[2].x = 0; }
+  b.setPrice = (cost, affordable) => { num.text = `${cost}`; num.style.fill = affordable ? C.goldLight : 0xff8a7a; b.alpha = affordable ? 1 : 0.6; };
+  return b;
+}
+
 /** 이 레이어에 열려 있는(닫는 중이 아닌) 모달이 있는가 */
 export function hasOpenModal(layer) {
   return openModals.some((m) => !m.destroyed && !m.closing && m.parent === layer);
@@ -71,9 +116,8 @@ const PEEK_MS = 350;
  * 손을 떼면 복원. 짧은 탭은 아무 일도 없음. 터치/마우스 공통(pointer 이벤트).
  */
 function addPeek(m) {
-  const hint = makeText('빈 곳을 길게 누르면 보드 보기', { size: 26, fill: C.cream });
+  const hint = hintPill('빈 곳을 길게 누르면 보드 보기');
   hint.position.set(cx(), pick(1862, 1042));
-  hint.alpha = 0.7;
   m.addChild(hint);
   let timer = null, start = null, peeking = false, token = 0, saved = [];
   const fadeTo = (a) => { const my = ++token, from = m.alpha; return tween(160, (_t, e) => { if (my === token && !m.destroyed) m.alpha = from + (a - from) * e; }, ease.linear); };
@@ -110,9 +154,11 @@ export function showInspect(layer, model) {
   m.addChild(v);
   const zoom = pick(0.9, 1.05);
   tween(260, (_t, e) => v.scale.set(1 + zoom * e), ease.outBack);
-  // 가로: 오른쪽 열(col)에 설명 패널들을 쌓는다. 세로는 col 이 항등이라 좌표가 그대로.
+  // 설명 패널 묶음(col): 패널 중심이 col 의 x=0. 세로는 x=540, 가로는 카드와 한 묶음으로 가로 정중앙에 놓는다.
   const col = new Container();
   m.addChild(col);
+  const PWD = pick(920, 800); // 가로 패널 폭 760~860
+  const INNER_W = PWD - 152;
 
   const lines = [];
   const pr = PRINCESS_BY_ID[def.princess];
@@ -128,16 +174,16 @@ export function showInspect(layer, model) {
   if (def.type === 'building') lines.push(buildingText(def, model.level ?? 1));
   if (def.type === 'spell') lines.push(def.text);
   if (def.type !== 'spell') lines.push(`“${def.text}”`);
-  const txt = makeText(lines.join('\n'), { size: 30, fill: C.ink, wrap: 800, lineHeight: 46 });
+  const txt = makeText(lines.join('\n'), { size: 30, fill: C.ink, wrap: INNER_W, lineHeight: 46 });
   if (txt.height > 400) txt.scale.set(400 / txt.height);
-  const top = pick(880, 110), ph = Math.max(180, txt.height + 70);
-  const panel = makePanel(920, ph);
-  panel.position.set(540, top + ph / 2);
-  txt.position.set(540, top + ph / 2);
+  const top = pick(880, 0), ph = Math.max(180, txt.height + 112); // 상하 안전 여백 56
+  const panel = makePanel(PWD, ph);
+  panel.position.set(0, top + ph / 2);
+  txt.position.set(0, top + ph / 2);
   col.addChild(panel, txt);
   let bottom = top + ph;
 
-  // 키워드 설명: 확대 카드 아래에 이름 + 한 줄 설명
+  // 키워드 설명: 이름 + 한 줄 설명
   const kw = model.stats?.kw ?? { ...def.kw, ...(model.kw ?? {}) };
   const ks = Object.entries(kw).filter(([k]) => KEYWORDS[k]);
   if (ks.length) {
@@ -146,26 +192,32 @@ export function showInspect(layer, model) {
     for (const [k, val] of ks) {
       const K = KEYWORDS[k];
       const n = makeText(`【${K.ko}${K.val ? ' ' + format(val) : ''}】`, { size: 32, bold: true, fill: C.wine, anchor: [0, 0] });
-      const d = makeText(K.desc.replace('X', format(val)), { size: 28, fill: C.ink, anchor: [0, 0], align: 'left', wrap: 800, lineHeight: 38 });
+      const d = makeText(K.desc.replace('X', format(val)), { size: 28, fill: C.ink, anchor: [0, 0], align: 'left', wrap: INNER_W, lineHeight: 38 });
       n.position.set(0, y); d.position.set(0, y + 40);
       box.addChild(n, d);
       y += 40 + d.height + 18;
     }
-    const kh = y + 52;
-    const kp = makePanel(920, kh);
-    kp.position.set(540, bottom + 24 + kh / 2);
-    box.position.set(540 - 385, bottom + 24 + 34);
+    const kh = Math.max(120, y - 18 + 112); // 마지막 줄 간격 제외, 상하 안전 여백 56
+    const kp = makePanel(PWD, kh);
+    kp.position.set(0, bottom + 24 + kh / 2);
+    box.position.set(kp.x + kp.inner.x, bottom + 24 + kp.inner.y + kh / 2);
     col.addChild(kp, box);
     bottom += 24 + kh;
   }
-  if (STAGE.landscape) { // 오른쪽 열 중심 x=1340, 높이가 넘치면 위쪽 기준으로 축소
-    const s = Math.min(1, 900 / (bottom - top));
+  if (STAGE.landscape) {
+    // 카드와 패널 묶음의 중심을 x 960 에. 패널 열은 카드 기준 세로 중앙(상단 최소 150), 넘치면 축소
+    const CARD_Y = 540, GAP = 56;
+    const s = Math.min(1, 890 / (bottom - top));
+    const cardW = CW * (1 + zoom), colW = PWD * s;
+    const left = cx() - (cardW + GAP + colW) / 2;
+    v.x = left + cardW / 2; v.y = CARD_Y;
     col.scale.set(s);
-    col.position.set(1340 - 540 * s, top * (1 - s));
+    col.position.set(left + cardW + GAP + colW / 2, Math.max(150, CARD_Y - ((bottom - top) * s) / 2) - top * s);
+  } else {
+    col.position.set(540, 0);
   }
-  const hint = makeText('화면을 누르면 닫혀요', { size: 26, fill: C.cream });
+  const hint = hintPill('화면을 누르면 닫혀요');
   hint.position.set(cx(), pick(Math.min(1880, bottom + 40), 1040));
-  hint.alpha = 0.7;
   m.addChild(hint);
   return m;
 }
@@ -175,6 +227,11 @@ export async function showBanner(layer, text, { color = C.wine, sub = '', hold =
   const c = new Container();
   const by = pick(860, 540);
   c.position.set(cx(), by);
+  // 화면 전폭 어두운 띠 (배너와 함께 페이드), 어수선한 배경 위에서도 리본이 읽히게
+  const band = new Graphics().rect(-3000, -135, 6000, 270).fill({ color: 0x0a0410, alpha: 0.6 });
+  band.position.set(cx(), by + 30);
+  band.alpha = 0;
+  layer.addChild(band);
   const rib = makeRibbon(text, { width: 640, height: 120, color, size: 64 });
   c.addChild(rib);
   if (sub) {
@@ -185,9 +242,10 @@ export async function showBanner(layer, text, { color = C.wine, sub = '', hold =
   layer.addChild(c);
   c.scale.set(0.2, 0.2);
   c.alpha = 0;
-  await tween(320, (_t, e) => { c.scale.set(0.2 + 0.8 * e); c.alpha = Math.min(1, e * 2); }, ease.outBack);
+  await tween(320, (_t, e) => { c.scale.set(0.2 + 0.8 * e); c.alpha = Math.min(1, e * 2); band.alpha = Math.min(1, e * 2); }, ease.outBack);
   await wait(hold);
-  await tween(240, (_t, e) => { c.alpha = 1 - e; c.y = by - 40 * e; });
+  await tween(240, (_t, e) => { c.alpha = 1 - e; band.alpha = 1 - e; c.y = by - 40 * e; });
+  band.destroy();
   c.destroy({ children: true });
 }
 
@@ -217,23 +275,29 @@ function goldReadout(m, x, y, gold) {
 
 /**
  * 카드 3택 1. faceDown=true 이면 타로 뒷면이 차례로 뒤집힌다(운명의 카드).
+ * 카드를 탭하면 선택(위로 떠오르고 금색 테두리), 확정 버튼 또는 선택된 카드를 다시 탭하면 확정.
+ * 길게 누르면 확대(showInspect), 닫으면 이 선택 화면으로 돌아온다. 뒤집히기 전에는 선택/확대 불가.
  * reroll={cost(), gold(), go(shownIds)} 를 주면 '다시 뽑기' 버튼이 생긴다(비용은 호출자가 관리, go 가 새 id 목록 또는 null 반환).
  * 카드가 1~3장이어도 가운데 정렬된다.
  * @returns {Promise<string>} 고른 카드 id
  */
-export function chooseCard(layer, defs, ids, { title, sub = '', faceDown = false, color = C.wine, reroll = null }) {
+export function chooseCard(layer, defs, ids, { title, sub = '', faceDown = false, color = C.wine, reroll = null, confirmLabel = '포섭하기' }) {
   return new Promise((resolve) => {
     const m = modal(layer, { dim: 0.86, peek: true });
     const rib = makeRibbon(title, { width: 600, height: 96, color, size: 46 });
-    rib.position.set(cx(), pick(470, 110));
+    rib.position.set(cx(), MODAL_HEAD.rib);
     const s = makeText(sub, { size: 32, fill: C.cream, wrap: 900 });
-    s.position.set(cx(), pick(560, 195));
-    const hint = makeText('카드를 눌러 고르세요', { size: 30, fill: C.goldLight });
-    hint.position.set(cx(), pick(1200, 790));
-    const CARD_Y = pick(900, 520), SC = pick(1.35, 1.45), SC_HOVER = pick(1.45, 1.55), SC_PICK = pick(1.7, 1.85), GAP = pick(315, 400);
+    s.position.set(cx(), MODAL_HEAD.sub);
+    const BTN_Y = pick(1235, 790);
+    const hint = hintPill('카드를 눌러 고르고, 길게 눌러 확대', { size: 30, fill: C.goldLight });
+    hint.position.set(cx(), BTN_Y);
+    const CARD_Y = pick(900, 520), SC = pick(1.35, 1.45), SC_HOVER = pick(1.42, 1.52), SC_SEL = pick(1.5, 1.6), SC_PICK = pick(1.7, 1.85), GAP = pick(315, 400), LIFT = 30;
     hint.visible = false;
-    m.addChild(rib, s, hint);
-    let views = [], current = ids, picked = false, busy = true, revealed = !faceDown, skipFlip = false;
+    const confirmBtn = makeConfirmButton(confirmLabel, { width: 440, onTap: () => confirm() });
+    confirmBtn.position.set(cx(), BTN_Y);
+    confirmBtn.visible = false;
+    m.addChild(rib, s, hint, confirmBtn);
+    let views = [], current = ids, picked = false, busy = true, revealed = !faceDown, skipFlip = false, selected = null;
 
     let rr = null, goldRow = null;
     const refreshCost = () => rr?.setCost(reroll.cost(), reroll.gold() >= reroll.cost());
@@ -251,17 +315,47 @@ export function chooseCard(layer, defs, ids, { title, sub = '', faceDown = false
           await redeal(next);
         },
       });
-      rr.position.set(pick(540, 790), pick(1320, 925));
-      goldRow = goldReadout(m, pick(540, 1220), pick(1440, 925), reroll.gold());
+      // 세로: 확정 버튼 아래. 가로: 아래 줄 묶음(다시 뽑기 + 골드) 중심이 x 960
+      rr.position.set(pick(540, 850), pick(1370, 925));
+      goldRow = goldReadout(m, pick(540, 1240), pick(1480, 925), reroll.gold());
       rr.visible = goldRow.visible = false;
       refreshCost();
       m.addChild(rr);
     }
 
+    const setSelected = (v) => {
+      selected = v;
+      views.forEach((o) => {
+        const on = o === v;
+        o.glow.visible = on;
+        tweenTo(o, { y: on ? CARD_Y - LIFT : CARD_Y, 'scale.x': on ? SC_SEL : SC, 'scale.y': on ? SC_SEL : SC, alpha: !v || on ? 1 : 0.6 }, 160, ease.outQuad);
+      });
+      hint.visible = !v && !busy && !picked;
+      confirmBtn.visible = !!v && !picked;
+    };
+    m.bg.on('pointertap', () => { if (selected && !picked && !busy) setSelected(null); });
+
+    async function confirm() {
+      if (picked || busy || !selected) return;
+      const v = selected;
+      picked = true;
+      sfx.chime();
+      confirmBtn.visible = hint.visible = false;
+      if (rr) rr.visible = goldRow.visible = false;
+      views.forEach((o) => { if (o !== v) tweenTo(o, { alpha: 0, y: 1100 }, 260); });
+      v.glow.visible = false;
+      await tweenTo(v, { x: cx(), y: CARD_Y - pick(20, 0), rotation: 0, alpha: 1, 'scale.x': SC_PICK, 'scale.y': SC_PICK }, 300, ease.outBack);
+      await wait(350);
+      await m.close();
+      resolve(v.def.id);
+    }
+
     const deal = async (list) => {
-      busy = true; current = list;
+      busy = true; current = list; selected = null;
+      confirmBtn.visible = false;
       views = list.map((id) => {
         const v = new CardView({ def: defs[id], level: 1 }, { faceUp: !faceDown });
+        v.glow = addPickGlow(v);
         v.position.set(cx(), pick(1900, 1300));
         v.scale.set(SC);
         m.addChild(v);
@@ -275,20 +369,21 @@ export function chooseCard(layer, defs, ids, { title, sub = '', faceDown = false
       })));
       revealed = !faceDown; skipFlip = false;
       views.forEach((v) => {
-        v.eventMode = 'static'; v.cursor = 'pointer';
-        v.on('pointerover', () => revealed && !picked && tweenTo(v, { 'scale.x': SC_HOVER, 'scale.y': SC_HOVER }, 120));
-        v.on('pointerout', () => revealed && !picked && tweenTo(v, { 'scale.x': SC, 'scale.y': SC }, 120));
-        v.on('pointertap', async () => {
-          if (!revealed) { skipFlip = true; return; } // 뒤집는 중 탭: 남은 카드를 한꺼번에 공개
-          if (picked || busy) return;
-          picked = true;
-          sfx.chime();
-          if (rr) rr.visible = goldRow.visible = false;
-          views.forEach((o) => { if (o !== v) tweenTo(o, { alpha: 0, y: 1100 }, 260); });
-          await tweenTo(v, { x: cx(), y: CARD_Y - pick(20, 0), rotation: 0, 'scale.x': SC_PICK, 'scale.y': SC_PICK }, 300, ease.outBack);
-          await wait(350);
-          await m.close();
-          resolve(v.def.id);
+        v.on('pointerover', () => revealed && !picked && v !== selected && tweenTo(v, { 'scale.x': SC_HOVER, 'scale.y': SC_HOVER }, 120));
+        v.on('pointerout', () => revealed && !picked && v !== selected && tweenTo(v, { 'scale.x': SC, 'scale.y': SC }, 120));
+        pressable(v, {
+          onTap: () => {
+            if (!revealed) { skipFlip = true; return; } // 뒤집는 중 탭: 남은 카드를 한꺼번에 공개
+            if (picked || busy) return;
+            if (v === selected) { confirm(); return; }
+            sfx.click();
+            setSelected(v);
+          },
+          onLong: () => {
+            if (!revealed || picked || busy) return; // 뒤집히기 전에는 확대 불가
+            sfx.flip();
+            showInspect(layer, { def: v.def, level: 1 });
+          },
         });
       });
       if (faceDown) {
@@ -304,10 +399,11 @@ export function chooseCard(layer, defs, ids, { title, sub = '', faceDown = false
       if (rr) { rr.visible = goldRow.visible = true; refreshCost(); }
       busy = false;
     };
-    // 다시 뽑기: 현재 카드가 아래로 사라지고 새 카드가 다시 (뒷면이면 뒷면으로) 펼쳐진다
+    // 다시 뽑기: 현재 카드가 아래로 사라지고 새 카드가 다시 (뒷면이면 뒷면으로) 펼쳐진다. 선택은 초기화
     const redeal = async (next) => {
       busy = true;
-      hint.visible = false;
+      selected = null;
+      hint.visible = confirmBtn.visible = false;
       await Promise.all(views.map((v) => tweenTo(v, { y: pick(1900, 1300), alpha: 0, rotation: 0 }, 260, ease.inQuad)));
       views.forEach((v) => v.destroy({ children: true }));
       await deal(next);
@@ -322,9 +418,9 @@ export function chooseOption(layer, options, { title, sub = '' }) {
     let picked = false;
     const m = modal(layer, { dim: 0.86, peek: true });
     const rib = makeRibbon(title, { width: 620, height: 96, size: 46 });
-    rib.position.set(cx(), pick(420, 170));
+    rib.position.set(cx(), MODAL_HEAD.rib);
     const s = makeText(sub, { size: 32, fill: C.cream });
-    s.position.set(cx(), pick(510, 255));
+    s.position.set(cx(), MODAL_HEAD.sub);
     m.addChild(rib, s);
     options.forEach((op, k) => {
       const c = new Container();
@@ -372,10 +468,11 @@ export function showShop(layer, run, { onBuy, onReroll }) {
   return new Promise((resolve) => {
     const m = modal(layer, { dim: 0.9, peek: true });
     const rib = makeRibbon('보석상', { width: 520, height: 96, size: 50 });
-    rib.position.set(cx(), pick(300, 90));
+    rib.position.set(cx(), MODAL_HEAD.rib);
     const s = makeText('산 카드는 손패와 카드 풀에 들어가요', { size: 30, fill: C.cream });
-    s.position.set(cx(), pick(390, 165));
-    const goldY = pick(460, 225);
+    const BTN_Y = pick(1590, 920);
+    s.position.set(cx(), MODAL_HEAD.sub);
+    const goldY = MODAL_HEAD.gold;
     const goldT = makeText('', { size: 40, bold: true, fill: C.goldLight });
     goldT.position.set(cx() + 20, goldY);
     const coin = icon('coin', 40);
@@ -383,7 +480,43 @@ export function showShop(layer, run, { onBuy, onReroll }) {
     m.addChild(rib, s, goldT, coin);
     const grid = new Container();
     m.addChild(grid);
-    let items = [], shown = [], busy = false;
+    const hint = hintPill('카드를 눌러 고르고, 길게 눌러 확대', { size: 30, fill: C.goldLight });
+    hint.position.set(pick(540, cx() + 70), BTN_Y);
+    const buyBtn = makeConfirmButton('구매', { width: 440, withCost: true, onTap: () => buy() });
+    buyBtn.position.set(pick(540, cx() + 70), BTN_Y);
+    buyBtn.visible = false;
+    m.addChild(hint, buyBtn);
+    const SC = pick(1.25, 1.45), SC_SEL = pick(1.35, 1.57), LIFT = 30;
+    let items = [], shown = [], busy = false, sel = null;
+    const baseY = (it) => it.y;
+    const applyLook = (animate = true) => {
+      for (const it of items) {
+        const on = it === sel;
+        it.glow.visible = on && !it.sold;
+        const a = it.sold ? 0.25 : on ? 1 : sel ? 0.6 : (run.gold >= run.shopPrice() ? 1 : 0.55);
+        const sc = it.sold ? 1.1 * SC : on ? SC_SEL : SC;
+        const to = { alpha: a, y: baseY(it) - (on ? LIFT : 0), 'scale.x': sc, 'scale.y': sc };
+        if (animate) tweenTo(it.v, to, 160, ease.outQuad); else { it.v.alpha = a; it.v.y = to.y; it.v.scale.set(sc); }
+      }
+      const live = sel && !sel.sold;
+      hint.visible = !live;
+      buyBtn.visible = !!live;
+      if (live) { const price = run.shopPrice(); buyBtn.setPrice(price, run.gold >= price); }
+    };
+    const select = (it) => { sel = it; applyLook(); };
+    const buy = async () => {
+      if (busy || !sel || sel.sold) return;
+      const it = sel;
+      if (run.gold < run.shopPrice()) { sfx.click(); buyBtn.shake(); toast(layer, '골드가 부족해요', pick(1530, 1440)); return; }
+      const card = run.buy(it.id);
+      it.sold = true;
+      sel = null;
+      sfx.coin();
+      it.price.text = '품절';
+      onBuy?.(card, it.v);
+      refresh();
+      applyLook();
+    };
     const refresh = () => {
       goldT.text = `${format(run.gold)}`;
       rr.setCost(run.shopRerollCost(), run.gold >= run.shopRerollCost());
@@ -391,9 +524,8 @@ export function showShop(layer, run, { onBuy, onReroll }) {
         if (it.sold) continue;
         const price = run.shopPrice();
         it.price.text = `${price}`;
-        const can = run.gold >= price;
-        it.v.alpha = can ? 1 : 0.55;
       }
+      applyLook();
     };
     const stock = (ids) => {
       shown = ids;
@@ -403,27 +535,28 @@ export function showShop(layer, run, { onBuy, onReroll }) {
         const v = new CardView({ def: run.defs[id], level: 1 });
         const x = pick(300 + (k % 2) * 480, cx() + (k - 1.5) * 400), y = pick(780 + Math.floor(k / 2) * 480, 500);
         v.position.set(x, y);
-        v.scale.set(pick(1.25, 1.45));
+        v.scale.set(SC);
+        const glow = addPickGlow(v);
         const tag = new Container();
         tag.position.set(x, y + pick(205, 238));
         tag.addChild(darkPlate(150, 56, 28, 0.95));
         const ci = icon('coin', 30); ci.x = -36;
         const price = makeText('', { size: 32, bold: true, fill: C.goldLight }); price.x = 14;
         tag.addChild(ci, price);
-        const it = { v, price, sold: false, tag };
+        const it = { id, v, price, sold: false, tag, glow, y };
         items.push(it);
-        v.eventMode = 'static'; v.cursor = 'pointer';
-        v.on('pointertap', async () => {
-          if (busy) return;
-          if (it.sold) return; // 품절: 조용히 무시
-          if (run.gold < run.shopPrice()) { sfx.click(); rr.shake(); toast(layer, '골드가 부족해요', pick(1530, 1440)); return; }
-          const card = run.buy(id);
-          it.sold = true;
-          sfx.coin();
-          price.text = '품절';
-          onBuy?.(card, v);
-          await tweenTo(v, { alpha: 0.25, 'scale.x': 1.1, 'scale.y': 1.1 }, 200);
-          refresh();
+        pressable(v, {
+          onTap: () => {
+            if (busy || it.sold) return; // 품절: 조용히 무시
+            if (sel === it) { buy(); return; }
+            sfx.click();
+            select(it);
+          },
+          onLong: () => {
+            if (busy) return;
+            sfx.flip();
+            showInspect(layer, { def: run.defs[id], level: 1 });
+          },
         });
         grid.addChild(v, tag);
       });
@@ -434,6 +567,7 @@ export function showShop(layer, run, { onBuy, onReroll }) {
         const cost = run.shopRerollCost();
         if (run.gold < cost) { rr.shake(); toast(layer, '골드가 부족해요', pick(1530, 1440)); return; }
         busy = true;
+        sel = null;
         const next = run.rerollShop(shown);
         sfx.coin();
         onReroll?.(cost);
@@ -450,10 +584,10 @@ export function showShop(layer, run, { onBuy, onReroll }) {
         busy = false;
       },
     });
-    rr.position.set(pick(540, cx() - 250), pick(1610, 920));
+    rr.position.set(pick(335, cx() - 440), pick(1730, 920));
     m.addChild(rr);
     const leave = makeButton('떠나기', { width: 380, height: 104, onTap: async () => { if (busy) return; await m.close(); resolve(); } });
-    leave.position.set(pick(540, cx() + 330), pick(1760, 920));
+    leave.position.set(pick(815, cx() + 510), pick(1730, 920));
     m.addChild(leave);
     stock(run.shopOffer());
     refresh();
@@ -469,7 +603,7 @@ export async function showClock(layer, day, { title, sub, onTick }) {
   dial.scale.set(0.8);
   const t = makeText(title, { size: 72, bold: true, fill: C.goldLight, title: false });
   t.position.set(cx(), pick(410, 95));
-  const s = makeText(sub, { size: 36, fill: C.cream });
+  const s = sub ? hintPill(sub, { size: 36 }) : new Container();
   s.position.set(cx(), pick(1290, 1010));
   m.addChild(dial, t, s);
   await tween(300, (_t, e) => dial.scale.set(0.8 + 0.2 * e), ease.outBack);

@@ -1,13 +1,13 @@
 // 로코코 카드: 상아 양피지 + 카메오 타원 일러스트 + 리본 이름표 + 4스탯 메달
 //   좌상 충성도(리본) · 우상 속도(시곗바늘) · 좌하 공격력(검) · 우하 체력(하트)
-import { Container, Graphics, Sprite } from 'pixi.js';
+import { Container, Graphics, Sprite, CanvasTextMetrics } from 'pixi.js';
 import { getTexture, getOval } from '../assets/AssetLoader.js';
 import { PRINCESS_BY_ID } from '../data/princesses.js';
-import { kwLabel, TYPE_KO } from '../data/keywords.js';
+import { kwLabel, TYPE_KO, KEYWORDS } from '../data/keywords.js';
 import { format } from '../core/bignum.js';
 import { actionCount } from '../logic/combat.js';
 import { starsOf, buildingText, isTurret } from '../logic/stats.js';
-import { C } from './theme.js';
+import { C, CARD_TYPE } from './theme.js';
 import { makeText, fitText, drawIcon, shadeNum } from './ui.js';
 import { tween, tweenTo, ease } from './tween.js';
 
@@ -21,6 +21,33 @@ export const MEDALS = {
   hp: { x: CW / 2 - 24, y: CH / 2 - 26, r: 27, color: C.hp, icon: 'heart' },
 };
 
+// 작게 그려질 때(스테이지 기준 배율 < DETAIL_ON)는 룰 문장 대신 키워드 칩, 크게 그려질 때는 룰 문장.
+// 확대/축소 트윈 중 깜빡이지 않도록 경계에 여유(히스테리시스)를 둔다
+const DETAIL_ON = 1.2, DETAIL_OFF = 1.15;
+
+// 키워드 칩: 한 글자 + 계열 색 (공격 와인, 방어 청, 회복 녹, 기동 금)
+const KW_CHIP = {
+  guard: ['수', 0x2f5a82], shield: ['보', 0x2f5a82], faith: ['신', 0x2f5a82],
+  seduce: ['유', C.wine], curse: ['저', C.wine], duel: ['결', C.wine], valor: ['기', C.wine],
+  mercenary: ['용', C.wine], sacrifice: ['희', C.wine], steal: ['섭', C.wine],
+  heal: ['치', 0x2f7a52], healAura: ['탑', 0x2f7a52],
+  ranged: ['원', C.goldDark], haste: ['속', C.goldDark], free: ['자', C.goldDark], turret: ['포', C.goldDark],
+};
+const CHIP_R = 16, CHIP_GAP = 36, MAX_CHIPS = 3;
+
+/** 텍스트를 maxLines 줄 안으로 자르고 넘치면 말줄임(…) */
+function clampLines(t, str, maxLines) {
+  const lines = (s) => CanvasTextMetrics.measureText(s, t.style).lines.length;
+  t.text = str;
+  if (!str || lines(str) <= maxLines) return;
+  let lo = 0, hi = str.length;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (lines(str.slice(0, mid).trimEnd() + '…') <= maxLines) lo = mid; else hi = mid - 1;
+  }
+  t.text = str.slice(0, lo).replace(/[,\s]+$/, '') + '…';
+}
+
 /** 카드 설명 한 줄 (주문/건물 효과, 유닛 키워드) */
 function cardRules(def, level = 1, kw = null) {
   if (def.type === 'building') return buildingText(def, level);
@@ -33,8 +60,10 @@ export class CardView extends Container {
    * @param {{def:any, level?:number, stats?:any, kw?:any, uid?:number}} model
    * @param {{faceUp?:boolean}} [o]
    */
-  constructor(model, { faceUp = true } = {}) {
+  constructor(model, { faceUp = true, detail = 'auto' } = {}) {
     super();
+    /** 'auto' | 'compact' | 'full' : auto 는 화면 배율로 결정 */
+    this.detail = detail;
     this.model = model;
     this.uid = model.uid;
     this.def = model.def;
@@ -72,28 +101,36 @@ export class CardView extends Container {
     const rw = 92, rh = 17, ry0 = 52, col = pr.color, dk = shadeNum(col, -0.3);
     for (const d of [-1, 1]) rib.poly([d * (rw - 6), ry0 - rh + 6, d * (rw + 14), ry0 - rh + 6, d * (rw + 6), ry0 + 3, d * (rw + 14), ry0 + rh + 6, d * (rw - 6), ry0 + rh + 6]).fill({ color: dk }).stroke({ color: C.goldDark, width: 1.5 });
     rib.roundRect(-rw, ry0 - rh, rw * 2, rh * 2, 6).fill({ color: col }).stroke({ color: C.goldDark, width: 2 });
-    const name = makeText(def.nameKo, { size: 21, bold: true, fill: pr.deep });
-    name.y = ry0; fitText(name, rw * 2 - 14);
+    const name = (this.nameText = makeText(def.nameKo, { size: CARD_TYPE.name, bold: true, fill: pr.deep }));
+    name.y = ry0; this.nameW = rw * 2 - 14;
     f.addChild(rib, name);
 
     // 효과/키워드 문구
     const isUnit = def.type === 'unit';
     const hasStats = isUnit || isTurret(def); // 포탑은 유닛처럼 스탯 메달을 가진다 (충성도 제외)
-    this.rules = makeText('', { size: hasStats ? 15 : 14, fill: C.ink, wrap: hasStats ? 104 : 168, lineHeight: hasStats ? 18 : 17 });
+    this.hasStats = hasStats;
+    this.rules = makeText('', { size: CARD_TYPE.rules, fill: C.ink, wrap: 84, lineHeight: 19 });
     this.rules.anchor.set(0.5, 0);
-    this.rules.y = 76;
-    f.addChild(this.rules);
+    this.rules.y = 75;
+    // 작은 카드용 키워드 칩 줄 (리본 아래, 공격/체력 메달 사이)
+    this.chips = new Container();
+    this.chips.y = 92;
+    f.addChild(this.rules, this.chips);
     if (!isUnit) {
-      const tag = makeText(TYPE_KO[def.type], { size: 13, bold: true, fill: C.goldDark, spacing: 2 });
-      tag.y = -CH / 2 + 20;
-      f.addChild(tag);
+      // 타입 칩: 상단 코너 장식에 가리지 않도록 타원 아래(리본 바로 위)에 작은 필 칩으로
+      const tag = makeText(TYPE_KO[def.type], { size: CARD_TYPE.tag, bold: true, fill: C.goldLight, spacing: 1 });
+      const w = Math.max(44, tag.width + 18);
+      const chip = new Container();
+      chip.addChild(new Graphics().roundRect(-w / 2, -11, w, 22, 11).fill({ color: C.wine }).stroke({ color: C.gold, width: 1.5 }), tag);
+      chip.y = ry0 - rh - 8;
+      f.addChild(chip);
     }
 
     // 별 + 레벨
     this.stars = new Container();
     this.stars.y = ovalY - ry - 4;
     this.levelTag = new Container();
-    this.levelTag.y = CH / 2 - 16;
+    this.levelTag.y = CH / 2 - 14;
     f.addChild(this.stars, this.levelTag);
 
     // 스탯 메달
@@ -111,7 +148,7 @@ export class CardView extends Container {
           .circle(0, 0, m.r - 3).stroke({ color: C.goldLight, width: 1.5, alpha: 0.8 });
         const ic = drawIcon(new Graphics(), m.icon, m.r * 1.3, 0xffffff);
         ic.alpha = 0.28;
-        const t = makeText('0', { size: m.r > 24 ? 26 : 19, bold: true, fill: 0xffffff, stroke: 0x2a1408, strokeWidth: 4, title: false });
+        const t = makeText('0', { size: m.r > 24 ? CARD_TYPE.statBig : CARD_TYPE.statSmall, bold: true, fill: 0xffffff, stroke: 0x2a1408, strokeWidth: 4, title: false });
         b.addChild(g, ic, t);
         f.addChild(b);
         this.medals[key] = b;
@@ -141,6 +178,75 @@ export class CardView extends Container {
     this.body.addChild(this.front, this.back);
     this.update(model);
     this.applyFace();
+    this.setDetail(detail === 'full' ? 'full' : 'compact');
+    // auto: 그릴 때마다 스테이지 기준 배율을 보고 정보 위계를 바꾼다 (바뀔 때만 다시 배치)
+    if (detail === 'auto') this.onRender = () => this.autoDetail();
+  }
+
+  /** 스테이지 루트(화면 맞춤 스케일) 아래에서 누적된 배율 */
+  stageScale() {
+    let s = 1, n = this;
+    while (n && n.parent && n.parent.parent) { s *= Math.abs(n.scale.x); n = n.parent; }
+    return s;
+  }
+
+  autoDetail() {
+    const s = this.stageScale();
+    if (this._mode === 'compact' && s >= DETAIL_ON) this.setDetail('full');
+    else if (this._mode === 'full' && s < DETAIL_OFF) this.setDetail('compact');
+  }
+
+  /** 'compact': 이름 + 스탯 + 키워드 칩. 'full': 이름 + 룰 문장(스탯 카드는 2줄, 말줄임) */
+  setDetail(mode) {
+    this._mode = mode;
+    const full = mode === 'full';
+    this.nameText.style.fontSize = full ? CARD_TYPE.nameFull : CARD_TYPE.name;
+    fitText(this.nameText, this.nameW);
+    this.layoutRules();
+  }
+
+  /** 룰 문장/키워드 칩 배치 (모드, 레벨, 키워드가 바뀔 때) */
+  layoutRules() {
+    const full = this._mode === 'full', r = this.rules, st = r.style;
+    const kws = Object.entries(this._kw ?? {}).filter(([k]) => KW_CHIP[k]);
+    // 스탯 카드는 작을 때 칩만 (칩이 없으면 문장 1줄로 대신)
+    const chipsOnly = !full && this.hasStats && kws.length > 0;
+    this.chips.visible = chipsOnly;
+    r.visible = !chipsOnly && !!this._rulesStr;
+    if (chipsOnly) { this.buildChips(kws); return; }
+    const lvShown = this.levelTag.children.length > 0;
+    if (this.hasStats) {
+      // 공격/체력 메달 안쪽 끝(±49)에 닿지 않도록 wrap 84, 최대 2줄
+      Object.assign(st, { fontSize: CARD_TYPE.rules, wordWrapWidth: 84, lineHeight: 19 });
+      clampLines(r, this._rulesStr, full ? 2 : 1);
+    } else {
+      // 스탯 없는 카드(주문, 오라 건물): 하단 코너 소용돌이 안쪽 폭 122
+      const big = !full;
+      // 큰 카드는 3줄까지라 한 단계 작게(줄 간격 17) 써서 하단 테두리(y 128) 위에서 끝나게 한다
+      Object.assign(st, { fontSize: big ? CARD_TYPE.rulesCompact : CARD_TYPE.rules - 1, wordWrapWidth: 122, lineHeight: big ? 22 : 17 });
+      clampLines(r, this._rulesStr, big || lvShown ? 2 : 3);
+    }
+    r.scale.set(1);
+  }
+
+  buildChips(kws) {
+    const shown = kws.length > MAX_CHIPS ? [...kws.slice(0, MAX_CHIPS - 1), ['+', kws.length - MAX_CHIPS + 1]] : kws;
+    const key = shown.map(([k]) => k).join(',');
+    if (this._chipKey === key) return;
+    this._chipKey = key;
+    this.chips.removeChildren().forEach((c) => c.destroy({ children: true }));
+    shown.forEach(([k, v], i) => {
+      const [ch, col] = k === '+' ? [`+${v}`, C.ink] : KW_CHIP[k];
+      const c = new Container();
+      c.x = (i - (shown.length - 1) / 2) * CHIP_GAP;
+      const t = makeText(ch, { size: CARD_TYPE.chip, bold: true, fill: 0xffffff, title: false });
+      fitText(t, CHIP_R * 1.6);
+      c.addChild(new Graphics()
+        .circle(0, 1.5, CHIP_R + 1).fill({ color: 0x000000, alpha: 0.25 })
+        .circle(0, 0, CHIP_R).fill({ color: col }).stroke({ color: C.gold, width: 2 }), t);
+      if (k !== '+') c.label = KEYWORDS[k].ko;
+      this.chips.addChild(c);
+    });
   }
 
   applyFace() { this.front.visible = this.faceUp; this.back.visible = !this.faceUp; }
@@ -150,9 +256,9 @@ export class CardView extends Container {
     Object.assign(this.model, model);
     const m = this.model;
     this.setLevel(m.level ?? 1);
-    this.rules.text = cardRules(this.def, m.level ?? 1, m.stats?.kw ?? m.kw);
-    fitText(this.rules, this.statText.hp ? 112 : 172);
-    if (this.rules.height > 54) this.rules.scale.set(this.rules.scale.x * (54 / this.rules.height));
+    this._kw = m.stats?.kw ?? m.kw ?? this.def.kw;
+    this._rulesStr = cardRules(this.def, m.level ?? 1, m.stats?.kw ?? m.kw);
+    if (this._mode) this.layoutRules();
     const st = m.stats ?? this.def.stats;
     for (const k of Object.keys(this.statText)) this.setStat(k, st[k]);
     this.setActions(m.stats ? actionCount(m.stats) : 1);

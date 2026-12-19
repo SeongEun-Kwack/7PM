@@ -38,11 +38,18 @@ export function fitText(t, maxWidth, base = 1) {
   if (t.width > maxWidth) t.scale.set((base * maxWidth) / t.width);
 }
 
-/** 상아+금 9-slice 패널 */
+/** 패널 코너 장식(약 64)과 글자가 겹치지 않는 내용 안전 여백 */
+export const PANEL_PAD_X = 76, PANEL_PAD_Y = 56;
+
+/**
+ * 상아+금 9-slice 패널. p.inner = 글자를 놓아도 되는 안쪽 영역 {x, y, w, h}
+ * (패널 중심 기준 오프셋: 패널 position 에 더하면 부모 좌표. 좌우 76, 상하 56 여백)
+ */
 export function makePanel(w, h) {
-  const p = new NineSliceSprite({ texture: getTexture('ui:panel'), leftWidth: 64, rightWidth: 64, topHeight: 64, bottomHeight: 64 });
+  const p = /** @type {any} */ (new NineSliceSprite({ texture: getTexture('ui:panel'), leftWidth: 64, rightWidth: 64, topHeight: 64, bottomHeight: 64 }));
   p.width = w; p.height = h;
   p.pivot.set(w / 2, h / 2);
+  p.inner = { x: -w / 2 + PANEL_PAD_X, y: -h / 2 + PANEL_PAD_Y, w: Math.max(0, w - PANEL_PAD_X * 2), h: Math.max(0, h - PANEL_PAD_Y * 2) };
   return p;
 }
 
@@ -57,16 +64,25 @@ export function darkPlate(w, h, r = 24, alpha = 0.72) {
  * 금박 버튼. 누르면 살짝 작아지고 놓으면 튀어오름. pulse(true) 로 주목 효과.
  * @returns {Container & {setLabel:(s:string)=>void, setEnabled:(b:boolean)=>void, pulse:(b:boolean)=>void, enabled:boolean}}
  */
-export function makeButton(label, { width = 420, height = 112, size = 40, onTap, dark = false } = {}) {
+export function makeButton(label, { width = 420, height = 112, size = 40, onTap, dark = false, variant } = {}) {
+  // variant: 'primary'(금, 진행/확정) | 'secondary'(아이보리+금 외곽선, 닫기/이전/취소) | 'danger'(파괴적 동작). dark 는 secondary 의 옛 이름
+  const kind = variant ?? (dark ? 'secondary' : 'primary');
   const c = /** @type {any} */ (new Container());
   const inner = new Container();
   c.addChild(inner);
   const glow = new Graphics().roundRect(-width / 2 - 12, -height / 2 - 12, width + 24, height + 24, height / 2 + 12).fill({ color: C.goldLight, alpha: 0.5 });
   glow.visible = false;
-  const bg = new NineSliceSprite({ texture: getTexture('ui:button'), leftWidth: 60, rightWidth: 60, topHeight: 50, bottomHeight: 50 });
-  bg.width = width; bg.height = height; bg.pivot.set(width / 2, height / 2);
-  if (dark) bg.tint = 0xb98aa0;
-  const txt = makeText(label, { size, bold: true, fill: C.ink });
+  let bg;
+  if (kind === 'secondary') {
+    const r = Math.min(height / 2, 36);
+    bg = new Graphics().roundRect(-width / 2, -height / 2, width, height, r).fill({ color: C.ivory }).stroke({ color: C.gold, width: 4 })
+      .roundRect(-width / 2 + 7, -height / 2 + 7, width - 14, height - 14, Math.max(4, r - 6)).stroke({ color: C.goldLight, width: 1.5, alpha: 0.8 });
+  } else {
+    bg = new NineSliceSprite({ texture: getTexture('ui:button'), leftWidth: 60, rightWidth: 60, topHeight: 50, bottomHeight: 50 });
+    bg.width = width; bg.height = height; bg.pivot.set(width / 2, height / 2);
+    if (kind === 'danger') bg.tint = 0xd8707e;
+  }
+  const txt = makeText(label, { size, bold: true, fill: kind === 'danger' ? C.ivory : C.ink, ...(kind === 'danger' ? { stroke: 0x5a1020, strokeWidth: 4 } : {}) });
   fitText(txt, width - 70);
   inner.addChild(glow, bg, txt);
   c.eventMode = 'static';
@@ -230,4 +246,20 @@ export function toast(parent, str, py = 1300) {
     .then(() => new Promise((r) => setTimeout(r, 1300)))
     .then(() => tween(300, (_t, e) => { c.alpha = 1 - e; }))
     .then(() => { if (!c.destroyed) c.destroy({ children: true }); });
+}
+
+/** 패널 우상단 X 닫기 버튼 (시각 64, 히트 124). 위치는 호출부가 정한다 */
+export function makeCloseX(onTap, { visual = 64, hit = 124 } = {}) {
+  const c = new Container();
+  const r = visual / 2, a = r * 0.42;
+  const g = new Graphics().circle(0, 0, r).fill({ color: C.wine }).stroke({ color: C.gold, width: 3 })
+    .moveTo(-a, -a).lineTo(a, a).moveTo(a, -a).lineTo(-a, a).stroke({ color: C.goldLight, width: 5, cap: 'round' });
+  c.addChild(g);
+  c.eventMode = 'static'; c.cursor = 'pointer';
+  c.hitArea = { contains: (x, y) => Math.abs(x) <= hit / 2 && Math.abs(y) <= hit / 2 };
+  c.on('pointerdown', () => c.scale.set(0.9));
+  const up = () => c.scale.set(1);
+  c.on('pointerup', up); c.on('pointerupoutside', up);
+  c.on('pointertap', () => { sfx.click(); onTap?.(); });
+  return c;
 }

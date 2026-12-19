@@ -13,7 +13,7 @@ import { CardView } from '../view/CardView.js';
 import { tween, tweenTo, ease } from '../view/tween.js';
 import { showTutorial } from '../view/Tutorial.js';
 import { openSettings } from '../view/Settings.js';
-import { STAGE, pick, coverBg } from '../view/layout.js';
+import { STAGE, pick, coverBg, onView } from '../view/layout.js';
 
 // 배치 표: 세로는 기존 리터럴 그대로, 가로는 좌(제목·시계) / 우(공주 정보·보석·시작) 2단
 const L = () => pick({
@@ -23,15 +23,15 @@ const L = () => pick({
   gemX0: 120, gemDx: 140, gemY: 1540, gemYOn: 1528,
   startX: 540, startY: 1720,
   bestX: 540, bestY: 1850,
-  helpX: 830, helpY: 70, gearX: 950, gearY: 70, // HUD 와 같은 순서: ? · ⚙
+  helpX: 820, helpY: 70, gearX: 960, gearY: 70, // HUD 와 같은 순서: ?, ⚙ (버튼 120, 간격 140)
 }, {
-  titleX: 480, t1: 150, t2: 245, t3: 310,
-  dialX: 480, dialY: 650, dialR: 235,
-  infoX: 1380, infoY: 420,
-  gemX0: 960, gemDx: 140, gemY: 822, gemYOn: 810,
-  startX: 1380, startY: 965,
-  bestX: 480, bestY: 1020,
-  helpX: 80, helpY: 70, gearX: 200, gearY: 70, // 우상단은 정보 패널과 겹쳐서 좌상단
+  titleX: 400, t1: 150, t2: 245, t3: 310,
+  dialX: 400, dialY: 650, dialR: 235,
+  infoX: 1300, infoY: 445,
+  gemX0: 880, gemDx: 140, gemY: 822, gemYOn: 810,
+  startX: 1300, startY: 965,
+  bestX: 400, bestY: 1020,
+  helpX: 70, helpY: 70, gearX: 210, gearY: 70, // 가로: 창 우상단 외곽 앵커 (onView 로 따라간다)
 });
 
 export class TitleScene {
@@ -86,20 +86,28 @@ export class TitleScene {
     c.addChild(this.startBtn);
 
     const rec = storage.getJSON('7pm.best14', {});
-    const best = makeText(rec.bestDay ? `최고 기록, ${rec.bestDay}일차, 대관식 ${rec.victories ?? 0}회` : '시곗바늘이 자정을 가리키면, 왕관의 주인이 정해진다', { size: 24, fill: C.cream });
+    const best = makeText(rec.bestDay ? `최고 기록 ${rec.bestDay}일차, 대관식 ${rec.victories ?? 0}회` : '시곗바늘이 자정을 가리키면, 왕관의 주인이 정해진다', { size: 24, fill: C.cream });
     best.alpha = 0.8;
     best.position.set(l.bestX, l.bestY);
     c.addChild(best);
     this.bestText = best;
     // 도움말 (같은 모달)
-    const help = makeButton('?', { width: 100, height: 100, size: 52, onTap: () => this.openHelp() });
+    const help = makeButton('?', { width: 120, height: 120, size: 60, onTap: () => this.openHelp() });
     help.position.set(l.helpX, l.helpY);
     c.addChild(help);
     // 설정 ⚙ (? 오른쪽)
-    const gear = makeButton('', { width: 100, height: 100, size: 36, onTap: () => this.openSettings() });
+    const gear = makeButton('', { width: 120, height: 120, size: 36, onTap: () => this.openSettings() });
     gear.children[0].addChild(drawIcon(new Graphics(), 'gear', 54, C.ink));
     gear.position.set(l.gearX, l.gearY);
     c.addChild(gear);
+    if (STAGE.landscape) {
+      help.scale.set(100 / 120); gear.scale.set(100 / 120);
+      onView((v) => {
+        if (gear.destroyed) return;
+        gear.position.set(v.x + v.w - 24 - 50, v.y + 24 + 50);
+        help.position.set(gear.x - 120, gear.y);
+      });
+    }
     this.overlay = new Container();
     c.addChild(this.overlay);
     this.select(0, true);
@@ -119,7 +127,7 @@ export class TitleScene {
   async openSettings() {
     await openSettings(this.overlay, { inRun: false });
     const rec = storage.getJSON('7pm.best14', {});
-    this.bestText.text = rec.bestDay ? `최고 기록, ${rec.bestDay}일차, 대관식 ${rec.victories ?? 0}회` : '시곗바늘이 자정을 가리키면, 왕관의 주인이 정해진다';
+    this.bestText.text = rec.bestDay ? `최고 기록 ${rec.bestDay}일차, 대관식 ${rec.victories ?? 0}회` : '시곗바늘이 자정을 가리키면, 왕관의 주인이 정해진다';
   }
 
   select(k, instant = false) {
@@ -191,7 +199,7 @@ export class TitleScene {
     // 키워드 줄
     const defs = this.mgr.data.cards.filter((c) => c.princess === p.id);
     const kws = [...new Set(defs.flatMap((d) => Object.keys(d.kw ?? {})))];
-    const kwT = makeText(`키워드, ${kwLabel(Object.fromEntries(kws.map((k) => [k, 1]))).replace(/ 1/g, '')}`, { size: 24, fill: C.goldDark, wrap: 860 });
+    const kwT = makeText(`키워드: ${kwLabel(Object.fromEntries(kws.map((k) => [k, 1]))).replace(/ 1/g, '')}`, { size: 24, fill: C.goldDark, wrap: 860 });
     cur += placeTop(col, kwT, cur) + GAP;
 
     // 대표 카드 3장 미리보기

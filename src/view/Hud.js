@@ -48,22 +48,22 @@ export class Hud extends Container {
     // 설정 ⚙ (음소거는 설정 메뉴로 이동). 전투 중에도 열 수 있다
     const gear = new Container();
     gear.position.set(745, 62);
-    const gg = new Graphics().circle(0, 0, 30).fill({ color: C.wineDeep }).stroke({ color: C.gold, width: 2 });
+    const gg = new Graphics().circle(0, 0, 36).fill({ color: C.wineDeep }).stroke({ color: C.gold, width: 2 });
     drawIcon(gg, 'gear', 40, C.goldLight);
     gear.addChild(gg);
     gear.eventMode = 'static'; gear.cursor = 'pointer';
-    gear.hitArea = { contains: (x, y) => x * x + y * y < 44 * 44 };
+    gear.hitArea = { contains: (x, y) => x * x + y * y < 62 * 62 };
     gear.on('pointertap', () => { sfx.click(); onSettings?.(); });
     right.addChild(gear);
 
     // 도움말 '?' (⚙ 왼쪽). 전투 중에는 setHelpEnabled(false)
     const help = (this.helpBtn = new Container());
-    help.position.set(665, 62);
-    const hg = new Graphics().circle(0, 0, 30).fill({ color: C.wineDeep }).stroke({ color: C.gold, width: 2 });
+    help.position.set(615, 62);
+    const hg = new Graphics().circle(0, 0, 36).fill({ color: C.wineDeep }).stroke({ color: C.gold, width: 2 });
     const hq = makeText('?', { size: 40, bold: true, fill: C.goldLight, title: true });
     help.addChild(hg, hq);
     help.eventMode = 'static'; help.cursor = 'pointer';
-    help.hitArea = { contains: (x, y) => x * x + y * y < 44 * 44 };
+    help.hitArea = { contains: (x, y) => x * x + y * y < 62 * 62 };
     help.on('pointertap', () => { if (help.enabled !== false) { sfx.click(); onHelp?.(); } });
     right.addChild(help);
 

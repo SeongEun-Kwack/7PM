@@ -15,7 +15,7 @@ export const DECREES = [
 export const BLESSINGS = [
   { id: 'hearts', icon: 'heart', name: '생명의 실',   desc: '하트 2개 회복',          apply: (r) => { r.hearts = Math.min(r.maxHearts, r.hearts + 2); } },
   { id: 'purse',  icon: 'coin',  name: '요정의 지갑', desc: '골드 +12',               apply: (r) => { r.gold += 12; } },
-  { id: 'glass',  icon: 'halo',  name: '유리 구두',   desc: '모든 아군 공격·체력 +15%',  apply: (r) => { r.mods.atkPct += 15; r.mods.hpPct += 15; } },
+  { id: 'glass',  icon: 'halo',  name: '유리 구두',   desc: '모든 아군 공격, 체력 +15%',  apply: (r) => { r.mods.atkPct += 15; r.mods.hpPct += 15; } },
 ];
 
 /** 일차 → 이벤트 종류 */
