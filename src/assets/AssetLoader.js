@@ -50,9 +50,12 @@ function loadImage(url) {
 /**
  * 카메오(타원)로만 쓰이는 이미지의 표준 크기 (더미 아트와 같은 비율 450:520 / 512:576).
  * 최대 표시 크기 기준(카드 160x185 비행 연출, 초상 EndScene 300x336)의 약 1.3~1.4배.
+ * 카드는 PC(고해상도 화면)에서 깨져 보이지 않도록 기존 224x260 의 1.5배(336x390)로 굽는다.
+ * 표시 크기는 각 Sprite 가 width/height 로 정하므로 레이아웃은 그대로다.
  * 로드 시 중앙 크롭 + 축소 + 타원 클립까지 한 번에 끝내므로 원본/사각형 텍스처는 GPU에 올라가지 않는다.
  */
-const NORMALIZE = { card: [224, 260], portrait: [384, 432] };
+const CARD_SCALE = 1.5;
+const NORMALIZE = { card: [Math.round(224 * CARD_SCALE), Math.round(260 * CARD_SCALE)], portrait: [384, 432] };
 
 /** PNG/WebP 헤더에서 가로·세로를 읽는다 (디코딩 없이). 모르는 형식이면 null */
 function imageSize(b) {
