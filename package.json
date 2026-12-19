@@ -1,0 +1,11 @@
+{
+  "name": "seven-princess-match",
+  "version": "0.7.3",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/serve.mjs 8080",
+    "test": "node --test \"tests/*.test.mjs\"",
+    "build": "bash scripts/build-web.sh"
+  }
+}

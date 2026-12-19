@@ -1,0 +1,845 @@
+[
+ {
+  "id": "wealth_01",
+  "princess": "wealth",
+  "nameKo": "금박 회계관",
+  "type": "unit",
+  "stats": {
+   "hp": 10,
+   "atk": 3,
+   "loyalty": 4,
+   "speed": 2
+  },
+  "kw": {
+   "mercenary": 1
+  },
+  "text": "장부의 숫자가 늘수록 칼끝이 날카로워진다."
+ },
+ {
+  "id": "wealth_02",
+  "princess": "wealth",
+  "nameKo": "금화 용병대장",
+  "type": "unit",
+  "stats": {
+   "hp": 14,
+   "atk": 3,
+   "loyalty": 3,
+   "speed": 2
+  },
+  "kw": {
+   "mercenary": 1,
+   "guard": 1
+  },
+  "text": "선금은 받았다. 문 앞은 내가 지킨다."
+ },
+ {
+  "id": "wealth_03",
+  "princess": "wealth",
+  "nameKo": "황금 시계탑",
+  "type": "building",
+  "stats": {
+   "hp": 0,
+   "atk": 0,
+   "loyalty": 0,
+   "speed": 0
+  },
+  "aura": {
+   "atk": 30,
+   "hp": 30
+  },
+  "text": "정오마다 금화가 쏟아지는 탑."
+ },
+ {
+  "id": "wealth_04",
+  "princess": "wealth",
+  "nameKo": "투자 계약서",
+  "type": "spell",
+  "stats": {
+   "hp": 0,
+   "atk": 0,
+   "loyalty": 0,
+   "speed": 0
+  },
+  "spell": {
+   "type": "invest",
+   "pct": 6,
+   "target": "unit"
+  },
+  "text": "골드 전부 소비. 유닛 공격·체력 영구 +(골드×6)%"
+ },
+ {
+  "id": "wealth_05",
+  "princess": "wealth",
+  "nameKo": "진주 저격수",
+  "type": "unit",
+  "stats": {
+   "hp": 7,
+   "atk": 3,
+   "loyalty": 4,
+   "speed": 3
+  },
+  "kw": {
+   "ranged": 1,
+   "mercenary": 1
+  },
+  "text": "한 발에 진주 한 알. 비싸지만 빗나가지 않는다."
+ },
+ {
+  "id": "wealth_06",
+  "princess": "wealth",
+  "nameKo": "보석상의 저울",
+  "type": "spell",
+  "stats": {
+   "hp": 0,
+   "atk": 0,
+   "loyalty": 0,
+   "speed": 0
+  },
+  "spell": {
+   "type": "gold",
+   "n": 6,
+   "draw": 1
+  },
+  "text": "골드 +6, 카드 1장 드로우"
+ },
+ {
+  "id": "honor_01",
+  "princess": "honor",
+  "nameKo": "시계태엽 근위병",
+  "type": "unit",
+  "stats": {
+   "hp": 15,
+   "atk": 3,
+   "loyalty": 6,
+   "speed": 1
+  },
+  "kw": {
+   "guard": 1
+  },
+  "text": "태엽이 멈추는 날까지 물러서지 않는다."
+ },
+ {
+  "id": "honor_02",
+  "princess": "honor",
+  "nameKo": "맹세의 기사",
+  "type": "unit",
+  "stats": {
+   "hp": 11,
+   "atk": 2,
+   "loyalty": 5,
+   "speed": 2
+  },
+  "kw": {
+   "valor": 1
+  },
+  "text": "충성이 곧 검의 무게다."
+ },
+ {
+  "id": "honor_03",
+  "princess": "honor",
+  "nameKo": "결투의 검사",
+  "type": "unit",
+  "stats": {
+   "hp": 10,
+   "atk": 4,
+   "loyalty": 5,
+   "speed": 3
+  },
+  "kw": {
+   "duel": 1
+  },
+  "text": "장갑을 던지는 순간, 상대는 정해졌다."
+ },
+ {
+  "id": "honor_04",
+  "princess": "honor",
+  "nameKo": "영예의 연단",
+  "type": "building",
+  "stats": {
+   "hp": 0,
+   "atk": 0,
+   "loyalty": 0,
+   "speed": 0
+  },
+  "aura": {
+   "atk": 20,
+   "loyalty": 100
+  },
+  "text": "이 연단에서 맹세한 자는 배신하지 않는다."
+ },
+ {
+  "id": "honor_05",
+  "princess": "honor",
+  "nameKo": "기사 서임",
+  "type": "spell",
+  "stats": {
+   "hp": 0,
+   "atk": 0,
+   "loyalty": 0,
+   "speed": 0
+  },
+  "spell": {
+   "type": "levelUp",
+   "target": "any"
+  },
+  "text": "아군 카드 1장 레벨 +1"
+ },
+ {
+  "id": "honor_06",
+  "princess": "honor",
+  "nameKo": "은방패 시녀",
+  "type": "unit",
+  "stats": {
+   "hp": 13,
+   "atk": 2,
+   "loyalty": 7,
+   "speed": 2
+  },
+  "kw": {
+   "guard": 1,
+   "shield": 1
+  },
+  "text": "드레스 자락 아래 은방패를 숨겼다."
+ },
+ {
+  "id": "beauty_01",
+  "princess": "beauty",
+  "nameKo": "장미 시종",
+  "type": "unit",
+  "stats": {
+   "hp": 7,
+   "atk": 3,
+   "loyalty": 3,
+   "speed": 4
+  },
+  "kw": {
+   "seduce": 1
+  },
+  "text": "가시보다 향기가 먼저 닿는다."
+ },
+ {
+  "id": "beauty_02",
+  "princess": "beauty",
+  "nameKo": "거울의 무희",
+  "type": "unit",
+  "stats": {
+   "hp": 6,
+   "atk": 3,
+   "loyalty": 3,
+   "speed": 5
+  },
+  "kw": {
+   "seduce": 2
+  },
+  "text": "거울 속 자신에게 반한 적은 칼을 내려놓는다."
+ },
+ {
+  "id": "beauty_03",
+  "princess": "beauty",
+  "nameKo": "가면무도회 악단",
+  "type": "building",
+  "stats": {
+   "hp": 0,
+   "atk": 0,
+   "loyalty": 0,
+   "speed": 0
+  },
+  "aura": {
+   "atk": 20,
+   "grant": {
+    "seduce": 1
+   }
+  },
+  "text": "왈츠가 흐르면 누구의 편인지 잊는다."
+ },
+ {
+  "id": "beauty_04",
+  "princess": "beauty",
+  "nameKo": "매혹의 향수",
+  "type": "spell",
+  "stats": {
+   "hp": 0,
+   "atk": 0,
+   "loyalty": 0,
+   "speed": 0
+  },
+  "spell": {
+   "type": "grant",
+   "kw": {
+    "seduce": 2
+   },
+   "target": "unit"
+  },
+  "text": "아군 유닛에 유혹 2 영구 부여"
+ },
+ {
+  "id": "beauty_05",
+  "princess": "beauty",
+  "nameKo": "부채의 저격수",
+  "type": "unit",
+  "stats": {
+   "hp": 7,
+   "atk": 3,
+   "loyalty": 3,
+   "speed": 4
+  },
+  "kw": {
+   "ranged": 1,
+   "seduce": 1
+  },
+  "text": "부채 뒤의 윙크는 화살보다 멀리 간다."
+ },
+ {
+  "id": "beauty_06",
+  "princess": "beauty",
+  "nameKo": "백작부인의 미소",
+  "type": "unit",
+  "stats": {
+   "hp": 12,
+   "atk": 2,
+   "loyalty": 4,
+   "speed": 3
+  },
+  "kw": {
+   "seduce": 1,
+   "guard": 1
+  },
+  "text": "그 미소를 지나친 자는 없다."
+ },
+ {
+  "id": "holiness_01",
+  "princess": "holiness",
+  "nameKo": "새벽종 수녀",
+  "type": "unit",
+  "stats": {
+   "hp": 12,
+   "atk": 3,
+   "loyalty": 5,
+   "speed": 2
+  },
+  "kw": {
+   "heal": 3
+  },
+  "text": "첫 종소리에 상처가 아문다."
+ },
+ {
+  "id": "holiness_02",
+  "princess": "holiness",
+  "nameKo": "은빛 성기사",
+  "type": "unit",
+  "stats": {
+   "hp": 15,
+   "atk": 3,
+   "loyalty": 5,
+   "speed": 2
+  },
+  "kw": {
+   "faith": 1,
+   "shield": 1
+  },
+  "text": "신앙은 어떤 속삭임에도 흔들리지 않는다."
+ },
+ {
+  "id": "holiness_03",
+  "princess": "holiness",
+  "nameKo": "성유물 예배당",
+  "type": "building",
+  "stats": {
+   "hp": 0,
+   "atk": 0,
+   "loyalty": 0,
+   "speed": 0
+  },
+  "aura": {
+   "hp": 50,
+   "grant": {
+    "shield": 1
+   }
+  },
+  "text": "성인의 손목시계가 잠든 곳."
+ },
+ {
+  "id": "holiness_04",
+  "princess": "holiness",
+  "nameKo": "축성",
+  "type": "spell",
+  "stats": {
+   "hp": 0,
+   "atk": 0,
+   "loyalty": 0,
+   "speed": 0
+  },
+  "spell": {
+   "type": "grant",
+   "kw": {
+    "faith": 1,
+    "shield": 1
+   },
+   "target": "unit"
+  },
+  "text": "아군 유닛에 신앙·보호막 영구 부여"
+ },
+ {
+  "id": "holiness_05",
+  "princess": "holiness",
+  "nameKo": "성가대 사수",
+  "type": "unit",
+  "stats": {
+   "hp": 8,
+   "atk": 4,
+   "loyalty": 5,
+   "speed": 2
+  },
+  "kw": {
+   "ranged": 1,
+   "heal": 2
+  },
+  "text": "찬송과 화살이 같은 박자로 날아간다."
+ },
+ {
+  "id": "holiness_06",
+  "princess": "holiness",
+  "nameKo": "순교의 촛불",
+  "type": "unit",
+  "stats": {
+   "hp": 11,
+   "atk": 3,
+   "loyalty": 6,
+   "speed": 2
+  },
+  "kw": {
+   "sacrifice": 2,
+   "faith": 1
+  },
+  "text": "꺼지는 순간 가장 밝게 타오른다."
+ },
+ {
+  "id": "wisdom_01",
+  "princess": "wisdom",
+  "nameKo": "별시계 학자",
+  "type": "unit",
+  "stats": {
+   "hp": 6,
+   "atk": 3,
+   "loyalty": 4,
+   "speed": 3
+  },
+  "kw": {
+   "ranged": 1
+  },
+  "text": "별의 위치로 내일의 전장을 읽는다."
+ },
+ {
+  "id": "wisdom_02",
+  "princess": "wisdom",
+  "nameKo": "예지의 모래시계",
+  "type": "spell",
+  "stats": {
+   "hp": 0,
+   "atk": 0,
+   "loyalty": 0,
+   "speed": 0
+  },
+  "spell": {
+   "type": "gold",
+   "n": 3,
+   "draw": 1
+  },
+  "text": "골드 +3, 카드 1장 드로우"
+ },
+ {
+  "id": "wisdom_03",
+  "princess": "wisdom",
+  "nameKo": "천문 시계탑",
+  "type": "building",
+  "stats": {
+   "hp": 0,
+   "atk": 0,
+   "loyalty": 0,
+   "speed": 0
+  },
+  "aura": {
+   "atk": 15,
+   "speed": 1
+  },
+  "text": "행성의 톱니가 맞물리면 시간이 빨라진다."
+ },
+ {
+  "id": "wisdom_04",
+  "princess": "wisdom",
+  "nameKo": "거울 복제술",
+  "type": "spell",
+  "stats": {
+   "hp": 0,
+   "atk": 0,
+   "loyalty": 0,
+   "speed": 0
+  },
+  "spell": {
+   "type": "copy",
+   "target": "any"
+  },
+  "text": "아군 카드 1장의 사본을 손패로"
+ },
+ {
+  "id": "wisdom_05",
+  "princess": "wisdom",
+  "nameKo": "수수께끼 마법사",
+  "type": "unit",
+  "stats": {
+   "hp": 7,
+   "atk": 3,
+   "loyalty": 4,
+   "speed": 3
+  },
+  "kw": {
+   "ranged": 1,
+   "curse": 1
+  },
+  "text": "답을 못 맞힌 자는 힘을 잃는다."
+ },
+ {
+  "id": "wisdom_06",
+  "princess": "wisdom",
+  "nameKo": "부엉이 시계지기",
+  "type": "unit",
+  "stats": {
+   "hp": 11,
+   "atk": 3,
+   "loyalty": 5,
+   "speed": 2
+  },
+  "kw": {
+   "guard": 1
+  },
+  "text": "밤새 태엽을 감으며 문을 지킨다."
+ },
+ {
+  "id": "wickedness_01",
+  "princess": "wickedness",
+  "nameKo": "독장미 하수인",
+  "type": "unit",
+  "stats": {
+   "hp": 11,
+   "atk": 3,
+   "loyalty": 4,
+   "speed": 3
+  },
+  "kw": {
+   "curse": 1
+  },
+  "text": "꽃잎마다 한 방울씩 독을 머금었다."
+ },
+ {
+  "id": "wickedness_02",
+  "princess": "wickedness",
+  "nameKo": "그림자 유혹자",
+  "type": "unit",
+  "stats": {
+   "hp": 10,
+   "atk": 3,
+   "loyalty": 4,
+   "speed": 4
+  },
+  "kw": {
+   "seduce": 2,
+   "steal": 1
+  },
+  "text": "한번 넘어온 자는 돌아가지 못한다."
+ },
+ {
+  "id": "wickedness_03",
+  "princess": "wickedness",
+  "nameKo": "저주받은 첨탑",
+  "type": "building",
+  "stats": {
+   "hp": 0,
+   "atk": 0,
+   "loyalty": 0,
+   "speed": 0
+  },
+  "aura": {
+   "atk": 40,
+   "grant": {
+    "curse": 1
+   }
+  },
+  "text": "거꾸로 도는 시계가 걸린 첨탑."
+ },
+ {
+  "id": "wickedness_04",
+  "princess": "wickedness",
+  "nameKo": "피의 계약",
+  "type": "spell",
+  "stats": {
+   "hp": 0,
+   "atk": 0,
+   "loyalty": 0,
+   "speed": 0
+  },
+  "spell": {
+   "type": "sacrificeBuff",
+   "pct": 50,
+   "target": "unit"
+  },
+  "text": "유닛 1기를 바치고 나머지 유닛 공격·체력 영구 +50%"
+ },
+ {
+  "id": "wickedness_05",
+  "princess": "wickedness",
+  "nameKo": "해골 시계공",
+  "type": "unit",
+  "stats": {
+   "hp": 13,
+   "atk": 4,
+   "loyalty": 4,
+   "speed": 2
+  },
+  "kw": {
+   "sacrifice": 3
+  },
+  "text": "자신의 뼈로 마지막 톱니를 깎았다."
+ },
+ {
+  "id": "wickedness_06",
+  "princess": "wickedness",
+  "nameKo": "운명 찬탈자",
+  "type": "unit",
+  "stats": {
+   "hp": 12,
+   "atk": 4,
+   "loyalty": 5,
+   "speed": 3
+  },
+  "kw": {
+   "steal": 1,
+   "curse": 1
+  },
+  "text": "남의 운명의 실을 자기 물레에 감는다."
+ },
+ {
+  "id": "freedom_01",
+  "princess": "freedom",
+  "nameKo": "바람의 전령",
+  "type": "unit",
+  "stats": {
+   "hp": 7,
+   "atk": 3,
+   "loyalty": 4,
+   "speed": 4
+  },
+  "kw": {
+   "haste": 1
+  },
+  "text": "편지가 도착하기 전에 칼이 먼저 닿는다."
+ },
+ {
+  "id": "freedom_02",
+  "princess": "freedom",
+  "nameKo": "깃털 결투가",
+  "type": "unit",
+  "stats": {
+   "hp": 8,
+   "atk": 3,
+   "loyalty": 4,
+   "speed": 4
+  },
+  "kw": {
+   "free": 1
+  },
+  "text": "정해진 상대 따윈 없다. 가장 약한 목을 노린다."
+ },
+ {
+  "id": "freedom_03",
+  "princess": "freedom",
+  "nameKo": "탈출의 종루",
+  "type": "building",
+  "stats": {
+   "hp": 0,
+   "atk": 0,
+   "loyalty": 0,
+   "speed": 0
+  },
+  "aura": {
+   "atk": 20,
+   "speed": 1
+  },
+  "text": "종이 울리면 모두 새장을 박차고 나간다."
+ },
+ {
+  "id": "freedom_04",
+  "princess": "freedom",
+  "nameKo": "날개 달린 구두",
+  "type": "spell",
+  "stats": {
+   "hp": 0,
+   "atk": 0,
+   "loyalty": 0,
+   "speed": 0
+  },
+  "spell": {
+   "type": "grant",
+   "kw": {
+    "haste": 1
+   },
+   "target": "unit"
+  },
+  "text": "아군 유닛에 신속 영구 부여"
+ },
+ {
+  "id": "freedom_05",
+  "princess": "freedom",
+  "nameKo": "들판의 궁수",
+  "type": "unit",
+  "stats": {
+   "hp": 7,
+   "atk": 3,
+   "loyalty": 4,
+   "speed": 3
+  },
+  "kw": {
+   "ranged": 1,
+   "haste": 1
+  },
+  "text": "바람을 등지고 쏜다."
+ },
+ {
+  "id": "freedom_06",
+  "princess": "freedom",
+  "nameKo": "떠돌이 기병",
+  "type": "unit",
+  "stats": {
+   "hp": 10,
+   "atk": 3,
+   "loyalty": 5,
+   "speed": 4
+  },
+  "kw": {
+   "free": 1
+  },
+  "text": "어느 왕국에도 묶이지 않은 말발굽."
+ },
+ {
+  "id": "wisdom_07",
+  "princess": "wisdom",
+  "nameKo": "되감기 태엽",
+  "type": "spell",
+  "stats": {
+   "hp": 0,
+   "atk": 0,
+   "loyalty": 0,
+   "speed": 0
+  },
+  "spell": {
+   "type": "rewind",
+   "n": 3
+  },
+  "text": "쓰거나 버린 최근 카드 3종 중 1장을 Lv1로 손패에"
+ },
+ {
+  "id": "wickedness_07",
+  "princess": "wickedness",
+  "nameKo": "운명 뒤바꾸기",
+  "type": "spell",
+  "stats": {
+   "hp": 0,
+   "atk": 0,
+   "loyalty": 0,
+   "speed": 0
+  },
+  "spell": {
+   "type": "swap"
+  },
+  "text": "카드 1장씩 맞교환. 얻은 적 카드는 영구히 내 것"
+ },
+ {
+  "id": "honor_07",
+  "princess": "honor",
+  "nameKo": "예포탑",
+  "type": "building",
+  "stats": {
+   "hp": 14,
+   "atk": 5,
+   "loyalty": 0,
+   "speed": 3
+  },
+  "kw": {
+   "turret": 1
+  },
+  "text": "환영의 축포는 곧 최후통첩이다.",
+  "aura": {
+   "hp": 40,
+   "atk": 20
+  }
+ },
+ {
+  "id": "wealth_07",
+  "princess": "wealth",
+  "nameKo": "금화 투석탑",
+  "type": "building",
+  "stats": {
+   "hp": 12,
+   "atk": 4,
+   "loyalty": 0,
+   "speed": 3
+  },
+  "kw": {
+   "turret": 1,
+   "mercenary": 1
+  },
+  "text": "금화 한 닢이 곧 포탄. 쏟아붓는 만큼 돌려받는다."
+ },
+ {
+  "id": "holiness_07",
+  "princess": "holiness",
+  "nameKo": "성수 분수탑",
+  "type": "building",
+  "stats": {
+   "hp": 0,
+   "atk": 0,
+   "loyalty": 0,
+   "speed": 0
+  },
+  "kw": {
+   "healAura": 8
+  },
+  "text": "마르지 않는 성수가 전열의 상처를 씻어 낸다.",
+  "aura": {
+   "hp": 40
+  }
+ },
+ {
+  "id": "beauty_07",
+  "princess": "beauty",
+  "nameKo": "장미 축복",
+  "type": "spell",
+  "stats": {
+   "hp": 0,
+   "atk": 0,
+   "loyalty": 0,
+   "speed": 0
+  },
+  "spell": {
+   "type": "buffFront",
+   "atk": 2
+  },
+  "text": "전열 유닛 전원 공격 영구 +2"
+ },
+ {
+  "id": "freedom_07",
+  "princess": "freedom",
+  "nameKo": "바람의 행진",
+  "type": "spell",
+  "stats": {
+   "hp": 0,
+   "atk": 0,
+   "loyalty": 0,
+   "speed": 0
+  },
+  "spell": {
+   "type": "buffSpeed",
+   "spd": 1
+  },
+  "text": "보드 유닛 전원 속도 영구 +1"
+ }
+]
