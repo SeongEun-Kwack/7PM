@@ -125,7 +125,7 @@ export class CombatPlayer {
         sfx.tick();
         await this.hand.point(t);
         if (ev.actions > 1 || ev.mult > 1) {
-          const s = ev.mult > 1 ? `×${ev.actions} · 피해×${ev.mult.toFixed(1)}` : `×${ev.actions}`;
+          const s = ev.mult > 1 ? `×${ev.actions}, 피해×${ev.mult.toFixed(1)}` : `×${ev.actions}`;
           this.fx.floatText(t.x, t.y - CH * 0.45, s, { color: C.goldLight, size: 34, rise: 40, ms: 700 });
         }
         break;

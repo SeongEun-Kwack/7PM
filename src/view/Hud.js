@@ -87,7 +87,7 @@ export class Hud extends Container {
     this.setGold(r.gold, false);
     this.dayText.text = `${r.day}일차`;
     const left = FINAL_DAY - r.day;
-    this.daySub.text = r.day > FINAL_DAY ? '엔들리스' : left > 0 ? `대관식까지 ${left}일` : '자정 · 대관식';
+    this.daySub.text = r.day > FINAL_DAY ? '엔들리스' : left > 0 ? `대관식까지 ${left}일` : '자정, 대관식';
     this.dial.setDay(Math.min(r.day, FINAL_DAY));
   }
 

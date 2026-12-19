@@ -8,7 +8,7 @@ import { resolveCombat } from './combat.js';
 
 export const FINAL_DAY = 14; // 런 길이: 이 일차가 대관식 무도회(최종전). 시계·HUD·적 스케일·문서가 모두 이 값에서 파생
 export const HAND_KEEP = 1; // 전투 전 손패에 남길 장수
-export const DRAW_PER_DAY = 3; // 하루 기본 드로우 (칙령/패시브의 drawPerDay 로만 증가)
+export const DRAW_PER_DAY = 2; // 하루 기본 드로우 (칙령/패시브의 drawPerDay 로만 증가)
 
 // 전투에만 의미 있는 패시브 (적 공주에게도 적용)
 const combatPassive = (p) => ({ grant: p.grant, atkPct: p.atkPct, loyPct: p.loyPct, hpPct: p.hpPct, speedAdd: p.speedAdd, roundHealPct: p.roundHealPct });
@@ -64,7 +64,7 @@ export class Run {
 
   // ---- 하루 진행 ----------------------------------------------------------
 
-  /** 하루 시작: 골드 수입 + 드로우(이월 + 기본 3장 + 칙령) + 도전 공주 결정 */
+  /** 하루 시작: 골드 수입 + 드로우(이월 + 기본 2장 + 칙령) + 도전 공주 결정 */
   startDay() {
     this.day++;
     const income = this.income();
