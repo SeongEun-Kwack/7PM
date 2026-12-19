@@ -11,11 +11,11 @@ const give = (r, id) => { const c = r.newCard(id); r.hand.push(c); return c; };
 /** 보드에 유닛을 직접 배치 */
 const put = (r, defId, row, i, level = 1) => (r.board[row][i] = { uid: r.uid(), defId, level, buffAtk: 0, buffHp: 0, kw: {} });
 
-test('startDay: 1일차 손패는 이월 1장 + 3장 드로우, 골드 수입', () => {
+test('startDay: 1일차 손패는 이월 1장 + 2장 드로우, 골드 수입', () => {
   const r = mkRun();
   const res = r.startDay();
   assert.equal(r.day, 1);
-  assert.equal(r.hand.length, HAND_KEEP + 3);
+  assert.equal(r.hand.length, HAND_KEEP + 2);
   assert.equal(r.gold, res.income);
   assert.ok(r.rival && r.rival.board);
   assert.equal(r.canSpend, true);

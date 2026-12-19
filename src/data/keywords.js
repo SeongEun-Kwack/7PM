@@ -26,7 +26,7 @@ export function kwLabel(kw = {}) {
   return Object.entries(kw)
     .filter(([k]) => KEYWORDS[k])
     .map(([k, v]) => (KEYWORDS[k].val ? `${KEYWORDS[k].ko} ${format(v)}` : KEYWORDS[k].ko))
-    .join(' · ');
+    .join(', ');
 }
 
 export const TYPE_KO = { unit: '유닛', building: '건물', spell: '주문' };

@@ -49,7 +49,7 @@ export class EndScene {
       ['레벨업', `${s.matches}회`],
       ['최고 별', `★ ${s.maxStar}`],
       ['최대 일격', format(s.bestHit)],
-      ['포섭 · 버린 카드', `${s.stolen} · ${s.discards}`],
+      ['포섭, 버린 카드', `${s.stolen}, ${s.discards}`],
       ['보조 공주', assist ? `${assist.title}` : '없음'],
     ];
     const panel = makePanel(820, 560);
@@ -63,7 +63,7 @@ export class EndScene {
       c.addChild(a, b);
     });
     const rec = storage.getJSON('7pm.best14', {});
-    const best = makeText(`최고 기록 ${rec.bestDay ?? run.day}일차 · 대관식 ${rec.victories ?? 0}회`, { size: 26, fill: C.cream });
+    const best = makeText(`최고 기록 ${rec.bestDay ?? run.day}일차, 대관식 ${rec.victories ?? 0}회`, { size: 26, fill: C.cream });
     best.position.set(L.rx, L.panel + 320);
     c.addChild(best);
 

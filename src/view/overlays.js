@@ -116,14 +116,14 @@ export function showInspect(layer, model) {
 
   const lines = [];
   const pr = PRINCESS_BY_ID[def.princess];
-  lines.push(`${pr.title} · ${TYPE_KO[def.type]}${model.level > 1 ? ` · 레벨 ${format(model.level)}` : ''}`);
+  lines.push(`${pr.title}, ${TYPE_KO[def.type]}${model.level > 1 ? `, 레벨 ${format(model.level)}` : ''}`);
   const st = model.stats ?? def.stats;
   if (def.type === 'unit') lines.push(`체력 ${format(st.hp)}   공격 ${format(st.atk)}   충성 ${format(st.loyalty)}   속도 ${format(st.speed)}`);
   if (isTurret(def)) lines.push(`체력 ${format(st.hp)}   공격 ${format(st.atk)}   속도 ${format(st.speed)}`);
   if (def.type === 'unit' || isTurret(def)) {
     const n = actionCount({ speed: st.speed, kw: st.kw ?? { ...def.kw, ...(model.kw ?? {}) } });
-    const over = n > RULES.maxActions ? ` · 최대 ${RULES.maxActions}회, 초과분은 피해 ×${+(n / RULES.maxActions).toFixed(2)}` : '';
-    lines.push(`공격 횟수 ×${format(n)} (속도 ${format(st.speed)} · ${RULES.speedPerAction}마다 +1${st.kw?.haste || def.kw?.haste ? ' · 신속 +1' : ''})${over}`);
+    const over = n > RULES.maxActions ? `, 최대 ${RULES.maxActions}회, 초과분은 피해 ×${+(n / RULES.maxActions).toFixed(2)}` : '';
+    lines.push(`공격 횟수 ×${format(n)} (속도 ${format(st.speed)}, ${RULES.speedPerAction}마다 +1${st.kw?.haste || def.kw?.haste ? ', 신속 +1' : ''})${over}`);
   }
   if (def.type === 'building') lines.push(buildingText(def, model.level ?? 1));
   if (def.type === 'spell') lines.push(def.text);

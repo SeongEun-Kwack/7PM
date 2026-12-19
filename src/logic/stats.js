@@ -105,5 +105,5 @@ export function buildingText(def, level = 1) {
   const m = mult(level);
   const kws = Object.entries(def.kw ?? {}).filter(([k]) => KEYWORDS[k])
     .map(([k, v]) => (KEYWORDS[k].val ? `${KEYWORDS[k].ko} ${format(v * m)}` : KEYWORDS[k].ko));
-  return [auraText(def, level), ...kws].filter(Boolean).join(' · ');
+  return [auraText(def, level), ...kws].filter(Boolean).join(', ');
 }
