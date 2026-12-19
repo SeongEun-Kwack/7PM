@@ -220,9 +220,9 @@ export class RunScene {
     this.enemyCameo = cam;
     const rib = makeRibbon(`${p.title} ${p.nameKo}`, { width: 460, height: 52, size: 28, color: rival.boss ? 0x1b1f4a : C.wine });
     rib.position.set(390, 160);
-    const pas = makeText(`패시브 · ${p.passiveText}`, { size: 22, fill: C.cream, anchor: [0, 0.5] });
+    const pas = makeText(`패시브, ${p.passiveText}`, { size: 22, fill: C.cream, anchor: [0, 0.5] });
     pas.position.set(132, 206);
-    const tag = makeText(rival.boss ? '대관식 무도회' : `도전장 · ${this.run.day}일차`, { size: 26, bold: true, fill: rival.boss ? C.goldLight : C.rose, anchor: [1, 0.5] });
+    const tag = makeText(rival.boss ? '대관식 무도회' : `도전장, ${this.run.day}일차`, { size: 26, bold: true, fill: rival.boss ? C.goldLight : C.rose, anchor: [1, 0.5] });
     tag.position.set(1040, 160);
     h.addChild(plate, cam, rib, pas, tag);
     h.visible = true;
@@ -233,14 +233,14 @@ export class RunScene {
     const cx = 220;
     const plate = darkPlate(420, 390, 26, 0.6);
     plate.position.set(cx, 350);
-    const tag = makeText(rival.boss ? '대관식 무도회' : `도전장 · ${this.run.day}일차`, { size: 26, bold: true, fill: rival.boss ? C.goldLight : C.rose });
+    const tag = makeText(rival.boss ? '대관식 무도회' : `도전장, ${this.run.day}일차`, { size: 26, bold: true, fill: rival.boss ? C.goldLight : C.rose });
     tag.position.set(cx, 182);
     const cam = makeCameo(`portrait:${p.id}`, 60, rival.boss ? C.goldLight : C.gold);
     cam.position.set(cx, L.cameoB.y);
     this.enemyCameo = cam;
     const rib = makeRibbon(`${p.title} ${p.nameKo}`, { width: 330, height: 52, size: 26, color: rival.boss ? 0x1b1f4a : C.wine });
     rib.position.set(cx, 418);
-    const pas = makeText(`패시브 · ${p.passiveText}`, { size: 21, fill: C.cream, wrap: 370, lineHeight: 28, anchor: [0.5, 0] });
+    const pas = makeText(`패시브, ${p.passiveText}`, { size: 21, fill: C.cream, wrap: 370, lineHeight: 28, anchor: [0.5, 0] });
     pas.position.set(cx, 462);
     h.addChild(plate, tag, cam, rib, pas);
     h.visible = true;
@@ -271,14 +271,14 @@ export class RunScene {
     this.deckText.y = 88;
     dk.addChild(this.deckText);
     dk.eventMode = 'static';
-    dk.on('pointertap', () => toast(this.overlay, `카드 풀 ${this.run.pool.length}장 · 같은 카드는 겹쳐 레벨업`));
+    dk.on('pointertap', () => toast(this.overlay, `카드 풀 ${this.run.pool.length}장, 같은 카드는 겹쳐 레벨업`));
 
     // 하단 안내판 (전투는 손패가 1장이 되면 자동 시작 — 버튼 없음)
     const sbar = (this.status = new Container());
     sbar.position.set(L.status.x, L.status.y);
     this.statusText = makeText('', { size: 34, bold: true, fill: C.goldLight });
     sbar.addChild(darkPlate(L.status.w, L.status.h, 34, 0.85), this.statusText);
-    this.hint = makeText('카드를 끌어 슬롯에 놓거나 버려요 · 길게 누르면 확대', { size: 24, fill: C.cream, wrap: L.hint.wrap || undefined });
+    this.hint = makeText('카드를 끌어 슬롯에 놓거나 버려요, 길게 누르면 확대', { size: 24, fill: C.cream, wrap: L.hint.wrap || undefined });
     this.hint.position.set(L.hint.x, L.hint.y);
     this.hint.alpha = 0.75;
 
@@ -403,7 +403,7 @@ export class RunScene {
     this.hud.setGold(goldBefore, false);
     const boss = r.day === FINAL_DAY;
     await showClock(this.overlay, Math.min(r.day, FINAL_DAY), {
-      title: boss ? '자정 · 대관식 무도회' : `${r.day}일차`,
+      title: boss ? '자정, 대관식 무도회' : `${r.day}일차`,
       sub: boss ? '열두 번째 종이 울린다' : r.day > FINAL_DAY ? `엔들리스 ${r.day - FINAL_DAY}일째` : `대관식까지 ${FINAL_DAY - r.day}일`,
       onTick: () => sfx.tick(),
     });
@@ -1147,7 +1147,7 @@ export class RunScene {
     const res = r.applyResult(end);
     await wait(150);
     if (this.dead) return;
-    if (res.win) { unlock('FIRST_WIN'); sfx.victory(); await showBanner(this.overlay, '승리!', { color: 0x8a6414, sub: `${end.rounds}라운드 · 생존 ${end.survivors.A}`, hold: 900 }); }
+    if (res.win) { unlock('FIRST_WIN'); sfx.victory(); await showBanner(this.overlay, '승리!', { color: 0x8a6414, sub: `${end.rounds}라운드, 생존 ${end.survivors.A}`, hold: 900 }); }
     else if (end.winner === 'B') {
       sfx.defeat();
       await showBanner(this.overlay, '패배', { color: 0x3a1020, sub: `남은 적 ${end.survivors.B} → 하트 -${res.heartsLost}`, hold: 700 });
