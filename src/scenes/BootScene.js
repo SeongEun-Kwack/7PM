@@ -14,7 +14,7 @@ export class BootScene {
     const c = this.container;
     const cx = STAGE.w / 2, cy = STAGE.h / 2; // 세로: (540, 960)
     const bx = cx - 250, by = cy + 40;
-    c.addChild(new Graphics().rect(0, 0, STAGE.w, STAGE.h).fill(0x1a0d24));
+    c.addChild(new Graphics().rect(-4000, -4000, 10000, 10000).fill(0x1a0d24));
     const barBg = new Graphics().roundRect(bx, by, 500, 12, 6).fill(0x3a2440);
     const bar = new Graphics();
     c.addChild(barBg, bar);

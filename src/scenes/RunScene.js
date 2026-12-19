@@ -16,7 +16,7 @@ import { makeText, makePanel, makeButton, makeRibbon, makeCameo, darkPlate, icon
 import { Fx } from '../view/fx.js';
 import { Hud } from '../view/Hud.js';
 import { BoardView, slotPos, LAYOUT, setupBoardLayout } from '../view/BoardView.js';
-import { STAGE, pick, coverBg } from '../view/layout.js';
+import { STAGE, pick, coverBg, onView, edge } from '../view/layout.js';
 import { HandView } from '../view/HandView.js';
 import { CombatPlayer, SecondHand } from '../view/CombatPlayer.js';
 import { showInspect, showBanner, chooseCard, chooseOption, showShop, showClock, modal } from '../view/overlays.js';
@@ -80,7 +80,7 @@ function urlSeed() {
 export class RunScene {
   constructor(mgr) {
     L = pick(L_PORTRAIT, L_LANDSCAPE);
-    DISCARD = L.discard; DECK = L.deck;
+    DISCARD = { ...L.discard }; DECK = { ...L.deck }; // 가로: 우측 패널이 창 오른쪽 끝을 따라가므로 x 가 바뀐다
     setupBoardLayout();
     this.mgr = mgr;
     this.container = new Container();
@@ -88,12 +88,32 @@ export class RunScene {
     this.incoming = new Set(); // 손패로 날아오는 중인 카드 uid (중복 추가 방지)
   }
 
-  async enter({ princessId, run } = {}) {
+  async enter({ princessId, run, resume = false } = {}) {
     this.run = run ?? new Run({ princessId, cards: this.mgr.data.cards, seed: urlSeed() ?? ((Math.random() * 1e9) | 0) });
     this.build();
+    if (resume) return this.resumePrep();
     this.refreshBoard();
     this.syncHand(false);
     await this.nextDay();
+  }
+
+  /** 가로↔세로 재구성 가능한 시점: 준비 단계이고 대기 중인 선택(발견·되감기)이 없을 때 */
+  canRelayout() {
+    const r = this.run;
+    return !this.dead && this.phase === 'prep' && !r?.pendingDiscover && !r?.pendingRewind && !this.handView?.cards?.some((v) => v.dragging);
+  }
+
+  /** 방향 전환으로 다시 만든 화면: 연출 없이 준비 단계 그대로 복원 (하루를 넘기지 않는다) */
+  resumePrep() {
+    const r = this.run;
+    this.hud.refresh();
+    this.refreshBoard();
+    if (r.rival) {
+      this.setEnemyHeader(r.rival);
+      this.board.sync('enemy', r.rival.board, r.defs, this.statMaps().B);
+    }
+    this.syncHand(false);
+    this.enterPrep();
   }
 
   /** 씬 종료: dead 를 세워 아직 진행 중인 비동기 흐름(전투·아침 연출·카드 연출)이 await 뒤에 조용히 멈추게 한다 */
@@ -113,6 +133,11 @@ export class RunScene {
     this.dragLayer = new Container();
     this.overlay = new Container();
     this.fxTop = new Container(); // 변환 없는 스테이지 좌표 효과 (전체 화면 번쩍임 · 덱으로 날아가는 카드)
+    // 가로 외곽 앵커: 좌 패널(도전자)은 창 왼쪽 끝, 우 패널(덱·버리기·안내·전투 컨트롤)은 오른쪽 끝을 따른다. 보드·손패는 정중앙
+    this.leftDock = new Container();
+    this.rightDock = new Container();
+    this.ui.addChild(this.leftDock, this.rightDock);
+    this.talkAnchors = { enemy: { ...L.talkEnemy }, player: { ...L.talkPlayer } };
     // 보드 변환: 세로 좌표로 저작된 world/fxLayer 를 가로 스테이지 중앙에 축소 배치 (세로는 항등)
     this.bt = { x: 0, y: 0, s: 1 };
     if (STAGE.landscape) {
@@ -122,14 +147,14 @@ export class RunScene {
       for (const k of [this.world, this.fxLayer]) { k.scale.set(s); k.position.set(this.bt.x, this.bt.y); }
     }
     // 아침 연출 동안만 켜지는 전체 화면 탭 막: 누르면 남은 연출을 빨리감기 (아래 카드/보드로 탭이 새지 않음)
-    this.rushHit = new Graphics().rect(0, 0, STAGE.w, STAGE.h).fill({ color: 0xffffff, alpha: 0.001 });
+    this.rushHit = new Graphics().rect(-4000, -4000, 10000, 10000).fill({ color: 0xffffff, alpha: 0.001 });
     this.rushHit.eventMode = 'static';
     this.rushHit.visible = false;
     this.rushHit.on('pointerdown', () => this.rush());
     c.addChild(this.world, this.ui, this.fxLayer, this.fxTop, this.bubbleLayer, this.dragLayer, this.overlay, this.rushHit);
     this.fx = new Fx(this.fxLayer, this.world, { topLayer: STAGE.landscape ? this.fxTop : this.fxLayer, textBoost: STAGE.landscape ? 0.9 / this.bt.s : 1 });
     // 말풍선 꼬리 끝 = 각 초상 카메오 오른쪽 (적: 도전장 헤더, 나: 상단 HUD)
-    this.talk = new Dialogue(this.bubbleLayer, { enemy: L.talkEnemy, player: L.talkPlayer });
+    this.talk = new Dialogue(this.bubbleLayer, this.talkAnchors);
 
     // 전투선: 금박 장식선 + 초침 시계
     const line = new Graphics();
@@ -159,11 +184,23 @@ export class RunScene {
     this.hud = new Hud(this.run, this.fx, { onHelp: () => this.openHelp(), onSettings: () => this.openSettingsModal(), toFx: (p) => this.bp(p) });
     this.ui.addChild(this.hud);
     this.buildBottom();
+    if (STAGE.landscape) onView(() => { if (!this.dead) this.relayoutDocks(); });
+  }
+
+  /** 가시 영역이 바뀌면 좌·우 패널과 그에 딸린 좌표(덱·버리기 위치, 말풍선 꼬리)를 가장자리로 옮긴다 */
+  relayoutDocks() {
+    const e = edge();
+    this.leftDock.x = e.left;
+    this.rightDock.x = e.right;
+    DECK.x = L.deck.x + e.right;
+    DISCARD.x = L.discard.x + e.right;
+    this.talkAnchors.enemy.x = L.talkEnemy.x + e.left;
+    this.talkAnchors.player.x = L.talkPlayer.x + e.left;
   }
 
   buildEnemyHeader() {
     const h = (this.enemyHeader = new Container());
-    (STAGE.landscape ? this.ui : this.world).addChild(h); // 가로: 좌 패널(스테이지 좌표)에 둔다
+    (STAGE.landscape ? this.leftDock : this.world).addChild(h); // 가로: 좌 패널(스테이지 좌표, 왼쪽 끝 앵커)에 둔다
     h.visible = false;
   }
 
@@ -250,7 +287,9 @@ export class RunScene {
       onDragMove: (v, p) => this.onDragMove(v, p),
       onDrop: (v, p) => this.onDrop(v, p),
     });
-    ui.addChild(dz, dk, this.status, this.hint, this.handView);
+    const dock = STAGE.landscape ? this.rightDock : ui; // 가로: 우 패널은 오른쪽 끝 앵커
+    dock.addChild(dz, dk, this.status, this.hint);
+    ui.addChild(this.handView);
 
     // 운명 뒤바꾸기 대상 지정 바: 안내 문구 + 취소 (손패 위, 내 후열 아래 띠)
     const sw = (this.swapBar = new Container());
@@ -262,7 +301,7 @@ export class RunScene {
     swPlate.position.set(L.swap.x, L.swap.y);
     sw.addChild(swPlate, this.swapPrompt, swCancel);
     sw.visible = false;
-    ui.addChild(sw);
+    dock.addChild(sw);
 
     // 전투 컨트롤
     const bb = (this.battleBar = new Container());
@@ -287,7 +326,7 @@ export class RunScene {
     const st = makeText('운명의 저울', { size: 24, fill: C.cream }); st.position.set(L.scaleTitle.x, L.scaleTitle.y);
     bb.addChild(this.roundText, this.speedBtn, this.skipBtn, sl, this.balance, this.scaleA, this.scaleB, st);
     bb.visible = false;
-    ui.addChild(bb);
+    dock.addChild(bb);
   }
 
   toStage(g) { return this.container.toLocal(g); }
@@ -1077,7 +1116,7 @@ export class RunScene {
     this.setBattleButtons(true);
     this.player = new CombatPlayer({
       views, fx: this.fx, hand: this.hand2, cardLayer: this.board.cardLayer,
-      portraits: { A: this.bp({ x: 66, y: 62 }), B: this.bp(L.cameoB) },
+      portraits: { A: this.bp(this.hud.cameoPos()), B: this.bp({ x: L.cameoB.x + edge().left, y: L.cameoB.y }) },
       onEvent: (ev) => {
         this.updateScale(views);
         this.battleLines(ev, views);

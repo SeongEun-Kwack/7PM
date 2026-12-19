@@ -7,7 +7,7 @@ import { C } from './theme.js';
 import { makeText, makeCameo, icon, drawIcon } from './ui.js';
 import { ClockDial } from './ClockDial.js';
 import { tween, ease } from './tween.js';
-import { STAGE } from './layout.js';
+import { onView } from './layout.js';
 
 export class Hud extends Container {
   constructor(run, fx, { onHelp, onSettings, toFx = (p) => p } = {}) {
@@ -15,15 +15,14 @@ export class Hud extends Container {
     this.run = run;
     this.fx = fx;
     this.toFx = toFx; // HUD(스테이지) 좌표 → 효과 레이어 좌표
-    const bar = new Graphics()
-      .rect(0, 0, STAGE.w, 122).fill({ color: 0x12081a, alpha: 0.92 })
-      .rect(0, 118, STAGE.w, 3).fill({ color: C.gold, alpha: 0.8 })
-      .rect(0, 123, STAGE.w, 1).fill({ color: C.goldDark, alpha: 0.8 });
-    this.addChild(bar);
+    // 외곽 앵커: 띠는 가시 영역 폭 전체, 왼쪽 묶음(카메오·하트·골드)은 왼쪽 끝, 오른쪽 묶음은 오른쪽 끝, 전체는 위쪽 끝
+    const bar = (this.bar = new Graphics());
+    const left = (this.left = new Container());
+    this.addChild(bar, left);
 
     this.cameo = makeCameo(`portrait:${run.princess.id}`, 40);
     this.cameo.position.set(66, 62);
-    this.addChild(this.cameo);
+    left.addChild(this.cameo);
 
     this.hearts = [];
     for (let k = 0; k < run.maxHearts; k++) {
@@ -32,7 +31,7 @@ export class Hud extends Container {
       const g = drawIcon(new Graphics(), 'heart', 34, C.hp);
       h.addChild(g);
       h.g = g;
-      this.addChild(h);
+      left.addChild(h);
       this.hearts.push(h);
     }
     this.coin = icon('coin', 34);
@@ -40,11 +39,10 @@ export class Hud extends Container {
     this.goldText = makeText('0', { size: 34, bold: true, fill: C.goldLight, anchor: [0, 0.5] });
     this.goldText.position.set(166, 88);
     this.gold = run.gold;
-    this.addChild(this.coin, this.goldText);
+    left.addChild(this.coin, this.goldText);
 
-    // 우측 묶음(? · ⚙ · 일차 · 시계): 가로에서는 스테이지 오른쪽 끝으로 붙인다 (세로는 오프셋 0)
-    const right = new Container();
-    right.position.set(STAGE.w - 1080, 0);
+    // 우측 묶음(? · ⚙ · 일차 · 시계): 세로 1080 폭 기준으로 저작, 가시 영역 오른쪽 끝에 붙인다
+    const right = (this.right = new Container());
     this.addChild(right);
 
     // 설정 ⚙ (음소거는 설정 메뉴로 이동). 전투 중에도 열 수 있다
@@ -77,7 +75,23 @@ export class Hud extends Container {
     this.dial.position.set(1012, 62);
     right.addChild(this.dayText, this.daySub, this.dial);
     this.refresh();
+    onView((v) => { if (!this.destroyed) this.relayout(v); });
   }
+
+  /** 가시 영역(스테이지 좌표)에 맞춰 가장자리로 다시 붙인다 */
+  relayout(v) {
+    this.y = v.y;
+    this.bar.clear()
+      .rect(v.x, 0, v.w, 122).fill({ color: 0x12081a, alpha: 0.92 })
+      .rect(v.x, 118, v.w, 3).fill({ color: C.gold, alpha: 0.8 })
+      .rect(v.x, 123, v.w, 1).fill({ color: C.goldDark, alpha: 0.8 });
+    this.left.x = v.x;
+    this.right.x = v.x + v.w - 1080;
+  }
+
+  /** HUD 안의 점(왼쪽 묶음 좌표) → 스테이지 좌표 */
+  leftPos(x, y) { return { x: this.left.x + x, y: this.y + y }; }
+  cameoPos() { return this.leftPos(this.cameo.x, this.cameo.y); }
 
   setHelpEnabled(b) { this.helpBtn.enabled = b; this.helpBtn.alpha = b ? 1 : 0.35; this.helpBtn.cursor = b ? 'pointer' : 'default'; }
 
@@ -100,7 +114,7 @@ export class Hud extends Container {
     for (let k = from - 1; k >= Math.max(0, to); k--) {
       const h = this.hearts[k];
       sfx.hit(0.6);
-      const q = this.toFx({ x: h.x, y: h.y });
+      const q = this.toFx(this.leftPos(h.x, h.y));
       this.fx.burst(q.x, q.y, { n: 14, tex: 'shard', colors: [C.hp, 0xff8090, 0x5a0a1a], speed: 300, g: 900, life: 0.8, scale: 0.6 });
       this.fx.shake(8);
       await tween(260, (t) => h.scale.set(1 + 0.5 * Math.sin(t * Math.PI)), ease.linear);
@@ -117,5 +131,5 @@ export class Hud extends Container {
     tween(240, (t) => this.coin.scale.set(1 + 0.35 * Math.sin(t * Math.PI)), ease.linear);
   }
 
-  goldPos() { return { x: this.coin.x, y: this.coin.y }; }
+  goldPos() { return this.leftPos(this.coin.x, this.coin.y); }
 }
