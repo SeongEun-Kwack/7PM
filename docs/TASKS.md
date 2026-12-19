@@ -40,7 +40,7 @@
 
 | # | 작업 | 담당 |
 |---|---|---|
-| A1 | 미드저니로 `honor_02`, `wealth_03`, `wisdom_02` 생성 (`docs/CARD_ART_PROMPTS.md`) | 사용자 |
+| A1 | 나노바나나로 `honor_02`, `wealth_03`, `wisdom_02` 생성 (`docs/ART_LIST.md`, `docs/ART_GUIDE.md`) | 사용자 |
 | A2 | `assets/inbox/`에 들어온 그림 검수, 크롭, `assets/img/` 교체 | senior-art · Opus |
 | A3 | 통과하면 나머지 46장과 초상 8장 | 사용자 → senior-art |
 

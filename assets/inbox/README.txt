@@ -1,1 +1,1 @@
-미드저니 원본 PNG를 카드 ID 이름으로 넣는 곳 (예: honor_02.png)
+나노바나나 원본 PNG를 넣는 곳. 파일명은 docs/ART_LIST.md의 파일명 그대로 (예: honor_02.png, portraits/honor.png)
