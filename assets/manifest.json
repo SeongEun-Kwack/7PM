@@ -1,5 +1,5 @@
 {
-  "_doc": "값 경로는 basePath 기준. present 목록의 키만 파일에서 로드하고, 나머지는 DummyArt 가 절차적으로 생성한다. ?dummy=1 이면 전부 절차적 더미. 파일을 넣거나 지운 뒤 node scripts/gen-manifest.js 로 갱신.",
+  "_doc": "값 경로는 basePath 기준. present 목록의 키만 파일에서 로드하고, 나머지는 DummyArt 가 절차적으로 생성한다. ?dummy=1 이면 전부 절차적 더미. 파일을 넣거나 지우면 keys와 present에 직접 추가·삭제한다.",
   "version": 2,
   "basePath": "assets/img/",
   "probe": false,

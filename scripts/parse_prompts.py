@@ -1,4 +1,4 @@
-"""docs/CARD_ART_PROMPTS.md → scripts/assets_manifest.json
+"""docs/CARD_ART_PROMPTS.md → docs/ART_LIST.md (사람용 제작 리스트)
 
 헤더 `### <이름> — `<ID>` · <타입>` 와 바로 아래 ``` 코드 블록의 프롬프트를 읽어,
 고정 스타일 템플릿(PREFIX + 본문 + SUFFIX. 인물 문구는 유닛·초상에만)을 붙인 최종 프롬프트로 저장한다.
@@ -7,13 +7,11 @@
   그 외(wealth_01 등)     → 카드, 목표 비율 4:5
 
 사용: python scripts/parse_prompts.py
-출력: scripts/assets_manifest.json (기계용), docs/ART_LIST.md (사람용 제작 리스트)
 표준 라이브러리만 쓴다.
 """
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import sys
 from pathlib import Path
@@ -138,7 +136,6 @@ def main() -> int:
         sys.stderr.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--src", default=str(ROOT / "docs" / "CARD_ART_PROMPTS.md"))
-    ap.add_argument("--out", default=str(ROOT / "scripts" / "assets_manifest.json"))
     ap.add_argument("--list", default=str(ROOT / "docs" / "ART_LIST.md"))
     a = ap.parse_args()
 
@@ -153,19 +150,10 @@ def main() -> int:
         print(f"오류: 중복 ID {dup}", file=sys.stderr)
         return 1
 
-    Path(a.out).write_text(json.dumps({
-        "_doc": "parse_prompts.py가 생성한다. 직접 고치지 말고 docs/CARD_ART_PROMPTS.md나 템플릿을 고친 뒤 다시 만든다.",
-        "source": Path(a.src).resolve().relative_to(ROOT).as_posix(),
-        "prefix_character": prefix_for(True),
-        "prefix_object": prefix_for(False),
-        "suffix": SUFFIX,
-        "assets": entries,
-    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-
     Path(a.list).write_text(render_list(entries), encoding="utf-8", newline="\n")
     n_p = sum(e["kind"] == "portrait" for e in entries)
     rel = lambda x: Path(x).resolve().relative_to(ROOT).as_posix()
-    print(f"{len(entries)}개 (초상 {n_p}, 카드 {len(entries) - n_p}) → {rel(a.out)}, {rel(a.list)}")
+    print(f"{len(entries)}개 (초상 {n_p}, 카드 {len(entries) - n_p}) → {rel(a.list)}")
     return 0
 
 

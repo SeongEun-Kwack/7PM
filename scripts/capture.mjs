@@ -4,7 +4,7 @@
 //  play: 1일차 준비 → 카드 놓기 → 전투 → 2일차 준비
 // 콘솔 오류가 있으면 종료 코드 2. 같은 탭 새로고침은 headless Edge에서 app.init이 멈춰서 모드별로 따로 띄운다.
 import { spawn } from 'node:child_process';
-import { writeFile, mkdir } from 'node:fs/promises';
+import { writeFile, mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const outDir = process.argv[2];
@@ -48,9 +48,13 @@ const shot = async (name) => {
   await writeFile(join(outDir, name + '.png'), Buffer.from(r.result.data, 'base64'));
   console.log('saved', name);
 };
-const finish = () => {
+const finish = async () => {
   console.log('ERRORS', errors.length, JSON.stringify(errors.slice(0, 10)));
-  ws.close(); edge.kill(); process.exit(errors.length ? 2 : 0);
+  ws.close(); edge.kill();
+  // 임시 Edge 프로필(실행마다 수십 MB)을 지운다. Edge가 파일을 놓을 때까지 잠깐 기다리며 재시도
+  await sleep(500);
+  await rm(userDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }).catch(() => console.warn('프로필 삭제 실패:', userDir));
+  process.exit(errors.length ? 2 : 0);
 };
 const waitTitle = async () => {
   for (let i = 0; i < 60; i++) {
@@ -72,7 +76,7 @@ if (mode === 'tut') {
   await evalJs(`void __game.scenes.go('run', { princessId: 'honor' }); 1`);
   await sleep(2500);
   await shot('02_tutorial');
-  finish();
+  await finish();
 }
 
 await evalJs(`localStorage.setItem('spm.tutorialHide','1'); void __game.scenes.go('run', { princessId: 'honor' }); 1`);
@@ -104,4 +108,4 @@ await shot('06_battle_mid');
 for (let n = 0; n < 60; n++) { if (await phase() === 'prep') break; await sleep(500); }
 await sleep(1200);
 await shot('07_day2_prep');
-finish();
+await finish();
