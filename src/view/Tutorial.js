@@ -6,7 +6,7 @@ import { storage } from '../core/storage.js';
 import { KEYWORDS } from '../data/keywords.js';
 import { FINAL_DAY } from '../logic/run.js';
 import { C } from './theme.js';
-import { makeText, makePanel, makeButton, makeRibbon, icon } from './ui.js';
+import { makeText, makePanel, makeButton, makeCloseX, makeRibbon, icon } from './ui.js';
 import { CardView, CH, MEDALS } from './CardView.js';
 import { modal } from './overlays.js';
 import { tween, ease } from './tween.js';
@@ -95,20 +95,19 @@ function page1(pg, { cards }) {
     d.position.set(lx, ly + LB.dy);
     pg.addChild(n, d);
   };
-  const dk = (c) => c; // 글자색: 메달 색이 양피지 위에서 읽히도록 약간 어둡게
   const lo = med('loyalty'), sp = med('speed'), at = med('atk'), hp = med('hp');
-  label('L', lo.x, lo.y, lo.y - 18, '충성도 LOY', '0이 되면 변절', dk(0xb04079));
-  label('R', sp.x, sp.y, sp.y - 18, '속도 SPD', '높을수록 먼저 행동. 5마다 공격 +1회 (최대 7회). ×N 표시', dk(0x3a6fa0));
-  label('L', at.x, at.y, at.y - 18, '공격 ATK', '1회 공격의 피해량', dk(0xb87818));
-  label('R', hp.x, hp.y, hp.y - 18, '체력 HP', '0이 되면 쓰러진다', dk(0xb02c45));
+  label('L', lo.x, lo.y, lo.y - 18, '충성도 LOY', '0이 되면 변절', C.loyInk);
+  label('R', sp.x, sp.y, sp.y - 18, '속도 SPD', '높을수록 먼저 행동. 5마다 공격 +1회 (최대 7회). ×N 표시', C.spdInk);
+  label('L', at.x, at.y, at.y - 18, '공격 ATK', '1회 공격의 피해량', C.atkInk);
+  label('R', hp.x, hp.y, hp.y - 18, '체력 HP', '0이 되면 쓰러진다', C.hpInk);
   // 키워드 줄 (카드 하단 문구)
   label('L', cx - 62 + R_BADGE + 6, cy + 76 * sc + 12, cy + pick(26, 26), '키워드', '특수 능력 (수호 등)', C.wine);
   // ★ (위)와 Lv (아래)
-  const star = T('★ 별 · 3레벨마다 1개, 스탯 2배', { size: 28, bold: true, fill: C.goldDark });
+  const star = T('★ 별, 3레벨마다 1개, 스탯 2배', { size: 28, bold: true, fill: C.goldDark });
   const starY = pick(342, 175), lvY = pick(876, 830);
   star.position.set(cx, starY);
   line(g, cx, cy - 114 * sc + 4, cx, starY + 24, C.goldDark);
-  const lv = T('Lv 레벨 · 같은 카드를 겹치면 +1', { size: 28, bold: true, fill: C.wine });
+  const lv = T('Lv 레벨, 같은 카드를 겹치면 +1', { size: 28, bold: true, fill: C.wine });
   lv.position.set(cx, lvY);
   line(g, cx, cy + (CH / 2 - 16) * sc + 8, cx, lvY - 16, C.wine);
   pg.addChild(star, lv);
@@ -120,7 +119,7 @@ function page1(pg, { cards }) {
   if (STAGE.landscape) g.moveTo(1050, 165).lineTo(1050, 865).stroke({ color: C.gold, width: 2, alpha: 0.8 });
   const princess = def.princess;
   const kinds = [
-    ['unit', '전열·후열에 배치. 4스탯으로 싸워요'],
+    ['unit', '전열, 후열에 배치. 4스탯으로 싸워요'],
     ['building', '후열 전용. 인접 전열 강화'],
     ['spell', '내면 즉시 발동. 보드에는 안 남아요'],
   ];
@@ -147,7 +146,7 @@ function page1(pg, { cards }) {
 
 function page2(pg) {
   const steps = [
-    ['clock', '하루 시작', '골드 수입, 카드 3장 드로우. 남긴 1장도 이어져요'],
+    ['clock', '하루 시작', '골드 수입, 카드 2장 드로우. 남긴 1장도 이어져요'],
     ['ribbon', '도전장', '경쟁 공주가 도전해요. 적 보드가 공개돼요'],
     ['coin', '준비', '카드를 내거나 버려서 손패를 1장만 남겨요.\n버리면 골드 +1'],
     ['sword', '전투', '손패가 1장이 되면 자동으로 시작해요.\n이기면 보상이 있어요'],
@@ -169,7 +168,7 @@ function page2(pg) {
     pg.addChild(TL(name, 250, y - 44, { size: 38, bold: true, fill: C.wine }));
     pg.addChild(TL(desc, 250, y + 4, { size: 29, wrap: 700, lineHeight: 38 }));
   });
-  const rib = makeRibbon(`${FINAL_DAY}일차 자정 · 대관식`, { width: 620, height: 84, size: 40, color: 0x1b1f4a });
+  const rib = makeRibbon(`${FINAL_DAY}일차 자정, 대관식`, { width: 620, height: 84, size: 40, color: 0x1b1f4a });
   place(pg, rib, 540, 1305);
   const d = T('자정의 여왕을 이기면 왕관은 당신 것.\n하트 7개가 모두 깨지거나 여왕에게 지면 끝나요', { size: 28, wrap: 780, lineHeight: 38 });
   d.position.set(540, 1400);
@@ -193,7 +192,7 @@ function page2L(pg, g, steps) {
     pg.addChild(n, d);
   });
   g.moveTo(180, 595).lineTo(1740, 595).stroke({ color: C.gold, width: 2, alpha: 0.8 });
-  place(pg, makeRibbon(`${FINAL_DAY}일차 자정 · 대관식`, { width: 700, height: 90, size: 44, color: 0x1b1f4a }), 960, 675);
+  place(pg, makeRibbon(`${FINAL_DAY}일차 자정, 대관식`, { width: 700, height: 90, size: 44, color: 0x1b1f4a }), 960, 675);
   const d = T('자정의 여왕을 이기면 왕관은 당신 것.\n하트 7개가 모두 깨지거나 여왕에게 지면 끝나요', { size: 32, wrap: 1200, lineHeight: 44 });
   d.position.set(960, 790);
   pg.addChild(d);
@@ -374,7 +373,7 @@ function page5(pg) {
     bar.clear().roundRect(VIEW.x + VIEW.w + 4, by, 8, bh, 4).fill({ color: C.goldDark, alpha: 0.8 });
   };
   scrollBy(0);
-  const hint = T(pick('위아래로 밀어 보세요 · ', '') + '카드를 길게 눌러도 볼 수 있어요', { size: 24, fill: C.goldDark });
+  const hint = T(pick('위아래로 밀어 보세요, ', '') + '카드를 길게 눌러도 볼 수 있어요', { size: 24, fill: C.goldDark });
   hint.position.set(pick(540, 960), VIEW.y + VIEW.h + pick(30, 24));
   pg.addChild(hint);
   return { scrollBy };
@@ -421,11 +420,13 @@ export function showTutorial(layer, { startPage = 0, cards, auto = false } = {})
     m.addChild(pager);
 
     const BH = pick(110, 80);
-    const prev = makeButton('이전', { width: 270, height: BH, size: 40, onTap: () => go(page - 1) });
-    const next = makeButton('다음', { width: 270, height: BH, size: 40, onTap: () => go(page + 1) });
-    const close = makeButton('닫기', { width: 270, height: BH, size: 40, dark: true, onTap: () => { if (closing) return; closing = true; m.close().then(resolve); } });
-    prev.position.set(PX - 300, NAV_Y); close.position.set(PX, NAV_Y); next.position.set(PX + 300, NAV_Y);
-    m.addChild(prev, close, next);
+    const doClose = () => { if (closing) return; closing = true; m.close().then(resolve); };
+    const prev = makeButton('이전', { width: 270, height: BH, size: 40, variant: 'secondary', onTap: () => go(page - 1) });
+    const next = makeButton('다음', { width: 270, height: BH, size: 40, onTap: () => { if (page >= PAGES.length - 1) doClose(); else go(page + 1); } });
+    prev.position.set(PX - 160, NAV_Y); next.position.set(PX + 160, NAV_Y);
+    const closeX = makeCloseX(doClose);
+    closeX.position.set(PX + PW / 2 - 78, PY - PH / 2 + 78);
+    m.addChild(prev, next, closeX);
 
     // 다시 보지 않기 체크박스 (터치 영역 가로 360 × 세로 90)
     const chk = new Container();
@@ -454,7 +455,7 @@ export function showTutorial(layer, { startPage = 0, cards, auto = false } = {})
         d.clear().circle(0, 0, k === page ? 13 : 9).fill({ color: k === page ? C.wine : C.cream }).stroke({ color: C.goldDark, width: 2 });
       });
       prev.setEnabled(page > 0);
-      next.setEnabled(page < PAGES.length - 1);
+      next.setLabel(page < PAGES.length - 1 ? '다음' : '시작');
       return root;
     }
 

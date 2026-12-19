@@ -14,7 +14,7 @@ export const KEYWORDS = {
   curse:     { ko: '저주',     val: true, desc: '공격 시 대상 공격 -X' },
   steal:     { ko: '영구 포섭', desc: '쓰러뜨리거나 변절시킨 적 카드를 승리 시 손패로' },
   haste:     { ko: '신속',     desc: '라운드당 공격 +1회 (속도와 별개)' },
-  free:      { ko: '자유',     desc: '수호·레인 무시, 체력이 가장 낮은 적을 공격. 사기 저하 면역' },
+  free:      { ko: '자유',     desc: '수호, 레인 무시, 체력이 가장 낮은 적을 공격. 사기 저하 면역' },
   duel:      { ko: '결투',     desc: '전열에서 마주 본 적에게 피해 ×2' },
   valor:     { ko: '기백',     desc: '공격 + 현재 충성도' },
   turret:    { ko: '포탑',     desc: '후열 건물. 속도 순서로 체력이 가장 낮은 적을 쏜다. 충성도 영향 없음' },
@@ -26,7 +26,7 @@ export function kwLabel(kw = {}) {
   return Object.entries(kw)
     .filter(([k]) => KEYWORDS[k])
     .map(([k, v]) => (KEYWORDS[k].val ? `${KEYWORDS[k].ko} ${format(v)}` : KEYWORDS[k].ko))
-    .join(' · ');
+    .join(', ');
 }
 
 export const TYPE_KO = { unit: '유닛', building: '건물', spell: '주문' };

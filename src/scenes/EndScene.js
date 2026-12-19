@@ -26,11 +26,11 @@ export class EndScene {
     c.addChild(bg);
     // 가로: 왼쪽 열(리본·초상·이름) / 오른쪽 열(통계·기록·버튼). 세로 값은 기존 리터럴 그대로
     const L = pick({ lx: 540, rx: 540, title: 240, cam: 560, name: 790, sub: 850, panel: 1200, btn: 1720 },
-      { lx: 480, rx: 1380, title: 300, cam: 590, name: 830, sub: 890, panel: 440, btn: 930 });
+      { lx: 480, rx: 1340, title: 300, cam: 590, name: 830, sub: 890, panel: 440, btn: 940 });
     const fxLayer = new Container();
     this.fx = new Fx(fxLayer, c);
     const p = run.princess;
-    const title = makeRibbon(victory ? '대관식의 주인' : '운명의 실이 끊어졌다', { width: pick(760, 620), height: 120, size: 54, color: victory ? 0x8a6414 : 0x3a1020 });
+    const title = makeRibbon(victory ? '대관식의 주인' : '운명의 실이 끊어졌다', { width: pick(760, 560), height: 120, size: 54, color: victory ? 0x8a6414 : 0x3a1020 });
     title.position.set(L.lx, L.title);
     const cam = makeCameo(`portrait:${p.id}`, 150, victory ? C.goldLight : 0x8a8090);
     cam.position.set(L.lx, L.cam);
@@ -49,32 +49,31 @@ export class EndScene {
       ['레벨업', `${s.matches}회`],
       ['최고 별', `★ ${s.maxStar}`],
       ['최대 일격', format(s.bestHit)],
-      ['포섭 · 버린 카드', `${s.stolen} · ${s.discards}`],
+      ['포섭, 버린 카드', `${s.stolen}, ${s.discards}`],
       ['보조 공주', assist ? `${assist.title}` : '없음'],
     ];
-    const panel = makePanel(820, 560);
+    const panel = makePanel(900, 640);
     panel.position.set(L.rx, L.panel);
     c.addChild(panel);
     rows.forEach(([k, v], i) => {
       const a = makeText(k, { size: 32, fill: C.ink, anchor: [0, 0.5] });
-      a.position.set(L.rx - 340, L.panel - 235 + i * 60);
+      a.position.set(L.rx - 374, L.panel - 240 + i * 60);
       const b = makeText(v, { size: 32, bold: true, fill: C.wine, anchor: [1, 0.5] });
-      b.position.set(L.rx + 340, L.panel - 235 + i * 60);
+      b.position.set(L.rx + 374, L.panel - 240 + i * 60);
       c.addChild(a, b);
     });
     const rec = storage.getJSON('7pm.best14', {});
-    const best = makeText(`최고 기록 ${rec.bestDay ?? run.day}일차 · 대관식 ${rec.victories ?? 0}회`, { size: 26, fill: C.cream });
-    best.position.set(L.rx, L.panel + 320);
+    const best = makeText(`최고 기록 ${rec.bestDay ?? run.day}일차, 대관식 ${rec.victories ?? 0}회`, { size: 26, fill: C.cream });
+    best.position.set(L.rx, L.panel + 372);
     c.addChild(best);
 
-    const home = makeButton('타이틀로', { width: victory ? 400 : 520, height: 120, onTap: () => this.mgr.go('title') });
-    home.position.set(victory ? L.rx - 230 : L.rx, L.btn);
-    c.addChild(home);
-    if (victory) {
-      const more = makeButton('계속 (엔들리스)', { width: 420, height: 120, size: 36, onTap: () => { unlock('ENDLESS'); run.continueEndless(); this.mgr.go('run', { run }); } });
-      more.position.set(L.rx + 240, L.btn);
-      c.addChild(more);
-    }
+    const home = makeButton('타이틀로', { width: 420, height: 120, variant: 'secondary', onTap: () => this.mgr.go('title') });
+    const main = victory
+      ? makeButton('계속', { width: 420, height: 120, onTap: () => { unlock('ENDLESS'); run.continueEndless(); this.mgr.go('run', { run }); } })
+      : makeButton('같은 공주로 다시', { width: 420, height: 120, size: 36, onTap: () => this.mgr.go('run', { princessId: p.id }) });
+    home.position.set(L.rx - 230, L.btn);
+    main.position.set(L.rx + 230, L.btn);
+    c.addChild(home, main);
     c.addChild(fxLayer);
     if (victory) {
       if (!relayout) sfx.victory();

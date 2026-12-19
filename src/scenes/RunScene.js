@@ -16,7 +16,7 @@ import { makeText, makePanel, makeButton, makeRibbon, makeCameo, darkPlate, icon
 import { Fx } from '../view/fx.js';
 import { Hud } from '../view/Hud.js';
 import { BoardView, slotPos, LAYOUT, setupBoardLayout } from '../view/BoardView.js';
-import { STAGE, pick, coverBg } from '../view/layout.js';
+import { STAGE, pick, coverBg, onView, edge } from '../view/layout.js';
 import { HandView } from '../view/HandView.js';
 import { CombatPlayer, SecondHand } from '../view/CombatPlayer.js';
 import { showInspect, showBanner, chooseCard, chooseOption, showShop, showClock, modal } from '../view/overlays.js';
@@ -31,8 +31,8 @@ const BOTTOM_Y = 1806;
 const L_PORTRAIT = {
   discard: { x: 150, y: BOTTOM_Y, w: 240, h: 150 },
   deck: { x: 950, y: BOTTOM_Y },
-  status: { x: 560, y: BOTTOM_Y, w: 460, h: 124, fit: 420 },
-  hint: { x: 540, y: 1358, wrap: 0 },
+  status: { x: 540, y: 1318, size: 36, fit: 480 },
+  hint: { x: 540, y: BOTTOM_Y, wrap: 520 },
   swap: { x: 330, y: 1352, w: 640, cancelX: 880, cancelY: 1352, cancelW: 240, size: 36 },
   round: { x: 540, y: 1560 },
   speed: { x: 330, y: BOTTOM_Y, w: 220, h: 110 },
@@ -40,16 +40,16 @@ const L_PORTRAIT = {
   speedLabel: { x: 330, y: BOTTOM_Y - 82 },
   scaleA: { x: 90, y: 1400 }, scaleB: { x: 990, y: 1400 }, scaleTitle: { x: 540, y: 1400 },
   bar: { x0: 90, w: 900, y: 1446 },
-  talkEnemy: { x: 142, y: 176 }, talkPlayer: { x: 138, y: 62 },
+  talkEnemy: { x: 142, y: 176 }, talkPlayer: { x: 96, y: 150 }, // 내 대사는 HUD 띠 아래
   cameoB: { x: 70, y: 176 },
   castY: 1330, headerSlide: 1080,
   mid: { x: 540, y: 900 },
 };
 const L_LANDSCAPE = {
-  discard: { x: 1700, y: 560, w: 240, h: 150 },
+  discard: { x: 1700, y: 930, w: 260, h: 190 }, // 손패와 같은 높이, 우측
   deck: { x: 1700, y: 290 },
-  status: { x: 1700, y: 800, w: 400, h: 124, fit: 360 },
-  hint: { x: 1700, y: 915, wrap: 380 },
+  status: { x: 960, y: 785, size: 34, fit: 480, inline: true },
+  hint: { x: 1700, y: 740, wrap: 380 },
   swap: { x: 1700, y: 720, w: 400, cancelX: 1700, cancelY: 830, cancelW: 240, size: 32 },
   round: { x: 1700, y: 350 },
   speed: { x: 1700, y: 530, w: 300, h: 100 },
@@ -57,7 +57,7 @@ const L_LANDSCAPE = {
   speedLabel: { x: 1700, y: 462 },
   scaleA: { x: 1510, y: 222 }, scaleB: { x: 1890, y: 222 }, scaleTitle: { x: 1700, y: 178 },
   bar: { x0: 1512, w: 376, y: 268 },
-  talkEnemy: { x: 40, y: 640 }, talkPlayer: { x: 40, y: 810 },
+  talkEnemy: { x: 302, y: 300 }, talkPlayer: { x: 96, y: 150 }, // 꼬리 끝 = 대사 레이어 카메오 오른쪽
   cameoB: { x: 220, y: 300 },
   castY: 800, headerSlide: 520,
   mid: { x: 960, y: 450 },
@@ -80,7 +80,7 @@ function urlSeed() {
 export class RunScene {
   constructor(mgr) {
     L = pick(L_PORTRAIT, L_LANDSCAPE);
-    DISCARD = L.discard; DECK = L.deck;
+    DISCARD = { ...L.discard }; DECK = { ...L.deck }; // 가로: 우측 패널이 창 오른쪽 끝을 따라가므로 x 가 바뀐다
     setupBoardLayout();
     this.mgr = mgr;
     this.container = new Container();
@@ -88,12 +88,32 @@ export class RunScene {
     this.incoming = new Set(); // 손패로 날아오는 중인 카드 uid (중복 추가 방지)
   }
 
-  async enter({ princessId, run } = {}) {
+  async enter({ princessId, run, resume = false } = {}) {
     this.run = run ?? new Run({ princessId, cards: this.mgr.data.cards, seed: urlSeed() ?? ((Math.random() * 1e9) | 0) });
     this.build();
+    if (resume) return this.resumePrep();
     this.refreshBoard();
     this.syncHand(false);
     await this.nextDay();
+  }
+
+  /** 가로↔세로 재구성 가능한 시점: 준비 단계이고 대기 중인 선택(발견·되감기)이 없을 때 */
+  canRelayout() {
+    const r = this.run;
+    return !this.dead && this.phase === 'prep' && !r?.pendingDiscover && !r?.pendingRewind && !this.handView?.cards?.some((v) => v.dragging);
+  }
+
+  /** 방향 전환으로 다시 만든 화면: 연출 없이 준비 단계 그대로 복원 (하루를 넘기지 않는다) */
+  resumePrep() {
+    const r = this.run;
+    this.hud.refresh();
+    this.refreshBoard();
+    if (r.rival) {
+      this.setEnemyHeader(r.rival);
+      this.board.sync('enemy', r.rival.board, r.defs, this.statMaps().B);
+    }
+    this.syncHand(false);
+    this.enterPrep();
   }
 
   /** 씬 종료: dead 를 세워 아직 진행 중인 비동기 흐름(전투·아침 연출·카드 연출)이 await 뒤에 조용히 멈추게 한다 */
@@ -110,9 +130,15 @@ export class RunScene {
     this.ui = new Container();
     this.fxLayer = new Container();
     this.bubbleLayer = new Container();
+    this.talkLayer = new Container(); // 가로: 공주 대사 전용 최상단 레이어 (어둠막 + 화자 카메오 + 말풍선)
     this.dragLayer = new Container();
     this.overlay = new Container();
     this.fxTop = new Container(); // 변환 없는 스테이지 좌표 효과 (전체 화면 번쩍임 · 덱으로 날아가는 카드)
+    // 가로 외곽 앵커: 좌 패널(도전자)은 창 왼쪽 끝, 우 패널(덱·버리기·안내·전투 컨트롤)은 오른쪽 끝을 따른다. 보드·손패는 정중앙
+    this.leftDock = new Container();
+    this.rightDock = new Container();
+    this.ui.addChild(this.leftDock, this.rightDock);
+    this.talkAnchors = { enemy: { ...L.talkEnemy }, player: { ...L.talkPlayer } };
     // 보드 변환: 세로 좌표로 저작된 world/fxLayer 를 가로 스테이지 중앙에 축소 배치 (세로는 항등)
     this.bt = { x: 0, y: 0, s: 1 };
     if (STAGE.landscape) {
@@ -122,14 +148,55 @@ export class RunScene {
       for (const k of [this.world, this.fxLayer]) { k.scale.set(s); k.position.set(this.bt.x, this.bt.y); }
     }
     // 아침 연출 동안만 켜지는 전체 화면 탭 막: 누르면 남은 연출을 빨리감기 (아래 카드/보드로 탭이 새지 않음)
-    this.rushHit = new Graphics().rect(0, 0, STAGE.w, STAGE.h).fill({ color: 0xffffff, alpha: 0.001 });
+    this.rushHit = new Graphics().rect(-4000, -4000, 10000, 10000).fill({ color: 0xffffff, alpha: 0.001 });
     this.rushHit.eventMode = 'static';
     this.rushHit.visible = false;
     this.rushHit.on('pointerdown', () => this.rush());
-    c.addChild(this.world, this.ui, this.fxLayer, this.fxTop, this.bubbleLayer, this.dragLayer, this.overlay, this.rushHit);
+    c.addChild(this.world, this.ui, this.fxLayer, this.fxTop, this.bubbleLayer, this.dragLayer, this.talkLayer, this.overlay, this.rushHit);
     this.fx = new Fx(this.fxLayer, this.world, { topLayer: STAGE.landscape ? this.fxTop : this.fxLayer, textBoost: STAGE.landscape ? 0.9 / this.bt.s : 1 });
     // 말풍선 꼬리 끝 = 각 초상 카메오 오른쪽 (적: 도전장 헤더, 나: 상단 HUD)
-    this.talk = new Dialogue(this.bubbleLayer, { enemy: L.talkEnemy, player: L.talkPlayer });
+    if (STAGE.landscape) {
+      this.talkDim = new Graphics().rect(-4000, -4000, 10000, 10000).fill({ color: 0x000000, alpha: 1 }); // 넓어진 가시 영역까지 덮는다
+      this.talkDim.alpha = 0; this.talkDim.eventMode = 'none';
+      const pc = makeCameo(`portrait:${this.run.princess.id}`, 40);
+      pc.position.set(66, 62);
+      this.talkCams = { player: pc, enemy: null };
+      this.talkCamLayer = new Container(); this.talkCamLayer.eventMode = 'none';
+      pc.alpha = 0; pc.eventMode = 'none';
+      this.talkCamLayer.addChild(pc);
+      this.talkBubbles = new Container();
+      this.talkLayer.addChild(this.talkCamLayer, this.talkBubbles);
+      c.addChildAt(this.talkDim, c.getChildIndex(this.ui)); // 막은 UI 아래: 배속·건너뛰기 버튼이 덮이지 않는다
+      this.talkCount = { player: 0, enemy: 0 };
+      this.talkTok = new WeakMap();
+      const fade = (obj, to, ms) => {
+        const tok = (this.talkTok.get(obj) || 0) + 1;
+        this.talkTok.set(obj, tok);
+        const from = obj.alpha;
+        tween(ms, (_t, e) => { if (obj.destroyed || this.talkTok.get(obj) !== tok) return; obj.alpha = from + (to - from) * e; }, ease.linear);
+      };
+      this.talk = new Dialogue(this.talkBubbles, this.talkAnchors, {
+        onActive: (side, on) => {
+          if (this.dead) return;
+          this.talkCount[side] += on ? 1 : -1;
+          if (side === 'enemy' && on && this.run.rival) {
+            const rv = this.run.rival, key = `${rv.princessId}:${!!rv.boss}`;
+            if (!this.talkCams.enemy || this.talkCams.enemyKey !== key) {
+              this.talkCams.enemy?.destroy({ children: true });
+              const ec = makeCameo(`portrait:${rv.princessId}`, 60, rv.boss ? C.goldLight : C.gold);
+              ec.position.set(220 + edge().left, L.cameoB.y); ec.alpha = 0; ec.eventMode = 'none';
+              this.talkCamLayer.addChild(ec);
+              this.talkCams.enemy = ec; this.talkCams.enemyKey = key;
+            }
+          }
+          const cam = this.talkCams[side];
+          if (cam) fade(cam, this.talkCount[side] > 0 ? 1 : 0, 160);
+          fade(this.talkDim, this.talkCount.player + this.talkCount.enemy > 0 ? 0.3 : 0, 180);
+        },
+      });
+    } else {
+      this.talk = new Dialogue(this.bubbleLayer, this.talkAnchors);
+    }
 
     // 전투선: 금박 장식선 + 초침 시계
     const line = new Graphics();
@@ -159,11 +226,27 @@ export class RunScene {
     this.hud = new Hud(this.run, this.fx, { onHelp: () => this.openHelp(), onSettings: () => this.openSettingsModal(), toFx: (p) => this.bp(p) });
     this.ui.addChild(this.hud);
     this.buildBottom();
+    if (STAGE.landscape) onView(() => { if (!this.dead) this.relayoutDocks(); });
+  }
+
+  /** 가시 영역이 바뀌면 좌·우 패널과 그에 딸린 좌표(덱·버리기 위치, 말풍선 꼬리)를 가장자리로 옮긴다 */
+  relayoutDocks() {
+    const e = edge();
+    this.leftDock.x = e.left;
+    this.rightDock.x = e.right;
+    DECK.x = L.deck.x + e.right;
+    DISCARD.x = L.discard.x + e.right;
+    this.talkAnchors.enemy.x = L.talkEnemy.x + e.left;
+    this.talkAnchors.player.x = L.talkPlayer.x + e.left;
+    this.talkAnchors.player.y = L.talkPlayer.y + e.top; // 내 대사 꼬리는 HUD 띠 아래(하트를 가리지 않게)
+    // 대사 레이어 카메오: HUD 카메오·좌 패널 초상 자리와 겹치도록
+    this.talkCams?.player?.position.set(66 + e.left, 62 + e.top);
+    if (this.talkCams?.enemy && !this.talkCams.enemy.destroyed) this.talkCams.enemy.x = 220 + e.left;
   }
 
   buildEnemyHeader() {
     const h = (this.enemyHeader = new Container());
-    (STAGE.landscape ? this.ui : this.world).addChild(h); // 가로: 좌 패널(스테이지 좌표)에 둔다
+    (STAGE.landscape ? this.leftDock : this.world).addChild(h); // 가로: 좌 패널(스테이지 좌표, 왼쪽 끝 앵커)에 둔다
     h.visible = false;
   }
 
@@ -172,16 +255,17 @@ export class RunScene {
     const h = this.enemyHeader;
     h.removeChildren().forEach((o) => o.destroy({ children: true }));
     if (STAGE.landscape) return this.setEnemyHeaderLandscape(rival, p, h);
-    const plate = darkPlate(1040, 96, 26, 0.6);
-    plate.position.set(540, 176);
+    // 판 높이 124: 상단 140 (HUD 하단 124 에서 16 띄움), 중심 202
+    const plate = darkPlate(1040, 124, 26, 0.6);
+    plate.position.set(540, 202);
     const cam = makeCameo(`portrait:${p.id}`, 38, rival.boss ? C.goldLight : C.gold);
-    cam.position.set(70, 176);
+    cam.position.set(70, 202);
     this.enemyCameo = cam;
     const rib = makeRibbon(`${p.title} ${p.nameKo}`, { width: 460, height: 52, size: 28, color: rival.boss ? 0x1b1f4a : C.wine });
-    rib.position.set(390, 160);
-    const pas = makeText(`패시브 · ${p.passiveText}`, { size: 22, fill: C.cream, anchor: [0, 0.5] });
-    pas.position.set(132, 206);
-    const tag = makeText(rival.boss ? '대관식 무도회' : `도전장 · ${this.run.day}일차`, { size: 26, bold: true, fill: rival.boss ? C.goldLight : C.rose, anchor: [1, 0.5] });
+    rib.position.set(390, 150);
+    const pas = makeText(`패시브: ${p.passiveText}`, { size: 28, fill: C.cream, anchor: [0, 0.5] });
+    pas.position.set(132, 222);
+    const tag = makeText(rival.boss ? '대관식 무도회' : `도전장 ${this.run.day}일차`, { size: 26, bold: true, fill: rival.boss ? C.goldLight : C.rose, anchor: [1, 0.5] });
     tag.position.set(1040, 160);
     h.addChild(plate, cam, rib, pas, tag);
     h.visible = true;
@@ -192,14 +276,14 @@ export class RunScene {
     const cx = 220;
     const plate = darkPlate(420, 390, 26, 0.6);
     plate.position.set(cx, 350);
-    const tag = makeText(rival.boss ? '대관식 무도회' : `도전장 · ${this.run.day}일차`, { size: 26, bold: true, fill: rival.boss ? C.goldLight : C.rose });
+    const tag = makeText(rival.boss ? '대관식 무도회' : `도전장 ${this.run.day}일차`, { size: 26, bold: true, fill: rival.boss ? C.goldLight : C.rose });
     tag.position.set(cx, 182);
     const cam = makeCameo(`portrait:${p.id}`, 60, rival.boss ? C.goldLight : C.gold);
     cam.position.set(cx, L.cameoB.y);
     this.enemyCameo = cam;
     const rib = makeRibbon(`${p.title} ${p.nameKo}`, { width: 330, height: 52, size: 26, color: rival.boss ? 0x1b1f4a : C.wine });
     rib.position.set(cx, 418);
-    const pas = makeText(`패시브 · ${p.passiveText}`, { size: 21, fill: C.cream, wrap: 370, lineHeight: 28, anchor: [0.5, 0] });
+    const pas = makeText(`패시브: ${p.passiveText}`, { size: 21, fill: C.cream, wrap: 370, lineHeight: 28, anchor: [0.5, 0] });
     pas.position.set(cx, 462);
     h.addChild(plate, tag, cam, rib, pas);
     h.visible = true;
@@ -230,14 +314,17 @@ export class RunScene {
     this.deckText.y = 88;
     dk.addChild(this.deckText);
     dk.eventMode = 'static';
-    dk.on('pointertap', () => toast(this.overlay, `카드 풀 ${this.run.pool.length}장 · 같은 카드는 겹쳐 레벨업`));
+    dk.on('pointertap', () => toast(this.overlay, `카드 풀 ${this.run.pool.length}장, 같은 카드는 겹쳐 레벨업`));
 
     // 하단 안내판 (전투는 손패가 1장이 되면 자동 시작 — 버튼 없음)
     const sbar = (this.status = new Container());
     sbar.position.set(L.status.x, L.status.y);
-    this.statusText = makeText('', { size: 34, bold: true, fill: C.goldLight });
-    sbar.addChild(darkPlate(L.status.w, L.status.h, 34, 0.85), this.statusText);
-    this.hint = makeText('카드를 끌어 슬롯에 놓거나 버려요 · 길게 누르면 확대', { size: 24, fill: C.cream, wrap: L.hint.wrap || undefined });
+    // 테두리 없는 텍스트 라벨 + 남은 장수 점 (버튼처럼 보이지 않게)
+    this.statusText = makeText('', { size: L.status.size, bold: true, fill: C.goldLight, stroke: 0x12081a, strokeWidth: 6 });
+    this.statusDots = makeText('', { size: L.status.size - 4, bold: true, fill: C.goldLight, stroke: 0x12081a, strokeWidth: 5 });
+    this.statusText.y = -22; this.statusDots.y = 24;
+    sbar.addChild(this.statusText, this.statusDots);
+    this.hint = makeText('카드를 끌어 슬롯에 놓거나 버려요, 길게 누르면 확대', { size: 24, fill: C.cream, wrap: L.hint.wrap || undefined });
     this.hint.position.set(L.hint.x, L.hint.y);
     this.hint.alpha = 0.75;
 
@@ -250,7 +337,9 @@ export class RunScene {
       onDragMove: (v, p) => this.onDragMove(v, p),
       onDrop: (v, p) => this.onDrop(v, p),
     });
-    ui.addChild(dz, dk, this.status, this.hint, this.handView);
+    const dock = STAGE.landscape ? this.rightDock : ui; // 가로: 우 패널은 오른쪽 끝 앵커
+    dock.addChild(dz, dk, this.status, this.hint);
+    ui.addChild(this.handView);
 
     // 운명 뒤바꾸기 대상 지정 바: 안내 문구 + 취소 (손패 위, 내 후열 아래 띠)
     const sw = (this.swapBar = new Container());
@@ -262,7 +351,7 @@ export class RunScene {
     swPlate.position.set(L.swap.x, L.swap.y);
     sw.addChild(swPlate, this.swapPrompt, swCancel);
     sw.visible = false;
-    ui.addChild(sw);
+    dock.addChild(sw);
 
     // 전투 컨트롤
     const bb = (this.battleBar = new Container());
@@ -287,7 +376,7 @@ export class RunScene {
     const st = makeText('운명의 저울', { size: 24, fill: C.cream }); st.position.set(L.scaleTitle.x, L.scaleTitle.y);
     bb.addChild(this.roundText, this.speedBtn, this.skipBtn, sl, this.balance, this.scaleA, this.scaleB, st);
     bb.visible = false;
-    ui.addChild(bb);
+    dock.addChild(bb);
   }
 
   toStage(g) { return this.container.toLocal(g); }
@@ -342,7 +431,9 @@ export class RunScene {
     const r = this.run;
     const left = r.hand.length - 1;
     this.status.visible = true;
-    this.statusText.text = r.ready ? '전투 준비 완료' : `${left}장 더 내거나 버리기`;
+    this.statusText.text = '버리기';
+    const dots = r.ready ? '' : Array(Math.max(0, left)).fill('●').join(' ');
+    if (L.status.inline) { this.statusText.text = dots ? `버리기   ${dots}` : '버리기'; this.statusDots.text = ''; } else this.statusDots.text = dots;
     fitText(this.statusText, L.status.fit);
     this.hud.setGold(r.gold);
   }
@@ -362,7 +453,7 @@ export class RunScene {
     this.hud.setGold(goldBefore, false);
     const boss = r.day === FINAL_DAY;
     await showClock(this.overlay, Math.min(r.day, FINAL_DAY), {
-      title: boss ? '자정 · 대관식 무도회' : `${r.day}일차`,
+      title: boss ? '자정, 대관식 무도회' : `${r.day}일차`,
       sub: boss ? '열두 번째 종이 울린다' : r.day > FINAL_DAY ? `엔들리스 ${r.day - FINAL_DAY}일째` : `대관식까지 ${FINAL_DAY - r.day}일`,
       onTick: () => sfx.tick(),
     });
@@ -1024,7 +1115,7 @@ export class RunScene {
     this.setBattleButtons(false);
   }
 
-  setBattleButtons(on) { this.speedBtn.setEnabled(on); this.skipBtn.setEnabled(on); }
+  setBattleButtons(on, hide = false) { this.speedBtn.setEnabled(on); this.skipBtn.setEnabled(on); this.speedBtn.visible = this.skipBtn.visible = !hide; }
 
   /** 운명의 저울 갱신 */
   updateScale(views) {
@@ -1077,7 +1168,7 @@ export class RunScene {
     this.setBattleButtons(true);
     this.player = new CombatPlayer({
       views, fx: this.fx, hand: this.hand2, cardLayer: this.board.cardLayer,
-      portraits: { A: this.bp({ x: 66, y: 62 }), B: this.bp(L.cameoB) },
+      portraits: { A: this.bp(this.hud.cameoPos()), B: this.bp({ x: L.cameoB.x + edge().left, y: L.cameoB.y }) },
       onEvent: (ev) => {
         this.updateScale(views);
         this.battleLines(ev, views);
@@ -1093,7 +1184,7 @@ export class RunScene {
     if (this.dead) return;
     const skipped = this.player.skip;
     this.player = null;
-    this.setBattleButtons(false); // 끝 대사·배너 동안은 눌러도 소용없으니 잠근다
+    this.setBattleButtons(false, true); // 끝 대사·배너 동안은 눌러도 소용없으니 잠근다
 
     // 끝 대사 → (끝나면) 배너 / 패배 팝업 / 하트 / 보상. 건너뛰기 후에도 잠깐은 보이게 배속을 낮춘다.
     tweenConfig.battle = skipped ? 2 : getBattleSpeed();
@@ -1106,10 +1197,10 @@ export class RunScene {
     const res = r.applyResult(end);
     await wait(150);
     if (this.dead) return;
-    if (res.win) { unlock('FIRST_WIN'); sfx.victory(); await showBanner(this.overlay, '승리!', { color: 0x8a6414, sub: `${end.rounds}라운드 · 생존 ${end.survivors.A}`, hold: 900 }); }
+    if (res.win) { unlock('FIRST_WIN'); sfx.victory(); await showBanner(this.overlay, '승리!', { color: 0x8a6414, sub: `${end.rounds}라운드, 생존 ${end.survivors.A}`, hold: 900 }); }
     else if (end.winner === 'B') {
       sfx.defeat();
-      await showBanner(this.overlay, '패배', { color: 0x3a1020, sub: `남은 적 ${end.survivors.B} → 하트 -${res.heartsLost}`, hold: 700 });
+      await showBanner(this.overlay, '패배', { color: 0x3a1020, sub: `남은 적 ${end.survivors.B} → 하트 -${res.heartsLost}`, hold: 1200 });
       await this.hud.loseHearts(r.hearts + res.heartsLost, r.hearts);
     } else await showBanner(this.overlay, '무승부', { color: 0x3a3050, sub: '하트 손실 없음', hold: 800 });
     if (this.dead) return;

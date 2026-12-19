@@ -7,7 +7,7 @@ import { getBattleSpeed, setBattleSpeed, SPEEDS } from '../core/prefs.js';
 import { VERSION } from '../data/version.js';
 import { C } from './theme.js';
 import { STAGE, pick, LAYOUT_KEY } from './layout.js';
-import { makeText, makePanel, makeButton, toast } from './ui.js';
+import { makeText, makePanel, makeButton, makeCloseX, toast } from './ui.js';
 import { modal, hasOpenModal } from './overlays.js';
 
 const WINDOW_SIZES = [[1280, 720], [1600, 900], [1920, 1080]];
@@ -50,7 +50,7 @@ function segmented(w, labels, index, onChange) {
 }
 
 /** 확인 창: 예/아니오 → Promise<boolean>. 뒤로가기/Esc = 아니오 */
-function confirmBox(layer, title, sub) {
+function confirmBox(layer, title, sub, { no: noLabel = '아니오', yes: yesLabel = '예' } = {}) {
   return new Promise((resolve) => {
     let done = false;
     const finish = (v) => { if (done) return; done = true; m.close(); resolve(v); };
@@ -67,8 +67,8 @@ function confirmBox(layer, title, sub) {
       m.addChild(s);
     }
     const by = cy + (sub ? 150 : 110);
-    const no = makeButton('아니오', { width: 320, height: 104, size: 40, dark: true, onTap: () => finish(false) });
-    const yes = makeButton('예', { width: 320, height: 104, size: 40, onTap: () => finish(true) });
+    const no = makeButton(noLabel, { width: 320, height: 104, size: 40, variant: 'secondary', onTap: () => finish(false) });
+    const yes = makeButton(yesLabel, { width: 320, height: 104, size: 40, variant: yesLabel === '예' ? 'primary' : 'danger', onTap: () => finish(true) });
     no.position.set(cx - 190, by); yes.position.set(cx + 190, by);
     m.addChild(no, yes);
   });
@@ -218,8 +218,8 @@ export function openSettings(layer, ctx = {}) {
     });
     items.push({
       label: '기록', make: () => makeButton('기록 초기화', {
-        width: rowW, height: CTRL_H + 4, size: 34, dark: true, onTap: async () => {
-          const ok = await confirmBox(layer, '최고 기록을 지울까요?', '업적은 그대로 남고, 되돌릴 수 없어요.');
+        width: rowW, height: CTRL_H + 4, size: 34, variant: 'danger', onTap: async () => {
+          const ok = await confirmBox(layer, '최고 기록을 지울까요?', '업적은 그대로 남고, 되돌릴 수 없어요.', { no: '취소', yes: '기록 지우기' });
           if (!ok) return;
           storage.remove('7pm.best14');
           toast(layer, '최고 기록을 지웠어요', 1560);
@@ -261,6 +261,8 @@ export function openSettings(layer, ctx = {}) {
     ver.position.set(cx, top + panelH - 34);
     const closeBtn = makeButton('닫기', { width: 320, height: 100, size: 40, onTap: close });
     closeBtn.position.set(cx, top + panelH - 108);
-    m.addChild(closeBtn, ver);
+    const closeX = makeCloseX(close);
+    closeX.position.set(cx + panelW / 2 - 78, top + 78);
+    m.addChild(closeBtn, ver, closeX);
   });
 }
