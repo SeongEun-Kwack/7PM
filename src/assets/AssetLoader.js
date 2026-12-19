@@ -33,7 +33,56 @@ function makeDummy(key) {
   if (key === 'ui:button') return Dummy.button();
   if (key === 'ui:panel') return Dummy.panel();
   if (key === 'ui:bg') return Dummy.background();
+  const nu = makeNewDummy(key);
+  if (nu) return nu;
   throw new Error(`No dummy generator for key: ${key}`);
+}
+
+// ---- 새 UI 키(icon/gem/frame:*/ui:*)용 단순 더미 ----
+// 배지 색: design/generator/ac.py 의 KC (healtower 는 게임 키로 healAura)
+const KW_COLOR = {
+  guard: '#2F6FD0', shield: '#2AA3D8', faith: '#D9A015', heal: '#2FA65A', healAura: '#2FA65A',
+  ranged: '#C9681A', duel: '#C9681A', valor: '#D13A3A', haste: '#12A08C', free: '#12A08C',
+  turret: '#6B5A4E', seduce: '#E0468F', steal: '#B5308F', curse: '#6C3AA8', sacrifice: '#A3252F', mercenary: '#A8750A',
+};
+// 보석: 공격 주황 · 체력 빨강 · 충성도 분홍 · 속도 파랑 (theme.js V2.gem* 와 같은 값)
+const GEM_COLOR = { atk: '#F09A1A', hp: '#E5263F', loy: '#E64A9B', spd: '#2E8BE6' };
+const ICON_COLOR = { res_gold: '#FFC93C', res_card: '#D13A5A', res_crown: '#FFC93C', act_battle: '#A3252F' };
+// 원본 PNG 와 같은 크기 [w, h, 색]
+const NEW_RECT = {
+  'frame:unit': [800, 1120, '#8A5A2B'], 'frame:building': [800, 1120, '#6B5A4E'], 'frame:spell': [800, 1120, '#6C3AA8'],
+  'frame:tunit': [475, 440, '#8A5A2B'], 'frame:tbuilding': [475, 440, '#6B5A4E'],
+  'ui:stage': [1440, 480, '#5A3508'], 'ui:sign': [1216, 320, '#7A4A08'], 'ui:btn2': [896, 224, '#C9681A'], 'ui:wood': [1620, 2880, '#4A2E1A'],
+};
+function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
+function disc(ctx, cx, cy, r, color) {
+  ctx.fillStyle = '#5A3508'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#F4C95A'; ctx.beginPath(); ctx.arc(cx, cy, r * 0.95, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = color; ctx.beginPath(); ctx.arc(cx, cy, r * 0.8, 0, Math.PI * 2); ctx.fill();
+}
+function makeNewDummy(key) {
+  const [kind, id] = key.split(':');
+  if (kind === 'icon') {
+    const name = id.replace(/^kw_/, '');
+    const big = id.startsWith('kw_');
+    const s = big ? 160 : 96, [c, ctx] = canvas(s, s);
+    disc(ctx, s / 2, s / 2, s / 2 - 1, (big ? KW_COLOR[name] : ICON_COLOR[id]) ?? '#888');
+    if (!big) {
+      ctx.fillStyle = '#fff'; ctx.font = `bold ${s * 0.4}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText({ arrow_down: '↓', arrow_up: '↑', arrow_right: '→' }[id] ?? '', s / 2, s / 2);
+    }
+    return c;
+  }
+  if (kind === 'gem') { const [c, ctx] = canvas(200, 200); disc(ctx, 100, 100, 96, GEM_COLOR[id] ?? '#888'); return c; }
+  const r = NEW_RECT[key];
+  if (r) {
+    const [c, ctx] = canvas(r[0], r[1]);
+    ctx.fillStyle = r[2]; ctx.fillRect(0, 0, r[0], r[1]);
+    ctx.strokeStyle = '#F4C95A'; ctx.lineWidth = Math.max(4, Math.min(r[0], r[1]) * 0.015);
+    ctx.strokeRect(ctx.lineWidth, ctx.lineWidth, r[0] - ctx.lineWidth * 2, r[1] - ctx.lineWidth * 2);
+    return c;
+  }
+  return null;
 }
 
 /** 이미지 파일 로드. 실패하면 null (콘솔 에러 없이 더미로 대체) */
@@ -172,3 +221,6 @@ export function getEmblem(princess) {
   }
   return t;
 }
+
+/** 아이콘 텍스처 도우미. getIcon('kw_guard') = getTexture('icon:kw_guard') */
+export function getIcon(name) { return getTexture(`icon:${name}`); }
