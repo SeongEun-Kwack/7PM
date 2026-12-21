@@ -20,7 +20,7 @@ export class ClockDial extends Container {
     // 바깥 금 테 + 문자판
     g.circle(0, 0, R + R * 0.08).fill({ color: C.goldDark });
     g.circle(0, 0, R + R * 0.05).fill({ color: C.gold });
-    g.circle(0, 0, R).fill({ color: 0x1e1030 });
+    g.circle(0, 0, R).fill({ color: 0x0f172a });
     g.circle(0, 0, R * 0.96).stroke({ color: C.goldLight, width: Math.max(1, R * 0.012), alpha: 0.7 });
     // 로코코 꽃잎 장식
     for (let k = 0; k < 14; k++) {

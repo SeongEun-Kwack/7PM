@@ -6,7 +6,7 @@ import { sfx } from '../core/sfx.js';
 import { PRINCESS_BY_ID } from '../data/princesses.js';
 import { FINAL_DAY } from '../logic/run.js';
 import { C } from '../view/theme.js';
-import { makeText, makeButton, makePanel, makeRibbon, makeCameo } from '../view/ui.js';
+import { makeText, makeButton, makePanel, makeRibbon, makeCameo, makeBackdrop } from '../view/ui.js';
 import { Fx } from '../view/fx.js';
 import { tween, ease } from '../view/tween.js';
 
@@ -18,11 +18,11 @@ export class EndScene {
 
   enter({ run, victory }) {
     const c = this.container;
-    c.addChild(new Sprite(getTexture('ui:bg')));
+    c.addChild(makeBackdrop());
     const fxLayer = new Container();
     this.fx = new Fx(fxLayer, c);
     const p = run.princess;
-    const title = makeRibbon(victory ? '대관식의 주인' : '운명의 실이 끊어졌다', { width: 760, height: 120, size: 54, color: victory ? 0x8a6414 : 0x3a1020 });
+    const title = makeRibbon(victory ? '대관식의 주인' : '운명의 실이 끊어졌다', { width: 760, height: 120, size: 54, color: victory ? C.gold : C.wine, textColor: victory ? 0x5a3a00 : 0xffffff });
     title.position.set(540, 240);
     const cam = makeCameo(`portrait:${p.id}`, 150, victory ? C.goldLight : 0x8a8090);
     cam.position.set(540, 560);
@@ -60,7 +60,7 @@ export class EndScene {
     best.position.set(540, 1520);
     c.addChild(best);
 
-    const home = makeButton('타이틀로', { width: victory ? 400 : 520, height: 120, onTap: () => this.mgr.go('title') });
+    const home = makeButton('타이틀로', { width: victory ? 400 : 520, height: 120, dark: victory, onTap: () => this.mgr.go('title') }); // 주 행동(초록)은 화면에 하나
     home.position.set(victory ? 310 : 540, 1720);
     c.addChild(home);
     if (victory) {

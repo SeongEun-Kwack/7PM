@@ -9,7 +9,7 @@ import { buildSide, starsOf, isTurret } from '../logic/stats.js';
 import { sfx } from '../core/sfx.js';
 import { format } from '../core/bignum.js';
 import { C } from '../view/theme.js';
-import { makeText, makeButton, makeRibbon, makeCameo, darkPlate, icon, toast, fitText } from '../view/ui.js';
+import { makeText, makeButton, makeRibbon, makeCameo, darkPlate, icon, toast, fitText, makeBackdrop } from '../view/ui.js';
 import { Fx } from '../view/fx.js';
 import { Hud } from '../view/Hud.js';
 import { BoardView, slotPos, LAYOUT } from '../view/BoardView.js';
@@ -47,7 +47,7 @@ export class RunScene {
 
   build() {
     const c = this.container;
-    c.addChild(new Sprite(getTexture('ui:bg')));
+    c.addChild(makeBackdrop());
     this.world = new Container();
     this.ui = new Container();
     this.fxLayer = new Container();
@@ -62,11 +62,8 @@ export class RunScene {
     // 전투선: 금박 장식선 + 초침 시계
     const line = new Graphics();
     const y = LAYOUT.lineY;
-    line.rect(40, y - 1, 1000, 2).fill({ color: C.gold, alpha: 0.7 });
-    for (const d of [-1, 1]) {
-      line.moveTo(540 + d * 60, y).bezierCurveTo(540 + d * 140, y - 26, 540 + d * 200, y + 22, 540 + d * 280, y).stroke({ color: C.gold, width: 2, alpha: 0.8 });
-      line.circle(540 + d * 300, y, 5).fill({ color: C.gold });
-    }
+    // 장식 소용돌이 대신 둥근 끝 막대 하나 (면 색만)
+    line.roundRect(40, y - 4, 1000, 8, 4).fill({ color: 0x26365c });
     // 진영 띠 (적: 와인, 나: 미드나잇)
     const zones = new Graphics()
       .roundRect(20, 228, 1040, 512, 30).fill({ color: C.enemy, alpha: 0.07 })
@@ -175,9 +172,9 @@ export class RunScene {
     const bb = (this.battleBar = new Container());
     this.roundText = makeText('', { size: 52, bold: true, fill: C.goldLight, title: false });
     this.roundText.position.set(540, 1560);
-    this.speedBtn = makeButton(`×${battleSpeed}`, { width: 220, height: 110, size: 44, onTap: () => this.cycleSpeed() });
+    this.speedBtn = makeButton(`×${battleSpeed}`, { width: 220, height: 110, size: 44, dark: true, onTap: () => this.cycleSpeed() });
     this.speedBtn.position.set(330, BOTTOM_Y);
-    this.skipBtn = makeButton('건너뛰기', { width: 300, height: 110, size: 38, onTap: () => this.player?.setSkip() });
+    this.skipBtn = makeButton('건너뛰기', { width: 300, height: 110, size: 38, dark: true, onTap: () => this.player?.setSkip() });
     this.skipBtn.position.set(720, BOTTOM_Y);
     const sl = makeText('전투 배속', { size: 24, fill: C.cream }); sl.position.set(330, BOTTOM_Y - 82);
     // 운명의 저울: 양 진영 HP 합 비율

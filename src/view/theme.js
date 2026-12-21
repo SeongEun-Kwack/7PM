@@ -1,26 +1,41 @@
-// 팔레트 · 서체 (공주 · 운명 · 시계 · 바로크/로코코)
+// 팔레트 · 서체 — 시험: 듀오링고풍 (ui/duo-trial 브랜치)
+// 키 이름은 기존 화면 코드와 맞추려고 그대로 두고 값만 바꿨다. 채택하면 이름을 뜻에 맞게 정리한다.
+// 짙은 남색 바탕 + 흰 둥근 카드 + 채도 높은 원색 + 아래 받침(lip)으로 입체감
 export const C = {
-  night: 0x1a0d24,     // 한밤 자주
-  wine: 0x4a1830,      // 와인
-  wineDeep: 0x2a0e1c,
-  gold: 0xc9a24a,      // 앤틱 골드
-  goldLight: 0xf3dc9a,
-  goldDark: 0x7a5a1e,
-  ivory: 0xfbf3e0,
-  cream: 0xf1e3c2,
-  ink: 0x3b2412,       // 짙은 갈색 글자
-  rose: 0xf08cb4,      // 운명의 실
-  hp: 0xc8384f,
-  atk: 0xd99a32,
-  loy: 0xd86a9e,
-  spd: 0x4f86b8,
-  heal: 0x7fe0a0,
-  enemy: 0xb0304a,
+  night: 0x141d33,     // 바탕 남색
+  wine: 0x26365c,      // 짙은 면 (판, 패시브 상자, 패널 위 제목 글자)
+  wineDeep: 0x0f172a,  // 가장 어두운 면
+  gold: 0xffc61a,      // 강조 노랑
+  goldLight: 0xffe07a, // 밝은 노랑 (어두운 면 위 글자)
+  goldDark: 0xd99a00,  // 노랑 받침
+  ivory: 0xffffff,     // 흰 글자 / 흰 카드
+  cream: 0xc9d4e8,     // 보조 글자 (어두운 바탕 위)
+  ink: 0x34405a,       // 흰 카드 위 본문 글자
+  rose: 0xff7ab8,      // 운명의 실
+  hp: 0xff4b5a,
+  atk: 0xff9a1f,
+  loy: 0xff6fb3,
+  spd: 0x22aef5,
+  heal: 0x5fd11a,
+  enemy: 0xff4b5a,
 };
 
-export const FONT = '"Gowun Batang", "Noto Serif KR", "AppleMyungjo", serif';
-export const TITLE_FONT = '"Cormorant Garamond", "Gowun Batang", serif';
-export const ROUND_FONT = '"Jua", "Gowun Batang", sans-serif'; // v2 시안의 둥근 숫자/라벨 글꼴
+// 듀오링고풍 면 색: [몸통, 받침]
+export const DUO = {
+  green: [0x5fd11a, 0x48a10f],  // 주 행동
+  blue: [0x22aef5, 0x1688c4],
+  red: [0xff4b5a, 0xd63443],
+  yellow: [0xffc61a, 0xd99a00],
+  purple: [0xc77dff, 0x9a52d6],
+  surface: [0x26365c, 0x18233f], // 어두운 보조 버튼
+  card: [0xffffff, 0xcdd6e6],    // 흰 카드
+  bg: 0x141d33,
+  bgTop: 0x1b2747,
+};
+
+export const FONT = '"Jua", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+export const TITLE_FONT = FONT; // 명조·세리프 폐기, Jua 하나로
+export const ROUND_FONT = FONT; // v2 시안의 둥근 숫자/라벨 글꼴
 
 // v2 팔레트 (원본: design/generator/ac.py, ui.py). 화면별 교체는 작업 4~7에서 한다.
 export const V2 = {
@@ -75,12 +90,7 @@ export const V2 = {
 
 // 게임 폰트 (assets/fonts). Pixi 텍스트 생성 전에 loadFonts() 로 로드한다.
 const FONTS = [
-  ['Gowun Batang', 'gowun-batang-400.woff2', '400', 'normal'],
-  ['Gowun Batang', 'gowun-batang-700.woff2', '700', 'normal'],
-  ['Jua', 'jua-400.woff', '400', 'normal'], // TTF → WOFF(zlib) 무손실 변환. brotli가 생기면 woff2로
-  ['Cormorant Garamond', 'cormorant-garamond-600.woff2', '600', 'normal'],
-  ['Cormorant Garamond', 'cormorant-garamond-700.woff2', '700', 'normal'],
-  ['Cormorant Garamond', 'cormorant-garamond-700-italic.woff2', '700', 'italic'],
+  ['Jua', 'jua-400.woff', '400', 'normal'], // TTF → WOFF(zlib) 무손실 변환. 굵기는 400 하나뿐
 ];
 
 export async function loadFonts() {
@@ -89,6 +99,6 @@ export async function loadFonts() {
       const f = new FontFace(family, `url(assets/fonts/${file})`, { weight, style });
       await f.load();
       document.fonts.add(f);
-    } catch (e) { console.warn('font load failed', file, e); } // 실패 시 시스템 세리프로 대체
+    } catch (e) { console.warn('font load failed', file, e); } // 실패 시 시스템 고딕으로 대체
   }));
 }

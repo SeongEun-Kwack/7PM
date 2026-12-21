@@ -16,7 +16,7 @@ export class BootScene {
     const bar = new Graphics();
     c.addChild(barBg, bar);
     await loadFonts();
-    const label = new Text({ text: '운명의 실을 잣는 중…', style: { fontFamily: '"Gowun Batang", serif', fontSize: 34, fill: 0xf3dc9a }, resolution: 2 });
+    const label = new Text({ text: '운명의 실을 잣는 중…', style: { fontFamily: '"Jua", sans-serif', fontSize: 34, fill: 0xf3dc9a }, resolution: 2 });
     label.anchor.set(0.5); label.position.set(540, 940);
     c.addChild(label);
     const [manifest, cards] = await Promise.all([

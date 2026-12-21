@@ -6,7 +6,7 @@ import { getTexture, getEmblem } from '../assets/AssetLoader.js';
 import { kwLabel } from '../data/keywords.js';
 import { sfx } from '../core/sfx.js';
 import { C } from '../view/theme.js';
-import { makeText, makeButton, makePanel, makeRibbon, makeCameo, fitText, shadeNum } from '../view/ui.js';
+import { makeText, makeButton, makePanel, makeRibbon, makeCameo, fitText, shadeNum, makeBackdrop, lipOf } from '../view/ui.js';
 import { ClockDial, dayAngle } from '../view/ClockDial.js';
 import { CardView } from '../view/CardView.js';
 import { tween, tweenTo, ease } from '../view/tween.js';
@@ -21,10 +21,10 @@ export class TitleScene {
 
   enter() {
     const c = this.container;
-    c.addChild(new Sprite(getTexture('ui:bg')));
-    const t1 = makeText('7 Princess', { size: 116, title: true, bold: true, italic: true, fill: C.goldLight, stroke: 0x2a0e1c, strokeWidth: 6, shadow: true });
+    c.addChild(makeBackdrop());
+    const t1 = makeText('7 Princess', { size: 116, title: true, bold: true, italic: true, fill: C.goldLight, stroke: 0x0f172a, strokeWidth: 8, shadow: true });
     t1.position.set(540, 150);
-    const t2 = makeText('MATCH', { size: 80, title: true, bold: true, fill: C.gold, spacing: 18, stroke: 0x2a0e1c, strokeWidth: 5 });
+    const t2 = makeText('MATCH', { size: 80, title: true, bold: true, fill: C.gold, spacing: 18, stroke: 0x0f172a, strokeWidth: 6 });
     t2.position.set(540, 250);
     const t3 = makeText(`세븐 프린세스 매치 · 운명의 ${FINAL_DAY}일`, { size: 32, fill: C.cream });
     t3.position.set(540, 318);
@@ -67,7 +67,7 @@ export class TitleScene {
     best.position.set(540, 1850);
     c.addChild(best);
     // 도움말 (같은 모달)
-    const help = makeButton('도움말', { width: 200, height: 100, size: 36, onTap: () => showTutorial(this.overlay, { cards: this.mgr.data.cards }) });
+    const help = makeButton('도움말', { width: 200, height: 100, size: 36, dark: true, onTap: () => showTutorial(this.overlay, { cards: this.mgr.data.cards }) });
     help.position.set(950, 70);
     c.addChild(help);
     this.overlay = new Container();
@@ -81,10 +81,12 @@ export class TitleScene {
     if (!instant) sfx.tick();
     this.gems.forEach((g, i) => {
       const on = i === k, col = PRINCESSES[i].color;
+      // 받침 원: 고른 공주는 흰 테 + 제 색, 나머지는 어두운 면
+      const face = on ? col : shadeNum(col, -0.45);
       g.ring.clear()
-        .circle(0, 0, 58).fill({ color: C.goldDark })
-        .circle(0, 0, 54).fill({ color: on ? col : shadeNum(col, -0.35) })
-        .circle(0, 0, 48).stroke({ color: on ? 0xffffff : C.gold, width: on ? 4 : 2 });
+        .circle(0, 7, 56).fill({ color: lipOf(on ? 0xffffff : face) })
+        .circle(0, 0, 56).fill({ color: on ? 0xffffff : face })
+        .circle(0, 0, on ? 47 : 56).fill({ color: face });
       tweenTo(g, { 'scale.x': on ? 1.15 : 0.92, 'scale.y': on ? 1.15 : 0.92, y: on ? 1528 : 1540 }, 180, ease.outBack);
     });
     const to = dayAngle(k + 1);

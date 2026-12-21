@@ -187,7 +187,7 @@ function page3(pg, { cards }) {
   pg.addChild(note);
 
   // Match
-  const sep = new Graphics().moveTo(130, 750).lineTo(950, 750).stroke({ color: C.gold, width: 2, alpha: 0.8 });
+  const sep = new Graphics().moveTo(130, 750).lineTo(950, 750).stroke({ color: 0xe3e8f0, width: 4, cap: 'round' }); // 구분선: 금 대신 옅은 회색
   pg.addChild(sep);
   const head = T('같은 카드를 겹치면 레벨업', { size: 36, bold: true, fill: C.wine });
   head.position.set(540, 800);
@@ -260,7 +260,7 @@ function page4(pg) {
   ex.position.set(540, 920);
   pg.addChild(lost, ex);
 
-  const sep = new Graphics().moveTo(130, 965).lineTo(950, 965).stroke({ color: C.gold, width: 2, alpha: 0.8 });
+  const sep = new Graphics().moveTo(130, 965).lineTo(950, 965).stroke({ color: 0xe3e8f0, width: 4, cap: 'round' }); // 구분선: 금 대신 옅은 회색
   pg.addChild(sep);
   pg.addChild(Object.assign(T('조작', { size: 36, bold: true, fill: C.wine }), { x: 540, y: 1008 }));
   const ctr = [
@@ -334,7 +334,7 @@ export function showTutorial(layer, { startPage = 0, cards, auto = false } = {})
     m.eventMode = 'static';
     const panel = makePanel(PW, PH);
     panel.position.set(PX, PY);
-    const frame = new Graphics().roundRect(PX - PW / 2 + 34, PY - PH / 2 + 34, PW - 68, PH - 68, 24).stroke({ color: C.gold, width: 2.5, alpha: 0.85 });
+    const frame = new Graphics().roundRect(PX - PW / 2 + 34, PY - PH / 2 + 34, PW - 68, PH - 68, 24).fill({ color: 0x000000, alpha: 0 }); // 안쪽 금테 없음 (흰 카드 하나로)
     const rib = makeRibbon('', { width: 600, height: 84, size: 44 });
     rib.position.set(PX, PY - PH / 2 + 12);
     m.addChild(panel, frame);
@@ -356,7 +356,7 @@ export function showTutorial(layer, { startPage = 0, cards, auto = false } = {})
     });
     m.addChild(pager);
 
-    const prev = makeButton('이전', { width: 270, height: 110, size: 40, onTap: () => go(page - 1) });
+    const prev = makeButton('이전', { width: 270, height: 110, size: 40, dark: true, onTap: () => go(page - 1) });
     const next = makeButton('다음', { width: 270, height: 110, size: 40, onTap: () => go(page + 1) });
     const close = makeButton('닫기', { width: 270, height: 110, size: 40, dark: true, onTap: () => { if (closing) return; closing = true; m.close().then(resolve); } });
     prev.position.set(PX - 300, 1640); close.position.set(PX, 1640); next.position.set(PX + 300, 1640);
@@ -365,7 +365,7 @@ export function showTutorial(layer, { startPage = 0, cards, auto = false } = {})
     // 다시 보지 않기 체크박스 (터치 영역 가로 360 × 세로 90)
     const chk = new Container();
     const box = new Graphics(), mark = new Graphics();
-    box.roundRect(-30, -30, 60, 60, 12).fill({ color: C.ivory }).stroke({ color: C.goldDark, width: 4 });
+    box.roundRect(-30, -24, 60, 60, 16).fill({ color: 0xcdd6e6 }).roundRect(-30, -30, 60, 60, 16).fill({ color: 0xeef2f8 }); // 받침 체크 상자
     mark.moveTo(-15, 0).lineTo(-4, 13).lineTo(17, -15).stroke({ color: C.wine, width: 8, cap: 'round', join: 'round' });
     const lab = makeText('다시 보지 않기', { size: 32, bold: true, fill: C.ink });
     box.position.set(-110, 0); mark.position.set(-110, 0); lab.position.set(30, 0);
@@ -386,7 +386,7 @@ export function showTutorial(layer, { startPage = 0, cards, auto = false } = {})
       cur = { root, ...api };
       rib.label.text = `${page + 1}/${PAGES.length}  ${PAGE_TITLES[page]}`;
       dotG.forEach((d, k) => {
-        d.clear().circle(0, 0, k === page ? 13 : 9).fill({ color: k === page ? C.wine : C.cream }).stroke({ color: C.goldDark, width: 2 });
+        d.clear().circle(0, 0, k === page ? 13 : 9).fill({ color: k === page ? C.wine : 0xd5dbe7 });
       });
       prev.setEnabled(page > 0);
       next.setEnabled(page < PAGES.length - 1);

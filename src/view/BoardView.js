@@ -2,7 +2,7 @@
 import { Container, Graphics } from 'pixi.js';
 import { CardView, CW, CH } from './CardView.js';
 import { C } from './theme.js';
-import { makeText } from './ui.js';
+import { makeText, shadeNum } from './ui.js';
 import { tween, ease } from './tween.js';
 
 export const LAYOUT = {
@@ -48,13 +48,13 @@ export class BoardView extends Container {
     c.position.set(p.x, p.y);
     c.scale.set(p.scale);
     const enemy = side === 'enemy';
+    // 빈 슬롯: 테두리 없는 둥근 홈. 위쪽 안 그림자 1단으로 파인 느낌 (적: 자줏빛 남색, 나: 청록빛 남색)
+    const base = enemy ? 0x2a2140 : 0x16304a;
     const g = new Graphics()
-      .roundRect(-CW / 2, -CH / 2, CW, CH, 18).fill({ color: enemy ? 0x2a0c18 : 0x241028, alpha: 0.55 })
-      .roundRect(-CW / 2 + 8, -CH / 2 + 8, CW - 16, CH - 16, 12).stroke({ color: C.gold, width: 2, alpha: enemy ? 0.25 : 0.45 });
-    // 빈 슬롯 장식: 작은 타원 + 행 표시
-    g.ellipse(0, -10, 34, 40).stroke({ color: C.gold, width: 1.5, alpha: enemy ? 0.15 : 0.3 });
-    const label = makeText(row === 'F' ? '전열' : '후열', { size: 20, fill: C.gold });
-    label.alpha = enemy ? 0.25 : 0.5;
+      .roundRect(-CW / 2, -CH / 2, CW, CH, 24).fill({ color: shadeNum(base, -0.35) })
+      .roundRect(-CW / 2, -CH / 2 + 8, CW, CH - 8, 24).fill({ color: base });
+    const label = makeText(row === 'F' ? '전열' : '후열', { size: 22, fill: 0xffffff });
+    label.alpha = enemy ? 0.18 : 0.3;
     label.y = 60;
     const hl = new Graphics();
     c.addChild(hl, g, label);

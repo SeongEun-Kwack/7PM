@@ -14,9 +14,8 @@ export class Hud extends Container {
     this.run = run;
     this.fx = fx;
     const bar = new Graphics()
-      .rect(0, 0, 1080, 122).fill({ color: 0x12081a, alpha: 0.92 })
-      .rect(0, 118, 1080, 3).fill({ color: C.gold, alpha: 0.8 })
-      .rect(0, 123, 1080, 1).fill({ color: C.goldDark, alpha: 0.8 });
+      .rect(0, 0, 1080, 122).fill({ color: 0x0f172a })
+      .rect(0, 122, 1080, 4).fill({ color: 0x26365c }); // 금선 대신 면 색 차이
     this.addChild(bar);
 
     this.cameo = makeCameo(`portrait:${run.princess.id}`, 40);
@@ -45,10 +44,10 @@ export class Hud extends Container {
     mute.position.set(745, 62);
     const mg = new Graphics();
     const paintMute = () => {
-      mg.clear().circle(0, 0, 30).fill({ color: C.wineDeep }).stroke({ color: C.gold, width: 2 });
-      drawIcon(mg, 'speaker', 34, C.goldLight);
+      mg.clear().circle(0, 5, 31).fill({ color: 0x18233f }).circle(0, 0, 31).fill({ color: 0x26365c }); // 받침 원 버튼
+      drawIcon(mg, 'speaker', 34, 0xffffff);
       if (isMuted()) mg.moveTo(6, -9).lineTo(20, 9).moveTo(20, -9).lineTo(6, 9).stroke({ color: C.rose, width: 4 });
-      else { mg.arc(4, 0, 9, -0.8, 0.8).stroke({ color: C.goldLight, width: 3 }); mg.arc(4, 0, 16, -0.8, 0.8).stroke({ color: C.goldLight, width: 3 }); }
+      else { mg.arc(4, 0, 9, -0.8, 0.8).stroke({ color: 0xffffff, width: 3 }); mg.arc(4, 0, 16, -0.8, 0.8).stroke({ color: 0xffffff, width: 3 }); }
     };
     paintMute();
     mute.addChild(mg);
@@ -60,8 +59,8 @@ export class Hud extends Container {
     // 도움말 '?' (음소거 왼쪽). 전투 중에는 setHelpEnabled(false)
     const help = (this.helpBtn = new Container());
     help.position.set(665, 62);
-    const hg = new Graphics().circle(0, 0, 30).fill({ color: C.wineDeep }).stroke({ color: C.gold, width: 2 });
-    const hq = makeText('?', { size: 40, bold: true, fill: C.goldLight, title: true });
+    const hg = new Graphics().circle(0, 5, 31).fill({ color: 0x18233f }).circle(0, 0, 31).fill({ color: 0x26365c });
+    const hq = makeText('?', { size: 40, fill: 0xffffff });
     help.addChild(hg, hq);
     help.eventMode = 'static'; help.cursor = 'pointer';
     help.hitArea = { contains: (x, y) => x * x + y * y < 44 * 44 };

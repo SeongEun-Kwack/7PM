@@ -1,8 +1,8 @@
 // 공용 UI: 텍스트, 버튼, 패널, 리본 배너, 아이콘
-import { Container, Graphics, NineSliceSprite, Sprite, Text, Ticker } from 'pixi.js';
+import { Container, FillGradient, Graphics, Sprite, Text, Ticker } from 'pixi.js';
 import { getTexture, getOval } from '../assets/AssetLoader.js';
 import { sfx } from '../core/sfx.js';
-import { C, FONT, TITLE_FONT } from './theme.js';
+import { C, DUO, FONT, TITLE_FONT } from './theme.js';
 import { tween, ease } from './tween.js';
 
 /**
@@ -16,15 +16,15 @@ export function makeText(str, o = {}) {
     fontFamily: o.title ? TITLE_FONT : FONT,
     fontSize: o.size ?? 28,
     fill: o.fill ?? C.ivory,
-    fontWeight: o.bold ? '700' : '400',
-    fontStyle: o.italic ? 'italic' : 'normal',
+    fontWeight: '400', // Jua는 굵기 하나. 가짜 굵게·기울임은 번져 보여서 쓰지 않는다 (bold/italic 인자는 무시)
+    fontStyle: 'normal',
     align: o.align ?? 'center',
     letterSpacing: o.spacing ?? 0,
   };
   if (o.stroke != null) style.stroke = { color: o.stroke, width: o.strokeWidth ?? 4, join: 'round' };
   if (o.wrap) { style.wordWrap = true; style.wordWrapWidth = o.wrap; style.breakWords = true; }
   if (o.lineHeight) style.lineHeight = o.lineHeight;
-  if (o.shadow) style.dropShadow = { color: 0x000000, alpha: 0.6, blur: 4, distance: 2, angle: Math.PI / 2 };
+  if (o.shadow) style.dropShadow = { color: 0x000000, alpha: 0.35, blur: 0, distance: 4, angle: Math.PI / 2 }; // 번짐 없는 1단 그림자
   const t = new Text({ text: str, style, resolution: 2 });
   if (Array.isArray(o.anchor)) t.anchor.set(o.anchor[0], o.anchor[1]);
   else t.anchor.set(o.anchor ?? 0.5);
@@ -37,54 +37,109 @@ export function fitText(t, maxWidth, base = 1) {
   if (t.width > maxWidth) t.scale.set((base * maxWidth) / t.width);
 }
 
-/** 상아+금 9-slice 패널 */
-export function makePanel(w, h) {
-  const p = new NineSliceSprite({ texture: getTexture('ui:panel'), leftWidth: 64, rightWidth: 64, topHeight: 64, bottomHeight: 64 });
-  p.width = w; p.height = h;
-  p.pivot.set(w / 2, h / 2);
-  return p;
+/** 받침 색: 몸통 색에서 아랫면 색을 만든다. 버튼·패널·이름표·초상 테가 모두 이 함수를 쓴다 */
+// 규칙: HSL에서 명도를 비율로 낮추고(밝은 색은 덜), 진한 색은 채도를 조금 올리고, 색상을 6° 옮긴다.
+// 노랑 → 주황 받침, 초록 → 연두 받침처럼 탁해지지 않고 같은 색 계열로 진해진다.
+export function lipOf(color) {
+  const [h, s, l] = toHsl(color);
+  if (s === 0) return fromHsl(0, 0, l * (l > 0.85 ? 0.88 : 0.72)); // 무채색은 색을 더하지 않는다
+  const l2 = l * (l > 0.85 ? 0.88 : 0.75);          // 비율로 낮춰 어두운 남색이 검정이 되지 않게
+  const s2 = l > 0.7 ? s : Math.min(1, s + 0.08);   // 옅은 색에 채도를 더하면 형광이 된다
+  return fromHsl((h + 354) % 360, s2, l2);
 }
 
-/** 진한 와인색 반투명 판 (HUD/존 배경) */
-export function darkPlate(w, h, r = 24, alpha = 0.72) {
-  return new Graphics()
-    .roundRect(-w / 2, -h / 2, w, h, r).fill({ color: C.wineDeep, alpha })
-    .roundRect(-w / 2 + 5, -h / 2 + 5, w - 10, h - 10, r - 4).stroke({ color: C.gold, width: 2, alpha: 0.8 });
+function toHsl(c) {
+  const r = ((c >> 16) & 255) / 255, g = ((c >> 8) & 255) / 255, b = (c & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  if (d === 0) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+
+function fromHsl(h, s, l) {
+  const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = (n) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))));
+  return (f(0) << 16) | (f(8) << 8) | f(4);
 }
 
 /**
- * 금박 버튼. 누르면 살짝 작아지고 놓으면 튀어오름. pulse(true) 로 주목 효과.
+ * 받침 있는 둥근 면 (듀오링고풍의 기본 단위). 중심 0,0. 받침은 아래로 lip 만큼 튀어나온다.
+ * @param {number} w @param {number} h @param {{color?:number, lip?:number, depth?:number, r?:number, alpha?:number}} [o]
+ */
+export function duoSlab(w, h, { color = DUO.card[0], lip, depth = 8, r = 28, alpha = 1 } = {}) {
+  const g = new Graphics();
+  g.roundRect(-w / 2, -h / 2 + depth, w, h, r).fill({ color: lip ?? lipOf(color), alpha });
+  g.roundRect(-w / 2, -h / 2, w, h, r).fill({ color, alpha });
+  return g;
+}
+
+/** 흰 둥근 카드 패널 */
+export function makePanel(w, h) {
+  return duoSlab(w, h, { color: DUO.card[0], lip: DUO.card[1], depth: 10, r: 36 });
+}
+
+/** 짙은 남색 판 (HUD/존 배경). 테두리 없이 면과 받침으로만 */
+export function darkPlate(w, h, r = 24, alpha = 0.72) {
+  return duoSlab(w, h, { color: DUO.surface[0], lip: DUO.surface[1], depth: 6, r, alpha: Math.min(1, alpha + 0.2) });
+}
+
+/** 씬 바탕: 남색 세로 그라데이션 + 옅은 물방울 무늬 (ui:bg 이미지 대신) */
+export function makeBackdrop(w = 1080, h = 1920) {
+  const c = new Container();
+  const grad = new FillGradient({ type: 'linear', start: { x: 0, y: 0 }, end: { x: 0, y: 1 }, colorStops: [{ offset: 0, color: DUO.bgTop }, { offset: 1, color: DUO.bg }] });
+  c.addChild(new Graphics().rect(0, 0, w, h).fill(grad));
+  const dots = new Graphics();
+  for (let y = 60, row = 0; y < h; y += 120, row++) {
+    for (let x = row % 2 ? 120 : 60; x < w; x += 120) dots.circle(x, y, 6);
+  }
+  dots.fill({ color: 0xffffff, alpha: 0.035 });
+  c.addChild(dots);
+  return c;
+}
+
+/**
+ * 받침 버튼. 누르면 몸통이 받침 높이만큼 내려앉고, 놓으면 올라온다. pulse(true) 로 주목 효과.
+ * 기본은 초록(주 행동), dark 는 남색(보조).
  * @returns {Container & {setLabel:(s:string)=>void, setEnabled:(b:boolean)=>void, pulse:(b:boolean)=>void, enabled:boolean}}
  */
 export function makeButton(label, { width = 420, height = 112, size = 40, onTap, dark = false } = {}) {
   const c = /** @type {any} */ (new Container());
   const inner = new Container();
   c.addChild(inner);
-  const glow = new Graphics().roundRect(-width / 2 - 12, -height / 2 - 12, width + 24, height + 24, height / 2 + 12).fill({ color: C.goldLight, alpha: 0.5 });
+  const DEPTH = 10;
+  const [body, lip] = dark ? DUO.surface : DUO.green;
+  const glow = new Graphics().roundRect(-width / 2 - 12, -height / 2 - 12, width + 24, height + 24 + DEPTH, 34).fill({ color: C.gold, alpha: 0.5 });
   glow.visible = false;
-  const bg = new NineSliceSprite({ texture: getTexture('ui:button'), leftWidth: 60, rightWidth: 60, topHeight: 50, bottomHeight: 50 });
-  bg.width = width; bg.height = height; bg.pivot.set(width / 2, height / 2);
-  if (dark) bg.tint = 0xb98aa0;
-  const txt = makeText(label, { size, bold: true, fill: C.ink });
+  const bg = new Container();
+  const lipG = new Graphics().roundRect(-width / 2, -height / 2 + DEPTH, width, height, 28).fill({ color: lip });
+  const face = new Container();
+  face.addChild(new Graphics()
+    .roundRect(-width / 2, -height / 2, width, height, 28).fill({ color: body })
+    .roundRect(-width / 2 + 16, -height / 2 + 10, width - 32, height * 0.22, height * 0.11).fill({ color: 0xffffff, alpha: dark ? 0.06 : 0.22 })); // 윗면 하이라이트 띠 (남색 버튼은 거의 안 보이게)
+  bg.addChild(lipG, face);
+  const txt = makeText(label, { size, fill: 0xffffff, shadow: false });
   fitText(txt, width - 70);
   inner.addChild(glow, bg, txt);
   c.eventMode = 'static';
   c.cursor = 'pointer';
-  c.hitArea = { contains: (x, y) => Math.abs(x) <= width / 2 && Math.abs(y) <= height / 2 };
+  c.hitArea = { contains: (x, y) => Math.abs(x) <= width / 2 && y >= -height / 2 && y <= height / 2 + DEPTH };
   c.enabled = true;
-  c.on('pointerdown', () => { if (c.enabled) inner.scale.set(0.93); });
-  const up = () => { if (inner.scale.x < 1) tween(160, (_t, e) => inner.scale.set(0.93 + 0.07 * e), ease.outBack); };
+  const press = (down) => { face.y = down ? DEPTH : 0; txt.y = down ? DEPTH : 0; };
+  c.on('pointerdown', () => { if (c.enabled) press(true); });
+  const up = () => { if (face.y > 0) { press(false); tween(160, (_t, e) => inner.scale.set(1.04 - 0.04 * e), ease.outBack); } };
   c.on('pointerup', up); c.on('pointerupoutside', up);
   c.on('pointertap', () => { if (c.enabled) { sfx.click(); onTap?.(); } });
   c.setLabel = (s) => { txt.text = s; fitText(txt, width - 70); };
-  c.setEnabled = (b) => { c.enabled = b; c.alpha = b ? 1 : 0.5; c.cursor = b ? 'pointer' : 'default'; };
+  // 비활성: 회색 면 (듀오링고의 잠긴 버튼처럼), 투명도는 그대로
+  c.setEnabled = (b) => { c.enabled = b; bg.tint = b ? 0xffffff : 0x8a93a8; txt.alpha = b ? 1 : 0.7; c.cursor = b ? 'pointer' : 'default'; };
   let pulsing = false, phase = 0;
   const pulseTick = (tk) => {
     if (c.destroyed) return;
     phase += tk.deltaMS / 1000;
-    const s = 1 + 0.045 * Math.sin(phase * 5);
+    const s = 1 + 0.035 * Math.sin(phase * 5);
     c.scale.set(s);
-    glow.alpha = 0.35 + 0.35 * Math.sin(phase * 5);
+    glow.alpha = 0.3 + 0.3 * Math.sin(phase * 5);
   };
   c.pulse = (b) => {
     if (b === pulsing) return;
@@ -100,34 +155,26 @@ export function makeButton(label, { width = 420, height = 112, size = 40, onTap,
  * 탭 처리(골드 부족 토스트 등)는 onTap 이 맡는다.
  */
 export function makeRerollButton({ onTap, width = 520 } = {}) {
-  const b = /** @type {any} */ (makeButton('다시 뽑기', { width, height: 100, size: 38, onTap }));
+  const b = /** @type {any} */ (makeButton('다시 뽑기', { width, height: 100, size: 38, dark: true, onTap })); // 보조 행동
   const label = b.children[0].children[2];
   label.x = -86;
   const chip = new Container();
   chip.position.set(width / 2 - 112, 0);
   const ci = icon('coin', 34); ci.x = -34;
-  const num = makeText('', { size: 36, bold: true, fill: C.goldLight, stroke: 0x12081a, strokeWidth: 5 });
+  const num = makeText('', { size: 36, fill: C.goldLight });
   num.x = 18;
   chip.addChild(darkPlate(150, 60, 30, 0.92), ci, num);
   b.children[0].addChild(chip);
-  b.setCost = (cost, affordable = true) => { num.text = `${cost}`; b.alpha = affordable ? 1 : 0.55; };
+  b.setCost = (cost, affordable = true) => { num.text = `${cost}`; b.alpha = affordable ? 1 : 0.6; };
   b.shake = () => { const x0 = b.x; return tween(320, (t) => { b.x = x0 + Math.sin(t * Math.PI * 7) * 16 * (1 - t); }, ease.linear).then(() => { b.x = x0; }); };
   return b;
 }
 
-/** 리본 배너 (이름표). 꼬리가 접힌 로코코 리본 */
-export function makeRibbon(str, { width = 420, height = 64, color = C.wine, textColor = C.goldLight, size = 32, border = C.gold } = {}) {
+/** 이름표: 받침 있는 알약 모양 (리본 꼬리·금테 없음). border 인자는 호환용으로 받고 쓰지 않는다 */
+export function makeRibbon(str, { width = 420, height = 64, color = C.wine, textColor = 0xffffff, size = 32, border: _border } = {}) {
   const c = new Container();
-  const w = width / 2, h = height / 2, tail = height * 0.7;
-  const g = new Graphics();
-  // 뒤쪽 꼬리
-  for (const d of [-1, 1]) {
-    g.poly([d * (w - 10), -h + 10, d * (w + tail), -h + 10, d * (w + tail * 0.6), 4, d * (w + tail), h + 10, d * (w - 10), h + 10])
-      .fill({ color: shadeNum(color, -0.3) }).stroke({ color: border, width: 2 });
-  }
-  g.roundRect(-w, -h, width, height, 8).fill({ color }).stroke({ color: border, width: 3 });
-  g.roundRect(-w + 7, -h + 6, width - 14, height - 12, 5).stroke({ color: border, width: 1.2, alpha: 0.7 });
-  const t = makeText(str, { size, bold: true, fill: textColor });
+  const g = duoSlab(width, height, { color, depth: Math.max(5, height * 0.1), r: height / 2 });
+  const t = makeText(str, { size, fill: textColor });
   fitText(t, width - 40);
   c.addChild(g, t);
   /** @type {any} */ (c).label = t;
@@ -149,16 +196,17 @@ export function drawIcon(g, kind, s, color) {
       g.moveTo(0, k * 0.85)
         .bezierCurveTo(-k * 1.3, 0, -k * 0.85, -k * 1.0, 0, -k * 0.38)
         .bezierCurveTo(k * 0.85, -k * 1.0, k * 1.3, 0, 0, k * 0.85)
-        .fill({ color: color ?? C.hp }).stroke({ color: 0x3a0c14, width: s * 0.06 });
+        .fill({ color: color ?? C.hp });
       break;
     case 'coin':
-      g.circle(0, 0, k).fill({ color: color ?? C.gold }).stroke({ color: C.goldDark, width: s * 0.07 });
-      g.circle(0, 0, k * 0.68).stroke({ color: C.goldLight, width: s * 0.05 });
+      g.circle(0, 0, k).fill({ color: C.goldDark });
+      g.circle(0, -k * 0.08, k * 0.92).fill({ color: color ?? C.gold });
+      g.circle(0, -k * 0.08, k * 0.55).fill({ color: C.goldLight, alpha: 0.7 });
       break;
     case 'sword':
       g.poly([0, -k, k * 0.16, -k * 0.72, k * 0.12, k * 0.3, -k * 0.12, k * 0.3, -k * 0.16, -k * 0.72]).fill({ color: color ?? 0xe8e4dc })
-        .stroke({ color: 0x30241a, width: s * 0.05 });
-      g.roundRect(-k * 0.5, k * 0.28, k, k * 0.16, k * 0.06).fill({ color: C.gold }).stroke({ color: 0x30241a, width: s * 0.04 });
+        ;
+      g.roundRect(-k * 0.5, k * 0.28, k, k * 0.16, k * 0.06).fill({ color: C.gold });
       g.rect(-k * 0.08, k * 0.44, k * 0.16, k * 0.4).fill({ color: C.goldDark });
       break;
     case 'clock':
@@ -168,14 +216,14 @@ export function drawIcon(g, kind, s, color) {
       g.circle(0, 0, k * 0.12).fill({ color: C.hp });
       break;
     case 'ribbon': // 충성도: 리본 매듭
-      g.ellipse(-k * 0.45, -k * 0.2, k * 0.48, k * 0.32).fill({ color: color ?? C.loy }).stroke({ color: 0x4a1030, width: s * 0.05 });
-      g.ellipse(k * 0.45, -k * 0.2, k * 0.48, k * 0.32).fill({ color: color ?? C.loy }).stroke({ color: 0x4a1030, width: s * 0.05 });
+      g.ellipse(-k * 0.45, -k * 0.2, k * 0.48, k * 0.32).fill({ color: color ?? C.loy });
+      g.ellipse(k * 0.45, -k * 0.2, k * 0.48, k * 0.32).fill({ color: color ?? C.loy });
       g.poly([-k * 0.1, 0, -k * 0.5, k * 0.9, -k * 0.2, k * 0.75, 0, k * 0.95, k * 0.2, k * 0.75, k * 0.5, k * 0.9, k * 0.1, 0])
-        .fill({ color: color ?? C.loy }).stroke({ color: 0x4a1030, width: s * 0.05 });
+        .fill({ color: color ?? C.loy });
       g.circle(0, -k * 0.15, k * 0.2).fill({ color: C.goldLight });
       break;
     case 'star':
-      g.star(0, 0, 5, k, k * 0.45).fill({ color: color ?? C.goldLight }).stroke({ color: C.goldDark, width: s * 0.07 });
+      g.star(0, 0, 5, k, k * 0.45).fill({ color: color ?? C.gold });
       break;
     case 'speaker':
       g.rect(-k * 0.75, -k * 0.28, k * 0.4, k * 0.56).fill({ color: color ?? C.goldLight });
@@ -189,24 +237,25 @@ export function drawIcon(g, kind, s, color) {
 
 export const icon = (kind, s, color) => drawIcon(new Graphics(), kind, s, color);
 
-/** 원형 카메오 초상 (금 테두리) */
+/** 타원 초상: 두꺼운 색 테 + 아래 받침 (금 테두리 대신) */
 export function makeCameo(texKey, r, ring = C.gold) {
   const c = new Container();
-  const back = new Graphics().ellipse(0, 0, r + 8, r * 1.12 + 8).fill({ color: C.goldDark })
-    .ellipse(0, 0, r + 5, r * 1.12 + 5).fill({ color: ring });
+  const ry = r * 1.12, t = Math.max(6, r * 0.09);
+  const back = new Graphics()
+    .ellipse(0, t * 0.8, r + t, ry + t).fill({ color: lipOf(ring) })
+    .ellipse(0, 0, r + t, ry + t).fill({ color: ring });
   const s = new Sprite(getOval(texKey));
   s.anchor.set(0.5); s.width = r * 2; s.height = r * 2.24;
-  const rim = new Graphics().ellipse(0, 0, r, r * 1.12).stroke({ color: C.goldLight, width: 2 });
-  c.addChild(back, s, rim);
+  c.addChild(back, s);
   return c;
 }
 
 /** 짧은 안내 토스트 */
 export function toast(parent, str, y = 1300) {
   const c = new Container();
-  const t = makeText(str, { size: 32, bold: true, fill: C.goldLight });
+  const t = makeText(str, { size: 32, fill: 0xffffff });
   const w = Math.max(360, t.width + 70);
-  c.addChild(darkPlate(w, 76, 38, 0.9), t);
+  c.addChild(duoSlab(w, 76, { color: DUO.surface[0], lip: C.wineDeep, depth: 6, r: 38 }), t);
   c.position.set(540, y);
   c.alpha = 0;
   parent.addChild(c);
