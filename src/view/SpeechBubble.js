@@ -42,9 +42,11 @@ function makeBubble(full) {
 
 export class Dialogue {
   /** @param {Container} layer @param {{player:{x:number,y:number}, enemy:{x:number,y:number}}} anchors 꼬리 끝(초상 옆) 좌표 */
-  constructor(layer, anchors) {
+  constructor(layer, anchors, cover = {}) {
     this.layer = layer;
     this.anchors = anchors;
+    /** side → () => 말풍선이 떠 있는 동안 숨길 객체들 */
+    this.cover = cover;
     this.epoch = 0;
     this.chain = { player: Promise.resolve(), enemy: Promise.resolve() };
     this.busy = { player: 0, enemy: 0 };
@@ -85,6 +87,10 @@ export class Dialogue {
     this.layer.addChild(b);
     this.lastAt[side] = performance.now();
     const alive = () => epoch === this.epoch && !b.destroyed;
+    const hidden = (this.cover[side]?.() ?? []).filter((o) => o && !o.destroyed);
+    const alpha0 = hidden.map((o) => o.alpha);
+    // 교차 페이드는 잠깐이라도 둘이 겹쳐 보인다 → 자리를 먼저 비우고 나서 말풍선을 띄운다
+    if (hidden.length) await tween(100, (_t, e) => { hidden.forEach((o, k) => { if (!o.destroyed) o.alpha = alpha0[k] * (1 - e); }); }, ease.linear);
     await tween(160, (_t, e) => { b.alpha = e; b.x = a.x - 10 * (1 - e); }, ease.outCubic);
     for (let i = 1; i <= full.length && alive(); i++) {
       b.label.text = full.slice(0, i);
@@ -96,5 +102,8 @@ export class Dialogue {
     const from = b.alpha;
     await tween(fast ? 110 : 240, (_t, e) => { b.alpha = from * (1 - e); }, ease.linear);
     b.destroy({ children: true });
+    // 말풍선이 다 사라진 뒤에 가렸던 요소를 되살린다
+    if (hidden.length) await tween(fast ? 80 : 140, (_t, e) => { hidden.forEach((o, k) => { if (!o.destroyed) o.alpha = alpha0[k] * e; }); }, ease.linear);
+    hidden.forEach((o, k) => { if (!o.destroyed) o.alpha = alpha0[k]; });
   }
 }

@@ -20,6 +20,7 @@ export class EndScene {
     const c = this.container;
     c.addChild(makeBackdrop());
     const fxLayer = new Container();
+    fxLayer.label = 'fx'; // 축하 입자 (이펙트층)
     this.fx = new Fx(fxLayer, c);
     const p = run.princess;
     const title = makeRibbon(victory ? '대관식의 주인' : '운명의 실이 끊어졌다', { width: 760, height: 120, size: 54, color: victory ? C.gold : C.wine, textColor: victory ? 0x5a3a00 : 0xffffff });

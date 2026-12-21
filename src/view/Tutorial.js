@@ -74,15 +74,24 @@ function page1(pg, { cards }) {
   const card = new CardView({ def, level: 4, stats });
   place(pg, card, cx, cy, sc);
   const g = new Graphics();
+  g.label = 'leader'; // 지시선: 가리키는 대상에 닿는 것이 목적
   pg.addChild(g);
   const med = (k) => ({ x: cx + MEDALS[k].x * sc, y: cy + MEDALS[k].y * sc });
 
   // 라벨: side 'L' 은 오른쪽 정렬(x 가 오른쪽 끝), 'R' 은 왼쪽 정렬
-  const label = (side, bx, by, ly, name, desc, color) => {
+  // 보석 4개가 카드 아래 한 줄(공격·속도·충성도·체력)이라, 양쪽에 두 칸씩 세로로 쌓는다.
+  // 지시선은 보석 위(윗칸) 또는 아래(아랫칸)로 빼서 꺾는다 → 이웃 보석·다른 글자를 지나지 않는다
+  const label = (side, bx, by, ly, name, desc, color, elbow = null) => {
     const ex = side === 'L' ? 372 : 708, lx = side === 'L' ? 366 : 714;
     const al = side === 'L' ? 'right' : 'left', an = side === 'L' ? [1, 0] : [0, 0];
-    const sx = bx + (side === 'L' ? -1 : 1) * (R_BADGE + 6);
-    line(g, sx, by, ex, ly + 18, color);
+    if (elbow) {
+      const y0 = elbow === 'up' ? by - R_BADGE - 4 : by + R_BADGE + 4, yl = ly + 18;
+      g.moveTo(bx, y0).lineTo(bx, yl).lineTo(ex, yl).stroke({ color, width: 3 });
+      g.circle(bx, y0, 6).fill({ color });
+    } else {
+      const sx = bx + (side === 'L' ? -1 : 1) * (R_BADGE + 6);
+      line(g, sx, by, ex, ly + 18, color);
+    }
     const n = T(name, { size: 30, bold: true, fill: color, anchor: an, align: al });
     n.position.set(lx, ly);
     const d = T(desc, { size: 24, anchor: an, align: al, wrap: 250, lineHeight: 32 });
@@ -91,17 +100,19 @@ function page1(pg, { cards }) {
   };
   const dk = (c) => c; // 글자색: 메달 색이 양피지 위에서 읽히도록 약간 어둡게
   const lo = med('loyalty'), sp = med('speed'), at = med('atk'), hp = med('hp');
-  label('L', lo.x, lo.y, lo.y - 18, '충성도 LOY', '0이 되면 변절', dk(0xb04079));
-  label('R', sp.x, sp.y, sp.y - 18, '속도 SPD', '높을수록 먼저 행동. 5마다 공격 +1회 (최대 7회). ×N 표시', dk(0x3a6fa0));
-  label('L', at.x, at.y, at.y - 18, '공격 ATK', '1회 공격의 피해량', dk(0xb87818));
-  label('R', hp.x, hp.y, hp.y - 18, '체력 HP', '0이 되면 쓰러진다', dk(0xb02c45));
+  const UP = 714, DOWN = 830; // 윗칸·아랫칸 이름 y (카드 아래 끝 820 근처를 사이에 둔다)
+  label('L', at.x, at.y, UP, '공격 ATK', '1회 공격의 피해량', dk(0xb87818), 'up');
+  label('L', sp.x, sp.y, DOWN, '속도 SPD', '높을수록 먼저 행동. 5마다 공격 +1회 (최대 7회). ×N 표시', dk(0x3a6fa0), 'down');
+  // 오른쪽: 체력(맨 끝)은 위로, 충성도는 아래로 뺀다. 충성도를 위로 빼면 선이 키워드 배지를 지나간다
+  label('R', hp.x, hp.y, UP, '체력 HP', '0이 되면 쓰러진다', dk(0xb02c45), 'up');
+  label('R', lo.x, lo.y, DOWN, '충성도 LOY', '0이 되면 변절', dk(0xb04079), 'down');
   // 키워드 줄 (카드 하단 문구)
-  label('L', cx - 62 + R_BADGE + 6, cy + 76 * sc + 12, 636, '키워드', '특수 능력 (수호 등)', C.wine);
+  label('L', cx - 62 + R_BADGE + 6, cy + 76 * sc + 12, 610, '키워드', '특수 능력 (수호 등)', C.wine);
   // ★ (위)와 Lv (아래)
   const star = T('★ 별 · 3레벨마다 1개, 스탯 2배', { size: 28, bold: true, fill: C.goldDark });
   star.position.set(540, 342);
   line(g, 540, cy - 114 * sc + 4, 540, 366, C.goldDark);
-  const lv = T('Lv 레벨 · 같은 카드를 겹치면 +1', { size: 28, bold: true, fill: C.wine });
+  const lv = T('Lv · 같은 카드를 겹치면 +1', { size: 28, bold: true, fill: C.wine }); // 양옆 설명과 붙어 읽히지 않게 짧게
   lv.position.set(540, 876);
   line(g, 540, cy + (CH / 2 - 16) * sc + 8, 540, 860, C.wine);
   pg.addChild(star, lv);
@@ -336,7 +347,7 @@ export function showTutorial(layer, { startPage = 0, cards, auto = false } = {})
     panel.position.set(PX, PY);
     const frame = new Graphics().roundRect(PX - PW / 2 + 34, PY - PH / 2 + 34, PW - 68, PH - 68, 24).fill({ color: 0x000000, alpha: 0 }); // 안쪽 금테 없음 (흰 카드 하나로)
     const rib = makeRibbon('', { width: 600, height: 84, size: 44 });
-    rib.position.set(PX, PY - PH / 2 + 12);
+    rib.position.set(PX, PY - PH / 2 + 62); // 패널 안쪽 (경계에 걸치지 않게). 아래 끝 282 < 내용 시작 285
     m.addChild(panel, frame);
     const pageLayer = new Container();
     m.addChild(pageLayer, rib);

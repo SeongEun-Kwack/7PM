@@ -132,6 +132,8 @@ export function showInspect(layer, model) {
 
 /** 중앙 리본 배너 (승리/패배/알림) */
 export async function showBanner(layer, text, { color = C.wine, sub = '', hold = 900 } = {}) {
+  // 보드 위에 바로 얹으면 칸·카드와 겹친다 → 옅은 어둠막(모달) 위에 띄운다
+  const m = modal(layer, { dim: 0.55 });
   const c = new Container();
   c.position.set(540, 860);
   const rib = makeRibbon(text, { width: 640, height: 120, color, size: 64 });
@@ -141,13 +143,13 @@ export async function showBanner(layer, text, { color = C.wine, sub = '', hold =
     s.y = 100;
     c.addChild(s);
   }
-  layer.addChild(c);
+  m.addChild(c);
   c.scale.set(0.2, 0.2);
   c.alpha = 0;
   await tween(320, (_t, e) => { c.scale.set(0.2 + 0.8 * e); c.alpha = Math.min(1, e * 2); }, ease.outBack);
   await wait(hold);
   await tween(240, (_t, e) => { c.alpha = 1 - e; c.y = 860 - 40 * e; });
-  c.destroy({ children: true });
+  await m.close();
 }
 
 /** 골드 표시줄(동전 + 숫자). set(v, spent) 로 갱신하면 숫자가 굴러가고 spent 만큼 '-N' 이 떠오른다 */
@@ -339,7 +341,7 @@ export function showShop(layer, run, { onBuy, onReroll }) {
         v.position.set(x, y);
         v.scale.set(1.25);
         const tag = new Container();
-        tag.position.set(x, y + 205);
+        tag.position.set(x, y + 218); // 카드(1.25배, 빛 포함 높이 360) 아래로 떨어지게
         tag.addChild(darkPlate(150, 56, 28, 0.95));
         const ci = icon('coin', 30); ci.x = -36;
         const price = makeText('', { size: 32, bold: true, fill: C.goldLight }); price.x = 14;

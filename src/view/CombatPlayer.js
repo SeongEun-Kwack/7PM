@@ -17,6 +17,7 @@ export class SecondHand extends Container {
       .poly([-3, 0, 0, -100, 3, 0]).fill({ color: C.goldLight, alpha: 0.9 })
       .circle(0, -100, 5).fill({ color: 0xffffff });
     this.needleG = n;
+    n.label = 'leader'; // 초침: 행동하는 카드를 가리키는 지시선
     this.needle.addChild(n);
     this.needle.alpha = 0;
     const face = new Graphics()
@@ -121,7 +122,7 @@ export class CombatPlayer {
         if (prev && prev !== t && !prev.destroyed) { prev.setGlow(prev.side === 'B' ? C.enemy : null, 0.5); tweenTo(prev.body, { 'scale.x': 1, 'scale.y': 1 }, 120); }
         this.current = t;
         t.setGlow(C.goldLight, 1.6);
-        tweenTo(t.body, { 'scale.x': 1.07, 'scale.y': 1.07 }, 140, ease.outBack);
+        tweenTo(t.body, { 'scale.x': 1.03, 'scale.y': 1.03 }, 140, ease.outBack); // 1.07이면 줄 간격(8)을 넘어 이웃 줄·시계와 겹친다
         sfx.tick();
         await this.hand.point(t);
         if (ev.actions > 1 || ev.mult > 1) {

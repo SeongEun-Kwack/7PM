@@ -23,16 +23,17 @@ export class TitleScene {
     const c = this.container;
     c.addChild(makeBackdrop());
     const t1 = makeText('7 Princess', { size: 116, title: true, bold: true, italic: true, fill: C.goldLight, stroke: 0x0f172a, strokeWidth: 8, shadow: true });
-    t1.position.set(540, 150);
+    t1.position.set(540, 140);
     const t2 = makeText('MATCH', { size: 80, title: true, bold: true, fill: C.gold, spacing: 18, stroke: 0x0f172a, strokeWidth: 6 });
-    t2.position.set(540, 250);
+    t2.position.set(540, 270);
     const t3 = makeText(`세븐 프린세스 매치 · 운명의 ${FINAL_DAY}일`, { size: 32, fill: C.cream });
-    t3.position.set(540, 318);
+    t3.position.set(540, 352);
     c.addChild(t1, t2, t3);
 
     // 시계: 바늘이 고른 공주의 보석을 가리킨다
-    this.dial = new ClockDial(196);
-    this.dial.position.set(540, 580);
+    // 반지름 180: 왕관 끝 ≈ 390 (부제 아래 372와 떨어짐), 테 아래 ≈ 784 (정보 패널 위 800과 떨어짐)
+    this.dial = new ClockDial(180);
+    this.dial.position.set(540, 590);
     c.addChild(this.dial);
 
     // 정보 패널

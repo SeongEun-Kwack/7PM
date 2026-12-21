@@ -87,6 +87,7 @@ export function darkPlate(w, h, r = 24, alpha = 0.72) {
 /** 씬 바탕: 남색 세로 그라데이션 + 옅은 물방울 무늬 (ui:bg 이미지 대신) */
 export function makeBackdrop(w = 1080, h = 1920) {
   const c = new Container();
+  c.label = 'backdrop'; // 겹침 검사에서 바탕으로 취급
   const grad = new FillGradient({ type: 'linear', start: { x: 0, y: 0 }, end: { x: 0, y: 1 }, colorStops: [{ offset: 0, color: DUO.bgTop }, { offset: 1, color: DUO.bg }] });
   c.addChild(new Graphics().rect(0, 0, w, h).fill(grad));
   const dots = new Graphics();

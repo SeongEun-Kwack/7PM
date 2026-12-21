@@ -5,12 +5,17 @@ import { C } from './theme.js';
 import { makeText, shadeNum } from './ui.js';
 import { tween, ease } from './tween.js';
 
+// 세로 배치: 보드 카드의 실제 경계(적 카드 빛 테두리 포함 224×304)가 겹치지 않게 계산한 값.
+// 전열 304×0.9 = 274, 후열 304×0.725 = 220, 줄 사이 8, 중앙 시계(지름 80) 위아래 6.
+//   적 후열 240~460 · 적 전열 468~742 · 시계 748~828 · 내 전열 834~1108 · 내 후열 1116~1336
 export const LAYOUT = {
   frontX: [195, 425, 655, 885],
   backX: [310, 540, 770],
-  y: { enemy: { B: 352, F: 604 }, player: { F: 932, B: 1182 } },
-  backScale: 0.86,
-  lineY: 768,
+  y: { enemy: { B: 350, F: 605 }, player: { F: 971, B: 1226 } },
+  frontScale: 0.9,
+  backScale: 0.725,
+  lineY: 788,
+  zone: { enemy: [234, 748], player: [828, 1342] }, // 진영 판 세로 범위 (카드 경계를 감싼다)
 };
 
 /** 슬롯 중심 (스테이지 좌표) */
@@ -18,7 +23,7 @@ export function slotPos(side, row, i) {
   return {
     x: row === 'F' ? LAYOUT.frontX[i] : LAYOUT.backX[i],
     y: LAYOUT.y[side][row],
-    scale: row === 'F' ? 1 : LAYOUT.backScale,
+    scale: row === 'F' ? LAYOUT.frontScale : LAYOUT.backScale,
   };
 }
 
@@ -95,11 +100,18 @@ export class BoardView extends Container {
       const row = key[0], i = +key[1];
       if (!board[row][i]) { v.destroy({ children: true }); map.delete(key); }
     }
+    this._syncLabels(side);
+  }
+
+  /** 카드가 놓인 칸의 '전열/후열' 글자는 숨긴다 (카드 밑에 깔린 글자 = 겹침) */
+  _syncLabels(side) {
+    for (const [key, s] of Object.entries(this.slots[side])) s.label.visible = !this.views[side].has(key);
   }
 
   clearSide(side) {
     for (const v of this.views[side].values()) v.destroy({ children: true });
     this.views[side].clear();
+    this._syncLabels(side);
   }
 
   /** 하이라이트: {F0:'place', B1:'match'...} (플레이어 슬롯) */

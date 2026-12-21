@@ -57,7 +57,11 @@ export class RunScene {
     c.addChild(this.world, this.ui, this.fxLayer, this.bubbleLayer, this.dragLayer, this.overlay);
     this.fx = new Fx(this.fxLayer, this.world);
     // 말풍선 꼬리 끝 = 각 초상 카메오 오른쪽 (적: 도전장 헤더, 나: 상단 HUD)
-    this.talk = new Dialogue(this.bubbleLayer, { enemy: { x: 142, y: 176 }, player: { x: 138, y: 62 } });
+    // 말풍선이 뜨는 동안 그 자리의 요소(적: 이름·패시브, 나: 하트·골드)를 숨겨 겹치지 않게 한다
+    this.talk = new Dialogue(this.bubbleLayer, { enemy: { x: 148, y: 176 }, player: { x: 144, y: 62 } }, { // 꼬리 끝이 초상 테에 닿지 않게 +6
+      enemy: () => this.enemyHeaderCover ?? [],
+      player: () => (this.hud ? [...this.hud.hearts, this.hud.coin, this.hud.goldText] : []),
+    });
 
     // 전투선: 금박 장식선 + 초침 시계
     const line = new Graphics();
@@ -65,16 +69,23 @@ export class RunScene {
     // 장식 소용돌이 대신 둥근 끝 막대 하나 (면 색만)
     line.roundRect(40, y - 4, 1000, 8, 4).fill({ color: 0x26365c });
     // 진영 띠 (적: 와인, 나: 미드나잇)
+    const [e0, e1] = LAYOUT.zone.enemy, [p0, p1] = LAYOUT.zone.player;
     const zones = new Graphics()
-      .roundRect(20, 228, 1040, 512, 30).fill({ color: C.enemy, alpha: 0.07 })
-      .roundRect(20, 796, 1040, 518, 30).fill({ color: 0x5a4ab0, alpha: 0.07 });
+      .roundRect(20, e0, 1040, e1 - e0, 30).fill({ color: C.enemy, alpha: 0.07 })
+      .roundRect(20, p0, 1040, p1 - p0, 30).fill({ color: 0x5a4ab0, alpha: 0.07 });
     this.board = new BoardView();
     this.hand2 = new SecondHand();
     this.world.addChild(zones, line, this.board, this.hand2);
+    // 보이는 창: 화면 흔들림(최대 ±30)으로 world 가 HUD(위, ~126)나 전투 저울(아래, ~1385) 위로 넘어가지 않게 자른다.
+    // 창은 흔들리지 않는 바깥 컨테이너에 둔다. 축 정렬 사각 마스크는 가위 자르기로 처리돼 비용이 작다
+    const view = new Graphics().rect(0, 126, 1080, 1380 - 126).fill({ color: 0xffffff });
+    view.label = 'worldView';
+    this.container.addChild(view);
+    this.world.mask = view;
     this.buildEnemyHeader();
 
     // 보드 탭 영역 (슬롯 탭 배치 / 카드 확대)
-    const hit = new Graphics().rect(0, 228, 1080, 1090).fill({ color: 0xffffff, alpha: 0.001 });
+    const hit = new Graphics().rect(0, LAYOUT.zone.enemy[0], 1080, LAYOUT.zone.player[1] - LAYOUT.zone.enemy[0]).fill({ color: 0xffffff, alpha: 0.001 });
     hit.eventMode = 'static';
     hit.on('pointertap', (e) => this.onBoardTap(this.toStage(e.global)));
     this.world.addChildAt(hit, 0);
@@ -106,6 +117,7 @@ export class RunScene {
     const tag = makeText(rival.boss ? '대관식 무도회' : `도전장 · ${this.run.day}일차`, { size: 26, bold: true, fill: rival.boss ? C.goldLight : C.rose, anchor: [1, 0.5] });
     tag.position.set(1040, 160);
     h.addChild(plate, cam, rib, pas, tag);
+    this.enemyHeaderCover = [rib, pas];
     h.visible = true;
   }
 
@@ -142,7 +154,7 @@ export class RunScene {
     this.statusText = makeText('', { size: 34, bold: true, fill: C.goldLight });
     sbar.addChild(darkPlate(460, 124, 34, 0.85), this.statusText);
     this.hint = makeText('카드를 끌어 슬롯에 놓거나 버려요 · 길게 누르면 확대', { size: 24, fill: C.cream });
-    this.hint.position.set(540, 1358);
+    this.hint.position.set(540, LAYOUT.zone.player[1] + 22); // 진영 판 바로 아래
     this.hint.alpha = 0.75;
 
     this.handView = new HandView({
