@@ -24,13 +24,10 @@ export class EndScene {
     this.fx = new Fx(fxLayer, c);
     const p = run.princess;
     const title = makeRibbon(victory ? '대관식의 주인' : '운명의 실이 끊어졌다', { width: 760, height: 120, size: 54, color: victory ? C.gold : C.wine, textColor: victory ? 0x5a3a00 : 0xffffff });
-    title.position.set(540, 240);
     const cam = makeCameo(`portrait:${p.id}`, 150, victory ? C.goldLight : 0x8a8090);
-    cam.position.set(540, 560);
     const name = makeText(`${p.title} ${p.nameKo}`, { size: 44, bold: true, fill: C.goldLight });
-    name.position.set(540, 790);
     const sub = makeText(victory ? '자정의 종이 울렸다. 왕관은 그대의 것.' : `${run.day}일차, 시곗바늘이 멈췄다.`, { size: 30, fill: C.cream });
-    sub.position.set(540, 850);
+    title.x = cam.x = name.x = sub.x = 540;
     c.addChild(title, cam, name, sub);
 
     const s = run.stats;
@@ -45,30 +42,47 @@ export class EndScene {
       ['포섭 · 버린 카드', `${s.stolen} · ${s.discards}`],
       ['보조 공주', assist ? `${assist.title}` : '없음'],
     ];
-    const panel = makePanel(820, 560);
-    panel.position.set(540, 1200);
-    c.addChild(panel);
+    // 통계 판: 줄 수에 맞춘 높이, 위아래 여백 같게 (판과 글자를 한 묶음으로 쌓는다)
+    const ROW = 60, PAD = 44, TXT = 40;
+    const ph = (rows.length - 1) * ROW + TXT + PAD * 2;
+    const stats = new Container();
+    stats.x = 540;
+    const panel = makePanel(820, ph); // 중심 0,0
+    stats.addChild(panel);
     rows.forEach(([k, v], i) => {
+      const y = -ph / 2 + PAD + TXT / 2 + i * ROW;
       const a = makeText(k, { size: 32, fill: C.ink, anchor: [0, 0.5] });
-      a.position.set(200, 965 + i * 60);
+      a.position.set(-340, y);
       const b = makeText(v, { size: 32, bold: true, fill: C.wine, anchor: [1, 0.5] });
-      b.position.set(880, 965 + i * 60);
-      c.addChild(a, b);
+      b.position.set(340, y);
+      stats.addChild(a, b);
     });
+    c.addChild(stats);
     let rec = {};
     try { rec = JSON.parse(localStorage.getItem('7pm.best') || '{}'); } catch { /* 무시 */ }
     const best = makeText(`최고 기록 ${rec.bestDay ?? run.day}일차 · 대관식 ${rec.victories ?? 0}회`, { size: 26, fill: C.cream });
-    best.position.set(540, 1520);
+    best.x = 540;
     c.addChild(best);
 
     const home = makeButton('타이틀로', { width: victory ? 400 : 520, height: 120, dark: victory, onTap: () => this.mgr.go('title') }); // 주 행동(초록)은 화면에 하나
-    home.position.set(victory ? 310 : 540, 1720);
-    c.addChild(home);
+    const btns = new Container();
+    home.x = victory ? 310 : 540;
+    btns.addChild(home);
     if (victory) {
       const more = makeButton('계속 (엔들리스)', { width: 420, height: 120, size: 36, onTap: () => { run.continueEndless(); this.mgr.go('run', { run }); } });
-      more.position.set(780, 1720);
-      c.addChild(more);
+      more.x = 780;
+      btns.addChild(more);
     }
+    c.addChild(btns);
+
+    // 세로 쌓기: 각 요소의 실제 높이를 재서 정해진 간격으로 위에서부터 놓고, 덩어리 전체를 화면 세로 가운데에 둔다.
+    // 간격은 두 단계: 묶음 사이 G, 묶음 안 g (이름↔부제, 판↔최고 기록)
+    const G = 56, g = 16;
+    const stack = [[title, 0], [cam, G], [name, G], [sub, g], [stats, G], [best, g], [btns, G]];
+    const span = (o) => { const b = o.getLocalBounds(); return { top: b.y * o.scale.y, h: b.height * o.scale.y }; };
+    const total = stack.reduce((sum, [o, gap]) => sum + gap + span(o).h, 0);
+    let y = (1920 - total) / 2;
+    for (const [o, gap] of stack) { const m = span(o); y += gap; o.y = y - m.top; y += m.h; }
     c.addChild(fxLayer);
     if (victory) {
       sfx.victory();
