@@ -1,31 +1,103 @@
-// 로코코 카드: 상아 양피지 + 카메오 타원 일러스트 + 리본 이름표 + 4스탯 메달
-//   좌상 충성도(리본) · 우상 속도(시곗바늘) · 좌하 공격력(검) · 우하 체력(하트)
+// v2 카드 (A+C): 종류별 프레임(유닛 아치 · 건물 지붕 · 주문 원) + 이름 리본 + 키워드 구획 + 스탯 보석 4개
+//   보석은 아래 테두리에 한 줄: 공격 · 속도 · 충성도 · 체력 (cards_and_icons.png)
 import { Container, Graphics, Sprite } from 'pixi.js';
-import { getTexture, getOval } from '../assets/AssetLoader.js';
-import { PRINCESS_BY_ID } from '../data/princesses.js';
-import { kwLabel, TYPE_KO } from '../data/keywords.js';
+import { getTexture, getIcon } from '../assets/AssetLoader.js';
+import { KEYWORDS, kwLabel } from '../data/keywords.js';
 import { format } from '../core/bignum.js';
 import { actionCount } from '../logic/combat.js';
-import { starsOf, buildingText, isTurret } from '../logic/stats.js';
-import { C } from './theme.js';
-import { makeText, fitText, drawIcon, shadeNum } from './ui.js';
+import { starsOf, buildingText, isTurret, mult, speedMult } from '../logic/stats.js';
+import { C, V2, ROUND_FONT } from './theme.js';
+import { makeText, fitText, drawIcon } from './ui.js';
 import { tween, tweenTo, ease } from './tween.js';
 
+// 프레임 PNG 800×1120 을 1/4 로 표시
 export const CW = 200;
-export const CH = 272;
+export const CH = 280;
+const S = CW / 800;
+/** 프레임 PNG 의 투명 창 (원본 픽셀, 측정값) */
+const WINDOW = { unit: [103, 75, 697, 645], building: [103, 94, 697, 645], spell: [106, 68, 694, 627] };
+const toCard = ([x0, y0, x1, y1]) => ({ x: x0 * S - CW / 2, y: y0 * S - CH / 2, w: (x1 - x0) * S, h: (y1 - y0) * S });
+const RIBBON_Y = 688 * S - CH / 2;   // 이름 리본 중심
+const PANEL = { y: 900 * S - CH / 2, w: 150, h: 54 };  // 양피지 구획 중심과 안쪽 크기
+const GEAR_Y = 55 * S - CH / 2;      // 위쪽 톱니(레벨) 중심
 
+/** 스탯 보석. 키는 전투 이벤트와 같은 이름 (loyalty, speed, atk, hp) */
 export const MEDALS = {
-  loyalty: { x: -CW / 2 + 22, y: -CH / 2 + 24, r: 21, color: C.loy, icon: 'ribbon' },
-  speed: { x: CW / 2 - 22, y: -CH / 2 + 24, r: 21, color: C.spd, icon: 'clock' },
-  atk: { x: -CW / 2 + 24, y: CH / 2 - 26, r: 27, color: C.atk, icon: 'sword' },
-  hp: { x: CW / 2 - 24, y: CH / 2 - 26, r: 27, color: C.hp, icon: 'heart' },
+  atk: { x: -80, y: CH / 2 - 18, r: 24, gem: 'atk', base: 24 },
+  speed: { x: -27, y: CH / 2 - 14, r: 19, gem: 'spd', base: 19 },
+  loyalty: { x: 27, y: CH / 2 - 14, r: 19, gem: 'loy', base: 19 },
+  hp: { x: 80, y: CH / 2 - 18, r: 24, gem: 'hp', base: 24 },
 };
+
+/**
+ * v2 스탯 보석 안 숫자의 글자 크기 (작업 4에서 setStat이 사용).
+ * 보석 크기는 고정이고 숫자 길이는 상한이 없다. format() 결과의 예:
+ *   '7' · '96' · '120' · '1,234' · '12.3K' · '1.23M' · '999T' · '1.23e45'
+ * 시안(battle_v2.png)에서는 2자리(96)보다 3자리(100, 120)가 작게 그려져 있다.
+ * 이 함수가 정한 크기 뒤에 fitText()가 한 번 더 최대 폭으로 눌러 주는 안전망이 있다.
+ * @param {string} s     format() 결과 문자열
+ * @param {number} base  2자리 숫자 기준 글자 크기(px). 보드 카드 약 34, 손패 카드 약 26
+ * @returns {number}     글자 크기(px)
+ */
+export function gemFontSize(s, base) {
+  // 마침표·쉼표는 숫자 반 칸 정도 폭이라 0.4자로 센다. 2자까지 기준 크기, 이후 1자마다 12%씩 줄이되 기준의 60% 밑으로는 내리지 않는다.
+  const len = [...s].reduce((n, ch) => n + (ch === '.' || ch === ',' ? 0.4 : 1), 0);
+  return Math.round(base * Math.max(0.6, 1 - Math.max(0, len - 2) * 0.12));
+}
 
 /** 카드 설명 한 줄 (주문/건물 효과, 유닛 키워드) */
 export function cardRules(def, level = 1, kw = null) {
   if (def.type === 'building') return buildingText(def, level);
   if (def.type === 'spell') return def.text;
   return kwLabel(kw ?? def.kw);
+}
+
+/** Jua 숫자 */
+function num(str, size, o = {}) {
+  const t = makeText(str, { size, fill: 0xffffff, stroke: V2.numOutline, strokeWidth: Math.max(3, size * 0.16), ...o });
+  t.style.fontFamily = ROUND_FONT;
+  return t;
+}
+
+/** 키워드 배지 (값이 있으면 오른쪽 아래 숫자) */
+function kwBadge(k, v, size) {
+  const c = new Container();
+  const sp = new Sprite(getIcon(`kw_${k}`));
+  sp.anchor.set(0.5); sp.width = sp.height = size;
+  c.addChild(sp);
+  if (KEYWORDS[k]?.val && v != null) {
+    const t = num(format(v), size * 0.55);
+    t.anchor.set(0, 0.5); t.position.set(size * 0.22, size * 0.3);
+    c.addChild(t);
+  }
+  return c;
+}
+
+/** 보석 아이콘 + "+30%" 같은 짧은 수식 */
+function gemDelta(gem, label, size) {
+  const c = new Container();
+  const sp = new Sprite(getTexture(`gem:${gem}`));
+  sp.anchor.set(0.5); sp.width = sp.height = size;
+  const t = num(label, size * 0.78, { fill: V2.inkBrown, stroke: null });
+  t.anchor.set(0, 0.5); t.x = size * 0.55;
+  c.addChild(sp, t);
+  return c;
+}
+
+/** 가로로 늘어놓고 maxW 안으로 축소 */
+function row(items, gap, maxW) {
+  const c = new Container();
+  let x = 0;
+  const widths = items.map((it) => it.getLocalBounds().width);
+  for (const [i, it] of items.entries()) {
+    const b = it.getLocalBounds();
+    it.x = x - b.x; x += widths[i] + gap;
+    c.addChild(it);
+  }
+  const w = Math.max(0, x - gap);
+  for (const it of items) it.x -= w / 2;
+  if (w > maxW) c.scale.set(maxW / w);
+  return c;
 }
 
 export class CardView extends Container {
@@ -40,63 +112,48 @@ export class CardView extends Container {
     this.def = model.def;
     this.faceUp = faceUp;
     const def = model.def;
-    const pr = PRINCESS_BY_ID[def.princess];
 
     this.body = new Container();
     this.addChild(this.body);
 
-    // 바닥 그림자 + 진영/행동 글로우
-    this.shadow = new Graphics().roundRect(-CW / 2 + 6, -CH / 2 + 12, CW, CH, 18).fill({ color: 0x000000, alpha: 0.35 });
+    // 바닥 그림자 1단 + 진영/행동 글로우
+    this.shadow = new Graphics().roundRect(-CW / 2 + 4, -CH / 2 + 8, CW, CH, 16).fill({ color: 0x000000, alpha: 0.3 });
     this.glow = new Graphics();
     this.body.addChild(this.shadow, this.glow);
 
-    // 앞면
+    // 앞면: 그림(창 크기에 맞춰 위쪽 기준 cover) → 프레임
     const f = (this.front = new Container());
-    const frame = new Sprite(getTexture('frame:card'));
+    const win = toCard(WINDOW[def.type] ?? WINDOW.unit);
+    const tex = getTexture(`card:${def.id}`);
+    const art = new Sprite(tex);
+    const sc = Math.max(win.w / tex.width, win.h / tex.height);
+    art.scale.set(sc);
+    art.position.set(win.x + win.w / 2 - (tex.width * sc) / 2, win.y);
+    const mask = new Graphics().rect(win.x, win.y, win.w, win.h).fill(0xffffff);
+    art.mask = mask;
+    const frame = new Sprite(getTexture(`frame:${def.type}`));
     frame.anchor.set(0.5); frame.width = CW; frame.height = CH;
-    f.addChild(frame);
+    f.addChild(art, mask, frame);
 
-    const ovalY = -36, rx = 64, ry = 74;
-    const art = new Sprite(getOval(`card:${def.id}`));
-    art.anchor.set(0.5); art.width = rx * 2; art.height = ry * 2; art.y = ovalY;
-    const ring = new Graphics()
-      .ellipse(0, ovalY, rx + 5, ry + 5).stroke({ color: C.goldDark, width: 6 })
-      .ellipse(0, ovalY, rx + 4, ry + 4).stroke({ color: C.gold, width: 3 })
-      .ellipse(0, ovalY, rx, ry).stroke({ color: C.goldLight, width: 1.5 });
-    // 타원 위아래 장식 구슬
-    ring.circle(0, ovalY - ry - 6, 5).fill({ color: C.gold }).circle(0, ovalY + ry + 6, 4).fill({ color: C.gold });
-    f.addChild(art, ring);
+    const name = num(def.nameKo, 20, { strokeWidth: 4 });
+    name.y = RIBBON_Y; fitText(name, 150);
+    f.addChild(name);
 
-    // 리본 이름표
-    const rib = new Graphics();
-    const rw = 92, rh = 17, ry0 = 52, col = pr.color, dk = shadeNum(col, -0.3);
-    for (const d of [-1, 1]) rib.poly([d * (rw - 6), ry0 - rh + 6, d * (rw + 14), ry0 - rh + 6, d * (rw + 6), ry0 + 3, d * (rw + 14), ry0 + rh + 6, d * (rw - 6), ry0 + rh + 6]).fill({ color: dk }).stroke({ color: C.goldDark, width: 1.5 });
-    rib.roundRect(-rw, ry0 - rh, rw * 2, rh * 2, 6).fill({ color: col }).stroke({ color: C.goldDark, width: 2 });
-    const name = makeText(def.nameKo, { size: 21, bold: true, fill: pr.deep });
-    name.y = ry0; fitText(name, rw * 2 - 14);
-    f.addChild(rib, name);
+    // 양피지 구획: 키워드 배지 · 건물 수식 · 주문 짧은 글
+    this.panel = new Container();
+    this.panel.y = PANEL.y;
+    f.addChild(this.panel);
 
-    // 효과/키워드 문구
-    const isUnit = def.type === 'unit';
-    const hasStats = isUnit || isTurret(def); // 포탑은 유닛처럼 스탯 메달을 가진다 (충성도 제외)
-    this.rules = makeText('', { size: hasStats ? 15 : 14, fill: C.ink, wrap: hasStats ? 104 : 168, lineHeight: hasStats ? 18 : 17 });
-    this.rules.anchor.set(0.5, 0);
-    this.rules.y = 76;
-    f.addChild(this.rules);
-    if (!isUnit) {
-      const tag = makeText(TYPE_KO[def.type], { size: 13, bold: true, fill: C.goldDark, spacing: 2 });
-      tag.y = -CH / 2 + 20;
-      f.addChild(tag);
-    }
-
-    // 별 + 레벨
-    this.stars = new Container();
-    this.stars.y = ovalY - ry - 4;
+    // 레벨(위 톱니)과 별
     this.levelTag = new Container();
-    this.levelTag.y = CH / 2 - 16;
-    f.addChild(this.stars, this.levelTag);
+    this.levelTag.y = GEAR_Y;
+    this.stars = new Container();
+    this.stars.y = GEAR_Y - 26;
+    f.addChild(this.levelTag, this.stars);
 
-    // 스탯 메달
+    // 스탯 보석
+    const isUnit = def.type === 'unit';
+    const hasStats = isUnit || isTurret(def); // 포탑은 충성도 없이 스탯을 가진다
     this.medals = {};
     this.statText = {};
     if (hasStats) {
@@ -104,33 +161,26 @@ export class CardView extends Container {
         if (key === 'loyalty' && !isUnit) continue;
         const b = new Container();
         b.position.set(m.x, m.y);
-        const g = new Graphics()
-          .circle(0, 2, m.r + 2).fill({ color: 0x000000, alpha: 0.3 })
-          .circle(0, 0, m.r + 3).fill({ color: C.goldDark })
-          .circle(0, 0, m.r).fill({ color: m.color })
-          .circle(0, 0, m.r - 3).stroke({ color: C.goldLight, width: 1.5, alpha: 0.8 });
-        const ic = drawIcon(new Graphics(), m.icon, m.r * 1.3, 0xffffff);
-        ic.alpha = 0.28;
-        const t = makeText('0', { size: m.r > 24 ? 26 : 19, bold: true, fill: 0xffffff, stroke: 0x2a1408, strokeWidth: 4, title: false });
-        b.addChild(g, ic, t);
+        const g = new Sprite(getTexture(`gem:${m.gem}`));
+        g.anchor.set(0.5); g.width = g.height = m.r * 2.1;
+        const t = num('0', m.base);
+        b.addChild(g, t);
         f.addChild(b);
         this.medals[key] = b;
         this.statText[key] = t;
       }
     }
 
-    // 공격 횟수 배지 ×N (N ≥ 2): 속도 시계 메달 바로 아래 작은 리본
+    // 공격 횟수 ×N (N ≥ 2): 그림 창 왼쪽 위
     this.actBadge = new Container();
-    this.actBadge.position.set(CW / 2 - 24, -CH / 2 + 24 + 21 + 17);
+    this.actBadge.position.set(win.x + 22, win.y + 16);
     this.actBadge.visible = false;
-    this.actText = makeText('×2', { size: 17, bold: true, fill: C.goldLight, stroke: 0x2a1408, strokeWidth: 3, title: false });
-    this.actBadge.addChild(
-      new Graphics().roundRect(-20, -11, 40, 22, 11).fill({ color: C.wine }).stroke({ color: C.gold, width: 2 }),
-      this.actText);
+    this.actText = num('×2', 17);
+    this.actBadge.addChild(new Graphics().roundRect(-21, -12, 42, 24, 12).fill({ color: V2.discardBottom }), this.actText);
     if (hasStats) f.addChild(this.actBadge);
 
     // 피격 섬광
-    this.flashG = new Graphics().roundRect(-CW / 2, -CH / 2, CW, CH, 18).fill({ color: 0xffffff });
+    this.flashG = new Graphics().roundRect(-CW / 2, -CH / 2, CW, CH, 16).fill({ color: 0xffffff });
     this.flashG.alpha = 0;
     f.addChild(this.flashG);
 
@@ -150,12 +200,41 @@ export class CardView extends Container {
     Object.assign(this.model, model);
     const m = this.model;
     this.setLevel(m.level ?? 1);
-    this.rules.text = cardRules(this.def, m.level ?? 1, m.stats?.kw ?? m.kw);
-    fitText(this.rules, this.statText.hp ? 112 : 172);
-    if (this.rules.height > 54) this.rules.scale.set(this.rules.scale.x * (54 / this.rules.height));
+    this.drawPanel(m.level ?? 1, m.stats?.kw ?? m.kw);
     const st = m.stats ?? this.def.stats;
     for (const k of Object.keys(this.statText)) this.setStat(k, st[k]);
     this.setActions(m.stats ? actionCount(m.stats) : 1);
+  }
+
+  /** 양피지 구획. 유닛: 키워드 배지 · 건물: 오라 수식 + 키워드 · 주문: 짧은 글 (아이콘 수식은 데이터가 생기면) */
+  drawPanel(level, kwOverride) {
+    this.panel.removeChildren().forEach((c) => c.destroy({ children: true }));
+    const def = this.def;
+    let content;
+    if (def.type === 'spell') {
+      content = makeText(def.text, { size: 15, fill: V2.inkBrown, wrap: PANEL.w, lineHeight: 18 });
+      content.style.fontFamily = ROUND_FONT;
+      if (content.height > PANEL.h) content.scale.set(PANEL.h / content.height);
+    } else {
+      const items = [];
+      if (def.type === 'building') {
+        const a = def.aura ?? {}, m = mult(level);
+        if (a.atk) items.push(gemDelta('atk', `+${format(Math.round(a.atk * m))}%`, 22));
+        if (a.hp) items.push(gemDelta('hp', `+${format(Math.round(a.hp * m))}%`, 22));
+        if (a.loyalty) items.push(gemDelta('loy', `+${format(Math.round(a.loyalty * m))}%`, 22));
+        if (a.speed) items.push(gemDelta('spd', `+${format(a.speed * speedMult(level))}`, 22));
+        for (const [k, v] of Object.entries(a.grant ?? {})) if (KEYWORDS[k]) items.push(kwBadge(k, v * m, 34));
+      }
+      const kw = kwOverride ?? def.kw ?? {};
+      const m = def.type === 'building' ? mult(level) : 1; // 유닛은 stats.kw 에 이미 배율이 들어온다
+      for (const [k, v] of Object.entries(kw)) {
+        if (!KEYWORDS[k]) continue;
+        if (k === 'ranged' && isTurret(def)) continue; // 포탑은 원거리를 포함한다
+        items.push(kwBadge(k, v * (kwOverride ? 1 : m), 44));
+      }
+      content = row(items, 8, PANEL.w);
+    }
+    this.panel.addChild(content);
   }
 
   /** 공격 횟수 배지: 2회 이상일 때만 표시 (전투와 같은 actionCount, 상한 7 표시 전 원값) */
@@ -170,7 +249,8 @@ export class CardView extends Container {
     const t = this.statText[key];
     if (!t) return;
     t.text = format(Math.max(0, value));
-    fitText(t, MEDALS[key].r * 1.8);
+    t.style.fontSize = gemFontSize(t.text, MEDALS[key].base);
+    fitText(t, MEDALS[key].r * 1.55); // 보석 안쪽 면 폭
   }
 
   setLevel(level) {
@@ -178,25 +258,17 @@ export class CardView extends Container {
     const n = starsOf(level);
     this.stars.removeChildren().forEach((c) => c.destroy());
     if (n > 0) {
-      const shown = Math.min(n, 5);
-      for (let i = 0; i < shown; i++) {
-        const s = drawIcon(new Graphics(), 'star', 22, C.goldLight);
-        s.x = (i - (shown - 1) / 2) * 20;
-        this.stars.addChild(s);
-      }
-      if (n > 5) {
-        const t = makeText(`×${n}`, { size: 18, bold: true, fill: C.goldLight, stroke: C.ink, strokeWidth: 4 });
-        t.x = shown * 10 + 18;
-        this.stars.addChild(t);
-      }
+      // 별 알약: "3 + 별" (문자 기호 대신 아이콘)
+      const t = num(format(n), 18, { fill: V2.star });
+      const s = drawIcon(new Graphics(), 'star', 18, V2.star);
+      const w = t.width + 26;
+      t.x = -w / 2 + 6 + t.width / 2; s.x = w / 2 - 13;
+      this.stars.addChild(new Graphics().roundRect(-w / 2, -13, w, 26, 13).fill({ color: V2.levelBand }), t, s);
     }
     this.levelTag.removeChildren().forEach((c) => c.destroy());
-    if (level > 1 && this.def.type !== 'spell') {
-      const g = new Graphics().roundRect(-30, -12, 60, 24, 12).fill({ color: C.wine }).stroke({ color: C.gold, width: 2 });
-      const t = makeText(`Lv ${format(level)}`, { size: 15, bold: true, fill: C.goldLight });
-      fitText(t, 54);
-      this.levelTag.addChild(g, t);
-    }
+    const t = num(format(level), 13, { strokeWidth: 0, stroke: null });
+    fitText(t, 20);
+    this.levelTag.addChild(t);
   }
 
   /** 테두리 글로우: null | 색 */
