@@ -1,174 +1,239 @@
-// 타이틀: 시계 문자판 위 7공주 중 한 명을 고른다 (엄지 영역 하단에 선택 버튼)
+// 타이틀: 가운데 큰 초상을 화살표(←/→, 스와이프)로 돌려 공주를 고르고, 뒤에는 그 진영 카드 4장이 펼쳐진다
 import { Container, Graphics, Sprite } from 'pixi.js';
+import { getTexture } from '../assets/AssetLoader.js';
 import { PRINCESSES } from '../data/princesses.js';
-import { FINAL_DAY } from '../logic/run.js';
-import { getTexture, getEmblem } from '../assets/AssetLoader.js';
-import { kwLabel } from '../data/keywords.js';
 import { sfx } from '../core/sfx.js';
-import { C } from '../view/theme.js';
-import { makeText, makeButton, makePanel, makeRibbon, makeCameo, fitText, shadeNum, makeBackdrop, lipOf } from '../view/ui.js';
-import { ClockDial, dayAngle } from '../view/ClockDial.js';
+import { C, M } from '../view/theme.js';
+import { makeText, makeButton, makeRibbon, makeCameo, fitText, makeBackdrop } from '../view/ui.js';
+import { makeHelpButton } from '../view/Hud.js';
 import { CardView } from '../view/CardView.js';
 import { tween, tweenTo, ease } from '../view/tween.js';
 import { showTutorial } from '../view/Tutorial.js';
+
+const CX = 540, PY = 1030;          // 초상 중심
+const SLIDE = 180, SWIPE = 80;      // 초상 슬라이드 거리, 스와이프 판정 거리
+/** 카드 4장의 자리: 왼쪽 위, 오른쪽 위, 왼쪽 아래, 오른쪽 아래 (바깥으로 기운 부채꼴) */
+const FAN = [
+  { x: 226, y: 828, r: -0.16 },
+  { x: 854, y: 828, r: 0.22 },
+  { x: 200, y: 1282, r: -0.25 },
+  { x: 880, y: 1282, r: 0.25 },
+];
+const CARD_SCALE = 1.4;
 
 export class TitleScene {
   constructor(mgr) {
     this.mgr = mgr;
     this.container = new Container();
     this.index = 0;
+    this.starting = false;
+    this.time = 0;
+    this.press = 1;                  // 시작 버튼 눌림 배율 (맥박과 곱한다)
   }
 
   enter() {
     const c = this.container;
     c.addChild(makeBackdrop());
-    const t1 = makeText('7 Princess', { size: 116, title: true, bold: true, italic: true, fill: C.goldLight, stroke: 0x0f172a, strokeWidth: 8, shadow: true });
-    t1.position.set(540, 140);
-    const t2 = makeText('MATCH', { size: 80, title: true, bold: true, fill: C.gold, spacing: 18, stroke: 0x0f172a, strokeWidth: 6 });
-    t2.position.set(540, 270);
-    const t3 = makeText(`세븐 프린세스 매치, 운명의 ${FINAL_DAY}일`, { size: 32, fill: C.cream });
-    t3.position.set(540, 352);
-    c.addChild(t1, t2, t3);
+    // 타이틀 로고 이미지 (사용자 제공, 12-22). 부제까지 그림에 포함
+    const logo = new Sprite(getTexture('ui:logo'));
+    logo.anchor.set(0.5);
+    logo.scale.set(640 / logo.texture.width);
+    logo.position.set(CX, 330);
+    c.addChild(logo);
 
-    // 시계: 바늘이 고른 공주의 보석을 가리킨다
-    // 반지름 180: 왕관 끝 ≈ 390 (부제 아래 372와 떨어짐), 테 아래 ≈ 784 (정보 패널 위 800과 떨어짐)
-    this.dial = new ClockDial(180);
-    this.dial.position.set(540, 590);
-    c.addChild(this.dial);
+    // 뒤에서부터: 카드 → 초상 → 이름 → 화살표
+    this.cards = new Container();
+    this.cards.eventMode = 'none';
+    this.portrait = new Container();  // 위아래로 떠 있는 층
+    this.portrait.position.set(CX, PY);
+    this.portrait.eventMode = 'none';
+    this.label = new Container();
+    this.label.position.set(CX, 1400);
+    c.addChild(this.cards, this.portrait, this.label);
 
-    // 정보 패널
-    this.info = new Container();
-    this.info.position.set(540, 1124);
-    c.addChild(this.info);
-
-    // 공주 선택 보석 7개
-    this.gems = PRINCESSES.map((p, k) => {
-      const g = new Container();
-      g.position.set(120 + k * 140, 1540);
-      const ring = new Graphics();
-      const em = new Sprite(getEmblem(p));
-      em.anchor.set(0.5); em.scale.set(0.5); em.tint = shadeNum(p.color, -0.55);
-      g.addChild(ring, em);
-      g.ring = ring;
-      g.eventMode = 'static'; g.cursor = 'pointer';
-      g.hitArea = { contains: (x, y) => x * x + y * y < 66 * 66 };
-      g.on('pointertap', () => this.select(k));
-      c.addChild(g);
-      return g;
+    this.arrows = [-1, 1].map((dir) => {
+      const a = this.makeArrow(dir);
+      a.position.set(CX + dir * 430, PY + 25);
+      c.addChild(a);
+      return a;
     });
 
-    this.startBtn = makeButton('운명 시작', { width: 560, height: 128, size: 46, onTap: () => this.start() });
-    this.startBtn.position.set(540, 1720);
-    c.addChild(this.startBtn);
+    this.startWrap = new Container();
+    this.startWrap.position.set(CX, 1700);
+    this.startBtn = makeButton('운명 시작', { width: 500, height: 144, size: 56, tone: 'brass', onTap: () => this.start() });
+    this.startBtn.on('pointerdown', () => { if (this.startBtn.enabled) this.press = 0.94; });
+    const release = () => { this.press = 1; };
+    this.startBtn.on('pointerup', release);
+    this.startBtn.on('pointerupoutside', release);
+    this.startWrap.addChild(this.startBtn);
+    c.addChild(this.startWrap);
 
     let rec = {};
     try { rec = JSON.parse(localStorage.getItem('7pm.best14') || '{}'); } catch { /* 무시 */ }
     const best = makeText(rec.bestDay ? `최고 기록: ${rec.bestDay}일차, 대관식 ${rec.victories ?? 0}회` : '시곗바늘이 자정을 가리키면, 왕관의 주인이 정해진다', { size: 24, fill: C.cream });
     best.alpha = 0.8;
-    best.position.set(540, 1850);
+    best.position.set(CX, 1850);
     c.addChild(best);
-    // 도움말 (같은 모달)
-    const help = makeButton('도움말', { width: 200, height: 100, size: 36, dark: true, onTap: () => showTutorial(this.overlay, { cards: this.mgr.data.cards }) });
-    help.position.set(950, 70);
+    // 도움말: 게임 화면과 같은 버튼, 같은 모달
+    const help = makeHelpButton(() => showTutorial(this.overlay, { cards: this.mgr.data.cards }));
+    help.position.set(996, 84);
     c.addChild(help);
     this.overlay = new Container();
     c.addChild(this.overlay);
+
+    this.listenInput();
     this.select(0, true);
   }
 
-  select(k, instant = false) {
-    this.index = k;
-    const p = PRINCESSES[k];
-    if (!instant) sfx.tick();
-    this.gems.forEach((g, i) => {
-      const on = i === k, col = PRINCESSES[i].color;
-      // 받침 원: 고른 공주는 흰 테 + 제 색, 나머지는 어두운 면
-      const face = on ? col : shadeNum(col, -0.45);
-      g.ring.clear()
-        .circle(0, 7, 56).fill({ color: lipOf(on ? 0xffffff : face) })
-        .circle(0, 0, 56).fill({ color: on ? 0xffffff : face })
-        .circle(0, 0, on ? 47 : 56).fill({ color: face });
-      tweenTo(g, { 'scale.x': on ? 1.15 : 0.92, 'scale.y': on ? 1.15 : 0.92, y: on ? 1528 : 1540 }, 180, ease.outBack);
-    });
-    const to = dayAngle(k + 1);
-    const from = this.dial.hand.rotation % (Math.PI * 2);
-    let d = to - from;
-    while (d > Math.PI) d -= Math.PI * 2;
-    while (d < -Math.PI) d += Math.PI * 2;
-    if (instant) this.dial.hand.rotation = to;
-    else tween(500, (_t, e) => { this.dial.hand.rotation = from + d * e; }, ease.outElastic);
-    this.renderInfo(p, instant);
+  exit() { window.removeEventListener('keydown', this.onKey); }
+
+  update(dt) {
+    this.time += dt / 1000;
+    if (this.portrait) this.portrait.y = PY + Math.sin(this.time * 2) * 10;
+    if (this.startWrap) this.startWrap.scale.set(this.press * (this.starting ? 1 : 1 + 0.02 * (1 - Math.cos(this.time * 4))));
   }
 
-  renderInfo(p, instant) {
-    const box = this.info;
-    box.removeChildren().forEach((o) => o.destroy({ children: true }));
-    const PW = 960, GAP = 14, PAD = 46, MINH = 560;
-    const col = new Container(); // 내용 전체: 측정한 높이로 쌓은 뒤 패널 안에서 세로 가운데 정렬
-    box.addChild(col);
-    // o 의 세로 범위를 parent 좌표계로 측정
-    const span = (parent, o) => { const b = o.getBounds(); return { t: parent.toLocal({ x: 0, y: b.y }).y, b: parent.toLocal({ x: 0, y: b.y + b.height }).y }; };
-    /** o 를 parent 안에서 상단이 y 가 되도록 옮기고 높이를 돌려준다 */
-    const placeTop = (parent, o, y) => { parent.addChild(o); o.y += y - span(parent, o).t; const s2 = span(parent, o); return s2.b - s2.t; };
-    let cur = 0;
-
-    // 헤더: 왼쪽 초상, 오른쪽 리본 · 이름 · 인용구 (높이가 큰 쪽 기준 가운데)
-    const head = new Container();
-    col.addChild(head);
-    const cam = makeCameo(`portrait:${p.id}`, 92, C.gold);
-    cam.x = -310;
-    const right = new Container();
-    head.addChild(cam, right);
-    const rib = makeRibbon(p.title, { width: 400, height: 64, color: p.color, textColor: p.deep, size: 34, border: C.goldDark });
-    const name = makeText(p.nameKo, { size: 58, bold: true, fill: C.wine });
-    const blurb = makeText(`“${p.blurb}”`, { size: 28, fill: C.ink, wrap: 500 });
-    let ry = 0;
-    for (const o of [rib, name, blurb]) { o.x = 120; ry += placeTop(right, o, ry) + 12; }
-    ry -= 12;
-    const camH = span(head, cam);
-    const hh = Math.max(ry, camH.b - camH.t);
-    right.y = (hh - ry) / 2;
-    cam.y += (hh - (camH.b - camH.t)) / 2 - camH.t;
-    cur = hh + GAP;
-
-    // 패시브 박스
-    const pas = new Container();
-    pas.addChild(new Graphics().roundRect(-140, 0, 520, 100, 16).fill({ color: C.wine })); // 글 상자: 테두리 없이 면만 (P4)
-    const pasL = makeText('공주의 가호', { size: 22, fill: C.gold });
-    pasL.position.set(120, 28);
-    const pasT = makeText(p.passiveText, { size: 30, bold: true, fill: C.goldLight });
-    pasT.position.set(120, 68);
-    fitText(pasT, 490);
-    pas.addChild(pasL, pasT);
-    col.addChild(pas);
-    pas.y = cur; cur += 100 + GAP;
-
-    // 키워드 줄
-    const defs = this.mgr.data.cards.filter((c) => c.princess === p.id);
-    const kws = [...new Set(defs.flatMap((d) => Object.keys(d.kw ?? {})))];
-    const kwT = makeText(`키워드: ${kwLabel(Object.fromEntries(kws.map((k) => [k, 1]))).replace(/ 1/g, '')}`, { size: 24, fill: C.goldDark, wrap: 860 });
-    cur += placeTop(col, kwT, cur) + GAP;
-
-    // 대표 카드 3장 미리보기
-    const row = new Container();
-    [0, 2, 3].forEach((idx, j) => {
-      const v = new CardView({ def: defs[idx], level: 1 });
-      v.scale.set(0.54);
-      v.position.set(-300 + j * 300, 0);
-      row.addChild(v);
+  listenInput() {
+    this.onKey = (e) => {
+      if (e.repeat || this.overlay.children.length) return;
+      if (e.key === 'ArrowLeft') this.step(-1);
+      else if (e.key === 'ArrowRight') this.step(1);
+    };
+    window.addEventListener('keydown', this.onKey);
+    // 좌우 스와이프: 카드와 초상 높이에서만 (위아래 버튼과 겹치지 않게)
+    const c = this.container;
+    c.eventMode = 'static';
+    c.hitArea = { contains: () => true };
+    let from = null;
+    c.on('pointerdown', (e) => {
+      const p = e.getLocalPosition(c);
+      from = !this.overlay.children.length && p.y > 600 && p.y < 1560 ? p : null;
     });
-    cur += placeTop(col, row, cur) + GAP;
-    const total = cur - GAP; // 마지막 간격 제외
-    col.y = -total / 2;
-    const panel = makePanel(PW, Math.max(MINH, total + PAD * 2)); // 위아래 여백이 같도록 내용 높이에 맞춘다
-    box.addChildAt(panel, 0);
-    if (!instant) {
-      box.alpha = 0;
-      tween(200, (_t, e) => { box.alpha = e; box.x = 540 + 30 * (1 - e); }, ease.outCubic);
+    const end = (e) => {
+      if (!from) return;
+      const p = e.getLocalPosition(c), dx = p.x - from.x, dy = p.y - from.y;
+      from = null;
+      if (Math.abs(dx) > SWIPE && Math.abs(dx) > Math.abs(dy)) this.step(dx < 0 ? 1 : -1); // 왼쪽으로 밀면 다음
+    };
+    c.on('pointerup', end);
+    c.on('pointerupoutside', end);
+  }
+
+  /** 노란 삼각 화살표. dir -1 왼쪽(이전), 1 오른쪽(다음) */
+  makeArrow(dir) {
+    const a = new Container();
+    const inner = new Container();
+    const tri = (y, color) => new Graphics()
+      .poly([-38 * dir, y - 58, 46 * dir, y, -38 * dir, y + 58])
+      .fill({ color }).stroke({ color, width: 20, join: 'round' });
+    const face = tri(0, M.brass);
+    inner.addChild(tri(10, M.brassShade), face);
+    a.addChild(inner);
+    a.eventMode = 'static'; a.cursor = 'pointer';
+    a.hitArea = { contains: (x, y) => x * x + y * y < 90 * 90 };
+    let over = false;
+    const to = (s) => tweenTo(inner, { 'scale.x': s, 'scale.y': s }, 120, ease.outQuad);
+    const down = (b) => { face.y = b ? 8 : 0; };
+    a.on('pointerover', () => { over = true; to(1.1); });
+    a.on('pointerout', () => { over = false; down(false); to(1); });
+    a.on('pointerdown', () => { down(true); to(0.94); });
+    a.on('pointerup', () => { down(false); to(over ? 1.1 : 1); });
+    a.on('pointerupoutside', () => { down(false); to(1); });
+    a.on('pointertap', () => this.step(dir));
+    return a;
+  }
+
+  /** 이전(-1)/다음(1) 공주. 처음과 끝이 이어진다 */
+  step(dir) {
+    if (this.starting) return;
+    const n = PRINCESSES.length;
+    sfx.tick();
+    this.select((this.index + dir + n) % n, false, dir);
+  }
+
+  select(k, instant = false, dir = Math.sign(k - this.index) || 1) {
+    this.index = k;
+    const p = PRINCESSES[k];
+    this.showPortrait(p, instant, dir);
+    this.dealCards(p, instant);
+    this.showLabel(p, instant);
+  }
+
+  /** 새 층을 올리고 이전 층을 돌려준다. 연타 때는 아직 나가는 중인 층을 바로 지운다 */
+  swap(parent) {
+    const old = parent.children[parent.children.length - 1];
+    for (const o of parent.children.slice(0, -1)) o.destroy({ children: true });
+    const next = new Container();
+    parent.addChild(next);
+    return [next, old];
+  }
+
+  showPortrait(p, instant, dir) {
+    const [next, old] = this.swap(this.portrait);
+    next.addChild(makeCameo(`portrait:${p.id}`, 232, M.wood));
+    if (instant) { old?.destroy({ children: true }); return; }
+    next.x = SLIDE * dir; next.alpha = 0;
+    const x0 = old?.x ?? 0, a0 = old?.alpha ?? 0;
+    tween(340, (_t, e) => {
+      if (!next.destroyed) { next.x = SLIDE * dir * (1 - e); next.alpha = e; }
+      if (old && !old.destroyed) { old.x = x0 + (-SLIDE * dir - x0) * e; old.alpha = a0 * (1 - e); }
+    }, ease.outCubic).then(() => { if (old && !old.destroyed) old.destroy({ children: true }); });
+  }
+
+  /** 그 진영의 유닛과 타워(건물) 중 무작위 4장. 화면 연출용이라 런 시드를 쓰지 않는다 */
+  dealCards(p, instant) {
+    const pool = this.mgr.data.cards.filter((d) => d.princess === p.id && (d.type === 'unit' || d.type === 'building'));
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
     }
+    const [next, old] = this.swap(this.cards);
+    const views = pool.slice(0, FAN.length).map((def, i) => {
+      const v = new CardView({ def, level: 1 });
+      v.scale.set(CARD_SCALE);
+      next.addChild(v);
+      return v;
+    });
+    // q: 0 = 초상 뒤에 모임, 1 = 제자리
+    const place = (v, i, q) => {
+      const s = FAN[i];
+      v.position.set(CX + (s.x - CX) * q, PY + (s.y - PY) * q);
+      v.rotation = s.r * q;
+    };
+    if (instant) { old?.destroy({ children: true }); views.forEach((v, i) => place(v, i, 1)); return; }
+    views.forEach((v, i) => { place(v, i, 0); v.alpha = 0; });
+    const MS = 450, LAG = 50, ONE = 300;
+    tween(MS, (t) => {
+      if (old && !old.destroyed) old.alpha = Math.max(0, 1 - (t * MS) / 150);
+      if (next.destroyed) return;
+      views.forEach((v, i) => {
+        const u = Math.max(0, Math.min(1, (t * MS - LAG * i) / ONE));
+        place(v, i, ease.outBack(u));
+        v.alpha = Math.min(1, u * 3);
+      });
+    }, ease.linear).then(() => { if (old && !old.destroyed) old.destroy({ children: true }); });
+  }
+
+  showLabel(p, instant) {
+    const box = this.label;
+    box.removeChildren().forEach((o) => o.destroy({ children: true }));
+    const name = makeText(p.nameKo, { size: 64, fill: C.ivory, stroke: 0x0f172a, strokeWidth: 8 });
+    fitText(name, 300);
+    const rib = makeRibbon(p.title, { width: 290, height: 62, color: p.deep, size: 32 });
+    rib.y = 78;
+    const pas = makeText(p.passiveText, { size: 30, fill: C.cream });
+    fitText(pas, 640);
+    pas.y = 142;
+    box.addChild(name, rib, pas);
+    if (instant) { box.alpha = 1; return; }
+    box.alpha = 0;
+    tween(300, (_t, e) => { if (!box.destroyed) box.alpha = e; }, ease.outCubic);
   }
 
   async start() {
+    if (this.starting) return;
+    this.starting = true;
+    this.press = 1;
     this.startBtn.setEnabled(false);
     sfx.chime();
     await this.mgr.go('run', { princessId: PRINCESSES[this.index].id });

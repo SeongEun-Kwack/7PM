@@ -115,7 +115,8 @@
     "ui:stage",
     "ui:sign",
     "ui:btn2",
-    "ui:wood"
+    "ui:wood",
+    "ui:logo"
   ],
   "keys": {
     "portrait:wealth": "portraits/wealth.png",
@@ -229,6 +230,7 @@
     "ui:stage": "ui/A_stage.png",
     "ui:sign": "ui/A_sign.png",
     "ui:btn2": "ui/A_btn.png",
-    "ui:wood": "ui/A_wood.jpg"
+    "ui:wood": "ui/A_wood.jpg",
+    "ui:logo": "ui/title_logo.png"
   }
 }
