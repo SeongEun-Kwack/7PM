@@ -9,16 +9,16 @@ import { buildSide, starsOf, isTurret } from '../logic/stats.js';
 import { sfx } from '../core/sfx.js';
 import { format } from '../core/bignum.js';
 import { C } from '../view/theme.js';
-import { makeText, makeButton, makeRibbon, makeCameo, darkPlate, icon, toast, fitText, makeBackdrop } from '../view/ui.js';
+import { makeText, makeButton, makeCameo, darkPlate, flatSlab, dashedRoundRect, icon, toast, fitText, makeBackdrop } from '../view/ui.js';
 import { Fx } from '../view/fx.js';
-import { Hud } from '../view/Hud.js';
+import { Hud, HUD } from '../view/Hud.js';
 import { BoardView, slotPos, LAYOUT } from '../view/BoardView.js';
 import { HandView } from '../view/HandView.js';
 import { CombatPlayer, SecondHand } from '../view/CombatPlayer.js';
 import { showInspect, showBanner, chooseCard, chooseOption, showShop, showClock, modal } from '../view/overlays.js';
 import { tween, tweenTo, tweenConfig, wait, ease } from '../view/tween.js';
 import { showTutorial, tutorialHidden, once } from '../view/Tutorial.js';
-import { Dialogue } from '../view/SpeechBubble.js';
+import { Dialogue, breakLines } from '../view/SpeechBubble.js';
 import { pickLine } from '../data/lines.js';
 
 const BOTTOM_Y = 1806;
@@ -56,11 +56,10 @@ export class RunScene {
     this.overlay = new Container();
     c.addChild(this.world, this.ui, this.fxLayer, this.bubbleLayer, this.dragLayer, this.overlay);
     this.fx = new Fx(this.fxLayer, this.world);
-    // 말풍선 꼬리 끝 = 각 초상 카메오 오른쪽 (적: 도전장 헤더, 나: 상단 HUD)
-    // 말풍선이 뜨는 동안 그 자리의 요소(적: 이름·패시브, 나: 하트·골드)를 숨겨 겹치지 않게 한다
-    this.talk = new Dialogue(this.bubbleLayer, { enemy: { x: 148, y: 176 }, player: { x: 144, y: 62 } }, { // 꼬리 끝이 초상 테에 닿지 않게 +6
-      enemy: () => this.enemyHeaderCover ?? [],
-      player: () => (this.hud ? [...this.hud.hearts, this.hud.coin, this.hud.goldText] : []),
+    // 말풍선은 각 초상 바로 아래에 뜨고 꼬리가 위로 초상을 가리킨다 (HUD 글자, 버튼을 가리지 않는다)
+    this.talk = new Dialogue(this.bubbleLayer, {
+      player: { x: HUD.me.x, y: HUD.me.y + 58, align: 'left' },
+      enemy: { x: HUD.foe.x, y: HUD.foe.y + 58, align: 'right' },
     });
 
     // 전투선: 금박 장식선 + 초침 시계
@@ -76,14 +75,12 @@ export class RunScene {
     this.board = new BoardView();
     this.hand2 = new SecondHand();
     this.world.addChild(zones, line, this.board, this.hand2);
-    // 보이는 창: 화면 흔들림(최대 ±30)으로 world 가 HUD(위, ~126)나 전투 저울(아래, ~1385) 위로 넘어가지 않게 자른다.
+    // 보이는 창: 화면 흔들림(최대 ±30)으로 world 가 HUD(위, ~198)나 전투 저울(아래, ~1385) 위로 넘어가지 않게 자른다.
     // 창은 흔들리지 않는 바깥 컨테이너에 둔다. 축 정렬 사각 마스크는 가위 자르기로 처리돼 비용이 작다
-    const view = new Graphics().rect(0, 126, 1080, 1380 - 126).fill({ color: 0xffffff });
+    const view = new Graphics().rect(0, HUD.h, 1080, 1380 - HUD.h).fill({ color: 0xffffff });
     view.label = 'worldView';
     this.container.addChild(view);
     this.world.mask = view;
-    this.buildEnemyHeader();
-
     // 보드 탭 영역 (슬롯 탭 배치 / 카드 확대)
     const hit = new Graphics().rect(0, LAYOUT.zone.enemy[0], 1080, LAYOUT.zone.player[1] - LAYOUT.zone.enemy[0]).fill({ color: 0xffffff, alpha: 0.001 });
     hit.eventMode = 'static';
@@ -92,12 +89,14 @@ export class RunScene {
 
     this.hud = new Hud(this.run, this.fx, { onHelp: () => this.openHelp() });
     this.ui.addChild(this.hud);
+    this.buildEnemyHeader();
     this.buildBottom();
   }
 
+  /** 적 정보: 최상단 HUD 오른쪽 (초상, 이름, 패시브). 일차는 HUD 가운데 한 곳에만 둔다 */
   buildEnemyHeader() {
     const h = (this.enemyHeader = new Container());
-    this.world.addChild(h);
+    this.ui.addChild(h);
     h.visible = false;
   }
 
@@ -105,33 +104,35 @@ export class RunScene {
     const p = PRINCESS_BY_ID[rival.princessId];
     const h = this.enemyHeader;
     h.removeChildren().forEach((o) => o.destroy({ children: true }));
-    const plate = darkPlate(1040, 96, 26, 0.6);
-    plate.position.set(540, 176);
-    const cam = makeCameo(`portrait:${p.id}`, 38, rival.boss ? C.goldLight : C.gold);
-    cam.position.set(70, 176);
-    this.enemyCameo = cam;
-    const rib = makeRibbon(`${p.title} ${p.nameKo}`, { width: 460, height: 52, size: 28, color: rival.boss ? 0x1b1f4a : C.wine });
-    rib.position.set(390, 160);
-    const pas = makeText(`패시브: ${p.passiveText}`, { size: 22, fill: C.cream, anchor: [0, 0.5] });
-    pas.position.set(132, 206);
-    const tag = makeText(rival.boss ? '대관식 무도회' : `도전장 ${this.run.day}일차`, { size: 26, bold: true, fill: rival.boss ? C.goldLight : C.rose, anchor: [1, 0.5] });
-    tag.position.set(1040, 160);
-    h.addChild(plate, cam, rib, pas, tag);
-    this.enemyHeaderCover = [rib, pas];
+    const cam = makeCameo(`portrait:${p.id}`, 40, rival.boss ? C.goldLight : C.gold);
+    cam.position.set(HUD.foe.x, HUD.foe.y);
+    const { right, w } = HUD.foeText;
+    const name = makeText(`${p.title} ${p.nameKo}`, { size: 30, fill: rival.boss ? C.goldLight : C.rose, anchor: [1, 0.5] });
+    name.position.set(right, 52);
+    fitText(name, w);
+    // 패시브: 한 줄에 안 들어가면 가운데 가까운 공백에서 두 줄
+    const pas = makeText(p.passiveText, { size: 22, fill: C.cream, anchor: [1, 0.5], align: 'right', lineHeight: 28 });
+    if (pas.width > w) pas.text = breakLines(p.passiveText);
+    fitText(pas, w);
+    pas.position.set(right, 108);
+    h.addChild(cam, name, pas);
     h.visible = true;
   }
 
   buildBottom() {
     const ui = this.ui;
-    // 버리기 존
+    // 버리기 존: 평소 점선, 끌던 카드가 위에 겹치면 실선. 선은 한 번만 그려 두고 보이기만 바꾼다
     const dz = (this.discardZone = new Container());
     dz.position.set(DISCARD.x, DISCARD.y);
-    this.discardGlow = new Graphics().roundRect(-DISCARD.w / 2 - 10, -DISCARD.h / 2 - 10, DISCARD.w + 20, DISCARD.h + 20, 30).fill({ color: C.goldLight, alpha: 0.35 });
-    this.discardGlow.visible = false;
-    const di = icon('coin', 40); di.position.set(-60, -18);
-    const dt = makeText('+1', { size: 34, bold: true, fill: C.goldLight }); dt.position.set(-8, -18);
-    const dl = makeText('버리기', { size: 30, bold: true, fill: C.cream }); dl.y = 32;
-    dz.addChild(this.discardGlow, darkPlate(DISCARD.w, DISCARD.h, 28, 0.85), di, dt, dl);
+    const bx = -DISCARD.w / 2, by = -DISCARD.h / 2;
+    const fill = new Graphics().roundRect(bx, by, DISCARD.w, DISCARD.h, 28).fill({ color: 0x26365c, alpha: 0.55 });
+    this.discardDash = dashedRoundRect(new Graphics(), bx, by, DISCARD.w, DISCARD.h, 28, 22, 16)
+      .stroke({ color: C.cream, width: 6, cap: 'round' });
+    this.discardSolid = new Graphics().roundRect(bx, by, DISCARD.w, DISCARD.h, 28)
+      .fill({ color: C.goldLight, alpha: 0.18 }).stroke({ color: C.goldLight, width: 7 });
+    this.discardSolid.visible = false;
+    const dl = makeText('버리기', { size: 38, fill: C.cream });
+    dz.addChild(fill, this.discardDash, this.discardSolid, dl);
     dz.eventMode = 'static'; dz.cursor = 'pointer';
     dz.on('pointertap', () => { const v = this.handView.selected; if (v && this.phase === 'prep') this.doDiscard(v); });
     // 카드 풀(덱)
@@ -232,12 +233,16 @@ export class RunScene {
     await this.handView.layout(animate ? 300 : 0);
   }
 
+  /** 상태판: 준비 단계 '나의 턴....', 전투 중 '상대 턴....' 두 가지만 */
+  showTurn(text, x, y) {
+    this.statusText.text = text;
+    this.status.position.set(x, y);
+    this.status.visible = true;
+  }
+
   updatePrep() {
     const r = this.run;
-    const left = r.hand.length - 1;
-    this.status.visible = true;
-    this.statusText.text = r.ready ? '전투 준비 완료' : `${left}장 더 내거나 버리기`;
-    fitText(this.statusText, 420);
+    this.showTurn('나의 턴....', 560, BOTTOM_Y);
     this.hud.setGold(r.gold);
   }
 
@@ -326,7 +331,7 @@ export class RunScene {
     await this.spinClock(rival);
     this.setEnemyHeader(rival);
     const h = this.enemyHeader;
-    h.x = -1080;
+    h.x = 420; // 오른쪽 밖에서 들어온다
     sfx.whoosh();
     await tweenTo(h, { x: 0 }, 380, ease.outCubic);
     const p = PRINCESS_BY_ID[rival.princessId];
@@ -399,7 +404,6 @@ export class RunScene {
     this.hoverKey = null;
     this.valid = this.validMap(v.card);
     this.board.highlight(this.valid);
-    this.discardGlow.visible = this.run.canSpend;
     sfx.draw();
   }
 
@@ -412,16 +416,22 @@ export class RunScene {
       if (key && map[key]) map[key] = map[key] === 'replace' ? 'replace' : 'hover';
       this.board.highlight(map);
     }
-    const overDiscard = Math.abs(p.x - DISCARD.x) < DISCARD.w / 2 + 20 && Math.abs(p.y - DISCARD.y) < DISCARD.h / 2 + 30;
-    this.discardZone.scale.set(overDiscard ? 1.08 : 1);
+    this.setDiscardOver(this.run.canSpend && this.overDiscard(p));
+  }
+
+  overDiscard(p) { return Math.abs(p.x - DISCARD.x) < DISCARD.w / 2 + 20 && Math.abs(p.y - DISCARD.y) < DISCARD.h / 2 + 30; }
+
+  setDiscardOver(on) {
+    this.discardDash.visible = !on;
+    this.discardSolid.visible = on;
+    this.discardZone.scale.set(on ? 1.08 : 1);
   }
 
   onDrop(v, p) {
     this.board.highlight({});
-    this.discardGlow.visible = false;
-    this.discardZone.scale.set(1);
+    this.setDiscardOver(false);
     if (this.phase !== 'prep') return false;
-    if (Math.abs(p.x - DISCARD.x) < DISCARD.w / 2 + 20 && Math.abs(p.y - DISCARD.y) < DISCARD.h / 2 + 30) {
+    if (this.overDiscard(p)) {
       if (!this.run.canSpend) { toast(this.overlay, '마지막 1장은 다음 날로 이월돼요'); return false; }
       this.doDiscard(v);
       return true;
@@ -438,7 +448,6 @@ export class RunScene {
     sfx.click();
     this.handView.select(v);
     this.board.highlight(this.handView.selected ? this.validMap(v.card) : {});
-    this.discardGlow.visible = !!this.handView.selected && this.run.canSpend;
     if (this.handView.selected && this.needsNoTarget(v.card)) toast(this.overlay, '보드를 눌러 주문 사용', 1300);
   }
 
@@ -451,7 +460,6 @@ export class RunScene {
       if (slot && this.run.dropAction(sel.card, slot)) return this.doPlay(sel, slot);
       this.handView.select(sel); // 선택 해제
       this.board.highlight({});
-      this.discardGlow.visible = false;
       return;
     }
     const v = this.board.viewAtPoint(p);
@@ -481,7 +489,6 @@ export class RunScene {
     this.handView.layout(180);
     this.hint.visible = false;
     this.status.visible = false;
-    this.discardGlow.visible = false;
     this.swapBar.visible = true;
     this.swapBar.alpha = 0;
     tweenTo(this.swapBar, { alpha: 1 }, 200);
@@ -556,7 +563,7 @@ export class RunScene {
     v.destroy({ children: true });
     await this.swapFx(res);
     if (res.bonusGold) {
-      this.fx.floatText(this.hud.goldPos().x + 60, 150, `+${res.bonusGold}`, { color: C.goldLight, size: 36 });
+      this.fx.floatText(this.hud.goldPos().x + 60, 240, `+${res.bonusGold}`, { color: C.goldLight, size: 36 });
       sfx.coin();
     }
     this.swapState = null;
@@ -672,17 +679,31 @@ export class RunScene {
     this.handView.remove(v);
     this.lift(v);
     this.board.highlight({});
-    this.discardGlow.visible = false;
     this.handView.layout();
     await tweenTo(v, { x: DISCARD.x, y: DISCARD.y - 20, 'scale.x': 0.4, 'scale.y': 0.4, rotation: 0.5 }, 220, ease.inQuad);
     this.fx.burst(DISCARD.x, DISCARD.y - 20, { n: 14, colors: [0xffa040, C.goldLight, 0x803020], speed: 200, g: -300, life: 0.7, scale: 0.6 });
     v.destroy({ children: true });
     sfx.coin();
-    this.fx.floatText(DISCARD.x, DISCARD.y - 90, '+1', { color: C.goldLight, size: 44 });
-    this.fx.coins({ x: DISCARD.x, y: DISCARD.y - 30 }, this.hud.goldPos(), 1).then(() => this.hud.setGold(this.run.gold));
+    this.goldToast(DISCARD.x, DISCARD.y - DISCARD.h / 2 - 44);
+    this.hud.setGold(this.run.gold);
     this.handView.enabled = true;
     this.updatePrep();
     await this.maybeAutoBattle();
+  }
+
+  /** 버리기 영역 바로 위에서 금화 +1 이 떠오르며 사라진다 (700ms) */
+  goldToast(x, y) {
+    const c = new Container();
+    c.label = 'goldToast';
+    const ci = icon('coin', 44); ci.x = -30;
+    const t = makeText('+1', { size: 44, fill: C.goldLight }); t.x = 26;
+    c.addChild(flatSlab(150, 72, { color: 0x26365c, r: 36 }), ci, t);
+    c.position.set(x, y);
+    this.fxLayer.addChild(c);
+    tween(700, (k) => {
+      c.y = y - 100 * ease.outCubic(k);
+      c.alpha = k < 0.55 ? 1 : 1 - (k - 0.55) / 0.45;
+    }, ease.linear).then(() => c.destroy({ children: true }));
   }
 
   async doPlay(v, ref) {
@@ -693,7 +714,6 @@ export class RunScene {
     this.handView.remove(v);
     if (v.parent !== this.dragLayer) this.lift(v);
     this.board.highlight({});
-    this.discardGlow.visible = false;
     this.handView.layout();
     const def = r.def(v.card);
     const target = ref ? slotPos('player', ref.row, ref.i) : { x: 540, y: 1050, scale: 1 };
@@ -721,7 +741,7 @@ export class RunScene {
       await this.castFx(v, def, res, target);
     }
     if (res.bonusGold) {
-      this.fx.floatText(this.hud.goldPos().x + 60, 150, `+${res.bonusGold}`, { color: C.goldLight, size: 36 });
+      this.fx.floatText(this.hud.goldPos().x + 60, 240, `+${res.bonusGold}`, { color: C.goldLight, size: 36 });
       sfx.coin();
     }
     await this.finishPlay(ref ? target : DECK);
@@ -850,7 +870,8 @@ export class RunScene {
       tweenTo(this.discardZone, { alpha: 0 }, 200),
       tweenTo(this.deck, { alpha: 0 }, 200),
     ]);
-    this.status.visible = false;
+    this.showTurn('상대 턴....', 540, 1644); // 라운드 글자와 배속 버튼 사이
+    tweenTo(this.status, { alpha: 1 }, 200);
     this.battleBar.visible = true;
     this.battleBar.alpha = 0;
     tweenTo(this.battleBar, { alpha: 1 }, 200);
@@ -868,7 +889,7 @@ export class RunScene {
     tweenConfig.battle = battleSpeed;
     this.player = new CombatPlayer({
       views, fx: this.fx, hand: this.hand2, cardLayer: this.board.cardLayer,
-      portraits: { A: { x: 66, y: 62 }, B: { x: 70, y: 176 } },
+      portraits: { A: HUD.me, B: HUD.foe },
       onEvent: (ev) => {
         this.updateScale(views);
         this.battleLines(ev, views);
@@ -900,6 +921,7 @@ export class RunScene {
     } else await showBanner(this.overlay, '무승부', { color: 0x3a3050, sub: '하트 손실 없음', hold: 800 });
 
     this.battleBar.visible = false;
+    this.status.visible = false;
     this.hud.setHelpEnabled(true);
     if (res.over || res.victory) {
       this.saveRecord(res.victory);

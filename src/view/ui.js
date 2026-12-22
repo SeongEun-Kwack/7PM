@@ -85,6 +85,32 @@ export function flatSlab(w, h, { color = M.panel, r = 28, alpha = 1, shadow = 6 
   return g;
 }
 
+/** 둥근 사각형을 점선 경로로 그린다. 뒤에 stroke() 를 붙여 쓴다. 한 바퀴에 점선이 딱 떨어지게 간격을 맞춘다 */
+export function dashedRoundRect(g, x, y, w, h, r, dash = 20, gap = 14) {
+  const sides = [w - 2 * r, h - 2 * r, w - 2 * r, h - 2 * r];
+  const arc = (Math.PI / 2) * r;
+  const total = sides[0] * 2 + sides[1] * 2 + arc * 4;
+  const at = (d) => { // 윗변 왼쪽 끝에서 시계 방향으로 d 만큼 간 점
+    const corners = [[x + w - r, y + r], [x + w - r, y + h - r], [x + r, y + h - r], [x + r, y + r]];
+    const starts = [[x + r, y, 1, 0], [x + w, y + r, 0, 1], [x + w - r, y + h, -1, 0], [x, y + h - r, 0, -1]];
+    d %= total;
+    for (let i = 0; i < 4; i++) {
+      const [sx, sy, dx, dy] = starts[i];
+      if (d <= sides[i]) return [sx + dx * d, sy + dy * d];
+      d -= sides[i];
+      if (d <= arc) { const a = -Math.PI / 2 + (i * Math.PI) / 2 + d / r; return [corners[i][0] + r * Math.cos(a), corners[i][1] + r * Math.sin(a)]; }
+      d -= arc;
+    }
+    return [x + r, y];
+  };
+  const n = Math.round(total / (dash + gap)), step = total / n, len = (step * dash) / (dash + gap);
+  for (let k = 0; k < n; k++) {
+    g.moveTo(...at(k * step));
+    for (let j = 1; j <= 6; j++) g.lineTo(...at(k * step + (len * j) / 6));
+  }
+  return g;
+}
+
 /** 정보 패널: 따뜻한 흰 면 + 그림자 1단 (받침 없음) */
 export function makePanel(w, h) {
   return flatSlab(w, h, { color: M.panel, r: 36, shadow: 10 });
