@@ -26,7 +26,7 @@ export class TitleScene {
     t1.position.set(540, 140);
     const t2 = makeText('MATCH', { size: 80, title: true, bold: true, fill: C.gold, spacing: 18, stroke: 0x0f172a, strokeWidth: 6 });
     t2.position.set(540, 270);
-    const t3 = makeText(`세븐 프린세스 매치 · 운명의 ${FINAL_DAY}일`, { size: 32, fill: C.cream });
+    const t3 = makeText(`세븐 프린세스 매치, 운명의 ${FINAL_DAY}일`, { size: 32, fill: C.cream });
     t3.position.set(540, 352);
     c.addChild(t1, t2, t3);
 
@@ -63,7 +63,7 @@ export class TitleScene {
 
     let rec = {};
     try { rec = JSON.parse(localStorage.getItem('7pm.best14') || '{}'); } catch { /* 무시 */ }
-    const best = makeText(rec.bestDay ? `최고 기록 · ${rec.bestDay}일차 · 대관식 ${rec.victories ?? 0}회` : '시곗바늘이 자정을 가리키면, 왕관의 주인이 정해진다', { size: 24, fill: C.cream });
+    const best = makeText(rec.bestDay ? `최고 기록: ${rec.bestDay}일차, 대관식 ${rec.victories ?? 0}회` : '시곗바늘이 자정을 가리키면, 왕관의 주인이 정해진다', { size: 24, fill: C.cream });
     best.alpha = 0.8;
     best.position.set(540, 1850);
     c.addChild(best);
@@ -133,7 +133,7 @@ export class TitleScene {
 
     // 패시브 박스
     const pas = new Container();
-    pas.addChild(new Graphics().roundRect(-140, 0, 520, 100, 16).fill({ color: C.wine, alpha: 0.92 }).stroke({ color: C.gold, width: 2 }));
+    pas.addChild(new Graphics().roundRect(-140, 0, 520, 100, 16).fill({ color: C.wine })); // 글 상자: 테두리 없이 면만 (P4)
     const pasL = makeText('공주의 가호', { size: 22, fill: C.gold });
     pasL.position.set(120, 28);
     const pasT = makeText(p.passiveText, { size: 30, bold: true, fill: C.goldLight });
@@ -146,7 +146,7 @@ export class TitleScene {
     // 키워드 줄
     const defs = this.mgr.data.cards.filter((c) => c.princess === p.id);
     const kws = [...new Set(defs.flatMap((d) => Object.keys(d.kw ?? {})))];
-    const kwT = makeText(`키워드 · ${kwLabel(Object.fromEntries(kws.map((k) => [k, 1]))).replace(/ 1/g, '')}`, { size: 24, fill: C.goldDark, wrap: 860 });
+    const kwT = makeText(`키워드: ${kwLabel(Object.fromEntries(kws.map((k) => [k, 1]))).replace(/ 1/g, '')}`, { size: 24, fill: C.goldDark, wrap: 860 });
     cur += placeTop(col, kwT, cur) + GAP;
 
     // 대표 카드 3장 미리보기

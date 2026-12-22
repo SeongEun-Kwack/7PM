@@ -2,7 +2,7 @@
 import { Container, FillGradient, Graphics, Sprite, Text, Ticker } from 'pixi.js';
 import { getTexture, getOval } from '../assets/AssetLoader.js';
 import { sfx } from '../core/sfx.js';
-import { C, DUO, FONT, TITLE_FONT } from './theme.js';
+import { C, DUO, M, FONT, TITLE_FONT } from './theme.js';
 import { tween, ease } from './tween.js';
 
 /**
@@ -74,14 +74,25 @@ export function duoSlab(w, h, { color = DUO.card[0], lip, depth = 8, r = 28, alp
   return g;
 }
 
-/** 흰 둥근 카드 패널 */
-export function makePanel(w, h) {
-  return duoSlab(w, h, { color: DUO.card[0], lip: DUO.card[1], depth: 10, r: 36 });
+/**
+ * 받침 없는 평면 면 + 그림자 1단. 누를 수 없는 것(패널, 상태판, 배너, 이름표)은 이것을 쓴다.
+ * 규칙: 받침(lip)은 누를 수 있는 것에만 (리뷰 P0).
+ */
+export function flatSlab(w, h, { color = M.panel, r = 28, alpha = 1, shadow = 6 } = {}) {
+  const g = new Graphics();
+  if (shadow > 0) g.roundRect(-w / 2, -h / 2 + shadow, w, h, r).fill({ color: M.shadow, alpha: 0.3 * alpha });
+  g.roundRect(-w / 2, -h / 2, w, h, r).fill({ color, alpha });
+  return g;
 }
 
-/** 짙은 남색 판 (HUD/존 배경). 테두리 없이 면과 받침으로만 */
+/** 정보 패널: 따뜻한 흰 면 + 그림자 1단 (받침 없음) */
+export function makePanel(w, h) {
+  return flatSlab(w, h, { color: M.panel, r: 36, shadow: 10 });
+}
+
+/** 짙은 남색 판 (HUD/상태판/존 배경). 테두리, 받침 없이 면 + 그림자 1단 */
 export function darkPlate(w, h, r = 24, alpha = 0.72) {
-  return duoSlab(w, h, { color: DUO.surface[0], lip: DUO.surface[1], depth: 6, r, alpha: Math.min(1, alpha + 0.2) });
+  return flatSlab(w, h, { color: DUO.surface[0], r, alpha: Math.min(1, alpha + 0.2), shadow: 5 });
 }
 
 /** 씬 바탕: 남색 세로 그라데이션 + 옅은 물방울 무늬 (ui:bg 이미지 대신) */
@@ -99,27 +110,33 @@ export function makeBackdrop(w = 1080, h = 1920) {
   return c;
 }
 
+/** 버튼 색: [몸통, 받침, 글자]. 초록은 화면의 주 행동 하나에만, 보조는 매트 놋쇠, 남색은 가장 낮은 위계 */
+const BTN_TONE = {
+  green: [DUO.green[0], DUO.green[1], 0xffffff],
+  brass: [M.brass, M.brassShade, M.brassText],
+  navy: [DUO.surface[0], DUO.surface[1], 0xffffff],
+};
+
 /**
  * 받침 버튼. 누르면 몸통이 받침 높이만큼 내려앉고, 놓으면 올라온다. pulse(true) 로 주목 효과.
- * 기본은 초록(주 행동), dark 는 남색(보조).
+ * 기본은 초록(주 행동), dark 는 매트 놋쇠(보조). tone 으로 직접 고를 수 있다 ('green'|'brass'|'navy').
+ * 광택 띠 없이 평면 면 + 받침 1단 (매트).
  * @returns {Container & {setLabel:(s:string)=>void, setEnabled:(b:boolean)=>void, pulse:(b:boolean)=>void, enabled:boolean}}
  */
-export function makeButton(label, { width = 420, height = 112, size = 40, onTap, dark = false } = {}) {
+export function makeButton(label, { width = 420, height = 112, size = 40, onTap, dark = false, tone } = {}) {
   const c = /** @type {any} */ (new Container());
   const inner = new Container();
   c.addChild(inner);
   const DEPTH = 10;
-  const [body, lip] = dark ? DUO.surface : DUO.green;
+  const [body, lip, ink] = BTN_TONE[tone ?? (dark ? 'brass' : 'green')] ?? BTN_TONE.green;
   const glow = new Graphics().roundRect(-width / 2 - 12, -height / 2 - 12, width + 24, height + 24 + DEPTH, 34).fill({ color: C.gold, alpha: 0.5 });
   glow.visible = false;
   const bg = new Container();
   const lipG = new Graphics().roundRect(-width / 2, -height / 2 + DEPTH, width, height, 28).fill({ color: lip });
   const face = new Container();
-  face.addChild(new Graphics()
-    .roundRect(-width / 2, -height / 2, width, height, 28).fill({ color: body })
-    .roundRect(-width / 2 + 16, -height / 2 + 10, width - 32, height * 0.22, height * 0.11).fill({ color: 0xffffff, alpha: dark ? 0.06 : 0.22 })); // 윗면 하이라이트 띠 (남색 버튼은 거의 안 보이게)
+  face.addChild(new Graphics().roundRect(-width / 2, -height / 2, width, height, 28).fill({ color: body })); // 평면 (광택 띠 없음)
   bg.addChild(lipG, face);
-  const txt = makeText(label, { size, fill: 0xffffff, shadow: false });
+  const txt = makeText(label, { size, fill: ink, shadow: false });
   fitText(txt, width - 70);
   inner.addChild(glow, bg, txt);
   c.eventMode = 'static';
@@ -164,18 +181,27 @@ export function makeRerollButton({ onTap, width = 520 } = {}) {
   const ci = icon('coin', 34); ci.x = -34;
   const num = makeText('', { size: 36, fill: C.goldLight });
   num.x = 18;
-  chip.addChild(darkPlate(150, 60, 30, 0.92), ci, num);
+  chip.addChild(flatSlab(150, 60, { color: M.brassEdge, r: 30, shadow: 0 }), ci, num); // 놋쇠 버튼 위 갈색 홈
   b.children[0].addChild(chip);
   b.setCost = (cost, affordable = true) => { num.text = `${cost}`; b.alpha = affordable ? 1 : 0.6; };
   b.shake = () => { const x0 = b.x; return tween(320, (t) => { b.x = x0 + Math.sin(t * Math.PI * 7) * 16 * (1 - t); }, ease.linear).then(() => { b.x = x0; }); };
   return b;
 }
 
-/** 이름표: 받침 있는 알약 모양 (리본 꼬리·금테 없음). border 인자는 호환용으로 받고 쓰지 않는다 */
-export function makeRibbon(str, { width = 420, height = 64, color = C.wine, textColor = 0xffffff, size = 32, border: _border } = {}) {
+/**
+ * 이름표, 제목, 배너: 받침 없는 평면 알약 + 그림자 1단 (누를 수 없으니 버튼과 모양을 나눈다).
+ * 색을 주지 않으면 매트 나무 명판 (평면 + 결 2톤). border 인자는 호환용으로 받고 쓰지 않는다
+ */
+export function makeRibbon(str, { width = 420, height = 64, color, textColor = 0xffffff, size = 32, border: _border } = {}) {
   const c = new Container();
-  const g = duoSlab(width, height, { color, depth: Math.max(5, height * 0.1), r: height / 2 });
-  const t = makeText(str, { size, fill: textColor });
+  const wood = color == null;
+  const g = flatSlab(width, height, { color: wood ? M.wood : color, r: height / 2, shadow: Math.max(4, Math.round(height * 0.08)) });
+  if (wood) { // 나무 결: 가로로 긴 줄 2개 (밝게, 어둡게)
+    const th = Math.max(3, height * 0.06); // 글자와 겹치지 않게 양끝에만
+    g.roundRect(-width / 2 + height * 0.45, -height * 0.26, width * 0.14, th, 3).fill({ color: M.woodLight })
+      .roundRect(width / 2 - height * 0.45 - width * 0.12, height * 0.2, width * 0.12, th, 3).fill({ color: M.woodDark });
+  }
+  const t = makeText(str, wood ? { size, fill: textColor, stroke: M.woodDark, strokeWidth: Math.max(4, size * 0.12) } : { size, fill: textColor });
   fitText(t, width - 40);
   c.addChild(g, t);
   /** @type {any} */ (c).label = t;
@@ -238,12 +264,14 @@ export function drawIcon(g, kind, s, color) {
 
 export const icon = (kind, s, color) => drawIcon(new Graphics(), kind, s, color);
 
-/** 타원 초상: 두꺼운 색 테 + 아래 받침 (금 테두리 대신) */
-export function makeCameo(texKey, r, ring = C.gold) {
+/** 타원 초상: 매트 놋쇠 액자 (어두운 바깥 선 + 평면 테) + 그림자 1단. 누를 수 없으니 받침 없음 */
+export function makeCameo(texKey, r, ring = M.brass) {
   const c = new Container();
-  const ry = r * 1.12, t = Math.max(6, r * 0.09);
+  if (ring === C.gold) ring = M.brass; // 예전 금색 지정도 매트 놋쇠로
+  const ry = r * 1.12, t = Math.max(6, r * 0.09), e = Math.max(2, t * 0.35);
   const back = new Graphics()
-    .ellipse(0, t * 0.8, r + t, ry + t).fill({ color: lipOf(ring) })
+    .ellipse(0, t * 0.7, r + t + e, ry + t + e).fill({ color: M.shadow, alpha: 0.3 })
+    .ellipse(0, 0, r + t + e, ry + t + e).fill({ color: ring === M.brass ? M.brassEdge : lipOf(ring) })
     .ellipse(0, 0, r + t, ry + t).fill({ color: ring });
   const s = new Sprite(getOval(texKey));
   s.anchor.set(0.5); s.width = r * 2; s.height = r * 2.24;
@@ -256,7 +284,7 @@ export function toast(parent, str, y = 1300) {
   const c = new Container();
   const t = makeText(str, { size: 32, fill: 0xffffff });
   const w = Math.max(360, t.width + 70);
-  c.addChild(duoSlab(w, 76, { color: DUO.surface[0], lip: C.wineDeep, depth: 6, r: 38 }), t);
+  c.addChild(flatSlab(w, 76, { color: DUO.surface[0], r: 38, shadow: 6 }), t);
   c.position.set(540, y);
   c.alpha = 0;
   parent.addChild(c);

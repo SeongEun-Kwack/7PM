@@ -109,10 +109,10 @@ function page1(pg, { cards }) {
   // 키워드 줄 (카드 하단 문구)
   label('L', cx - 62 + R_BADGE + 6, cy + 76 * sc + 12, 610, '키워드', '특수 능력 (수호 등)', C.wine);
   // ★ (위)와 Lv (아래)
-  const star = T('★ 별 · 3레벨마다 1개, 스탯 2배', { size: 28, bold: true, fill: C.goldDark });
+  const star = T('★ 별: 3레벨마다 1개, 스탯 2배', { size: 28, bold: true, fill: C.goldDark });
   star.position.set(540, 342);
   line(g, 540, cy - 114 * sc + 4, 540, 366, C.goldDark);
-  const lv = T('Lv · 같은 카드를 겹치면 +1', { size: 28, bold: true, fill: C.wine }); // 양옆 설명과 붙어 읽히지 않게 짧게
+  const lv = T('Lv: 같은 카드를 겹치면 +1', { size: 28, bold: true, fill: C.wine }); // 양옆 설명과 붙어 읽히지 않게 짧게
   lv.position.set(540, 876);
   line(g, 540, cy + (CH / 2 - 16) * sc + 8, 540, 860, C.wine);
   pg.addChild(star, lv);
@@ -123,7 +123,7 @@ function page1(pg, { cards }) {
   pg.addChild(head);
   const princess = def.princess;
   const kinds = [
-    ['unit', '전열·후열에 배치. 4스탯으로 싸워요'],
+    ['unit', '전열, 후열에 배치. 4스탯으로 싸워요'],
     ['building', '후열 전용. 인접 전열 강화'],
     ['spell', '내면 즉시 발동. 보드에는 안 남아요'],
   ];
@@ -164,7 +164,7 @@ function page2(pg) {
     pg.addChild(TL(name, 250, y - 44, { size: 38, bold: true, fill: C.wine }));
     pg.addChild(TL(desc, 250, y + 4, { size: 29, wrap: 700, lineHeight: 38 }));
   });
-  const rib = makeRibbon(`${FINAL_DAY}일차 자정 · 대관식`, { width: 620, height: 84, size: 40, color: 0x1b1f4a });
+  const rib = makeRibbon(`${FINAL_DAY}일차 자정, 대관식`, { width: 620, height: 84, size: 40, color: 0x1b1f4a });
   place(pg, rib, 540, 1305);
   const d = T('자정의 여왕을 이기면 왕관은 당신 것.\n하트 7개가 모두 깨지거나 여왕에게 지면 끝나요', { size: 28, wrap: 780, lineHeight: 38 });
   d.position.set(540, 1400);
@@ -323,7 +323,7 @@ function page5(pg) {
     bar.clear().roundRect(VIEW.x + VIEW.w + 4, by, 8, bh, 4).fill({ color: C.goldDark, alpha: 0.8 });
   };
   scrollBy(0);
-  const hint = T('위아래로 밀어 보세요 · 카드를 길게 눌러도 볼 수 있어요', { size: 24, fill: C.goldDark });
+  const hint = T('위아래로 밀어 보세요, 카드를 길게 눌러도 볼 수 있어요', { size: 24, fill: C.goldDark });
   hint.position.set(540, VIEW.y + VIEW.h + 30);
   pg.addChild(hint);
   return { scrollBy };

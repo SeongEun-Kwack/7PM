@@ -3,7 +3,7 @@ import { Container, Graphics } from 'pixi.js';
 import { format } from '../core/bignum.js';
 import { sfx, isMuted, setMuted } from '../core/sfx.js';
 import { FINAL_DAY } from '../logic/run.js';
-import { C } from './theme.js';
+import { C, M } from './theme.js';
 import { makeText, makeCameo, icon, drawIcon } from './ui.js';
 import { ClockDial } from './ClockDial.js';
 import { tween, ease } from './tween.js';
@@ -15,7 +15,8 @@ export class Hud extends Container {
     this.fx = fx;
     const bar = new Graphics()
       .rect(0, 0, 1080, 122).fill({ color: 0x0f172a })
-      .rect(0, 122, 1080, 4).fill({ color: 0x26365c }); // 금선 대신 면 색 차이
+      .rect(0, 122, 1080, 5).fill({ color: M.brass }) // 매트 놋쇠 띠 + 아래 그림자 1단
+      .rect(0, 127, 1080, 3).fill({ color: M.brassEdge });
     this.addChild(bar);
 
     this.cameo = makeCameo(`portrait:${run.princess.id}`, 40);
@@ -85,7 +86,7 @@ export class Hud extends Container {
     this.setGold(r.gold, false);
     this.dayText.text = `${r.day}일차`;
     const left = FINAL_DAY - r.day;
-    this.daySub.text = r.day > FINAL_DAY ? '엔들리스' : left > 0 ? `대관식까지 ${left}일` : '자정 · 대관식';
+    this.daySub.text = r.day > FINAL_DAY ? '엔들리스' : left > 0 ? `대관식까지 ${left}일` : '자정, 대관식';
     this.dial.setDay(Math.min(r.day, FINAL_DAY));
   }
 

@@ -9,6 +9,7 @@ import { starsOf, buildingText, isTurret, mult, speedMult } from '../logic/stats
 import { C, V2, ROUND_FONT } from './theme.js';
 import { makeText, fitText, drawIcon } from './ui.js';
 import { tween, tweenTo, ease } from './tween.js';
+import { frameTexture, gemTexture } from './matteArt.js';
 
 // 프레임 PNG 800×1120 을 1/4 로 표시
 export const CW = 200;
@@ -76,7 +77,7 @@ function kwBadge(k, v, size) {
 /** 보석 아이콘 + "+30%" 같은 짧은 수식 */
 function gemDelta(gem, label, size) {
   const c = new Container();
-  const sp = new Sprite(getTexture(`gem:${gem}`));
+  const sp = new Sprite(gemTexture(gem));
   sp.anchor.set(0.5); sp.width = sp.height = size;
   const t = num(label, size * 0.78, { fill: V2.inkBrown, stroke: null });
   t.anchor.set(0, 0.5); t.x = size * 0.55;
@@ -131,7 +132,7 @@ export class CardView extends Container {
     art.position.set(win.x + win.w / 2 - (tex.width * sc) / 2, win.y);
     const mask = new Graphics().rect(win.x, win.y, win.w, win.h).fill(0xffffff);
     art.mask = mask;
-    const frame = new Sprite(getTexture(`frame:${def.type}`));
+    const frame = new Sprite(frameTexture(def.type)) // 매트 놋쇠 프레임 (코드로 한 번 그려 캐시);
     frame.anchor.set(0.5); frame.width = CW; frame.height = CH;
     f.addChild(art, mask, frame);
 
@@ -161,7 +162,7 @@ export class CardView extends Container {
         if (key === 'loyalty' && !isUnit) continue;
         const b = new Container();
         b.position.set(m.x, m.y);
-        const g = new Sprite(getTexture(`gem:${m.gem}`));
+        const g = new Sprite(gemTexture(m.gem));
         g.anchor.set(0.5); g.width = g.height = m.r * 2.1;
         const t = num('0', m.base);
         b.addChild(g, t);

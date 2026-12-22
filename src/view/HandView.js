@@ -5,6 +5,7 @@ import { tween, tweenTo, ease } from './tween.js';
 
 export const HAND_Y = 1548;
 const MAX_W = 1000;
+const MAX_DROP = 18;     // px [제안] 부채 양끝 낙차 상한. 넘기면 버리기 칸, 덱을 덮는다
 const DRAG_START = 14;   // px (스테이지 좌표)
 const LONG_PRESS = 430;  // ms
 
@@ -44,12 +45,14 @@ export class HandView extends Container {
   slotFor(i, n) {
     const step = n > 1 ? Math.min(CW + 12, (MAX_W - CW) / (n - 1)) : 0;
     const mid = (n - 1) / 2, d = i - mid;
-    return { x: d * step, y: Math.abs(d) * Math.abs(d) * (n > 6 ? 1.5 : 4), r: n > 1 ? d * Math.min(0.05, 0.3 / n) : 0 };
+    // 끝 카드 낙차는 상한까지만 커지고, 사이는 포물선. 회전은 0.3/n 이라 끝에서도 0.15 rad 미만
+    const drop = Math.min(MAX_DROP, mid * mid * (n > 6 ? 1.5 : 4));
+    return { x: d * step, y: mid ? drop * (d / mid) ** 2 : 0, r: n > 1 ? d * Math.min(0.05, 0.3 / n) : 0 };
   }
 
   layout(ms = 260) {
     const n = this.cards.length;
-    return Promise.all(this.cards.map((v, i) => {
+    const moves = this.cards.map((v, i) => {
       // 드래그 중이거나 드롭 직후 아직 dragLayer 에 있는 카드는 건너뜀 (되돌아올 때 다시 배치됨)
       if (v.dragging || v.parent !== this) return null;
       const s = this.slotFor(i, n);
@@ -58,12 +61,14 @@ export class HandView extends Container {
       const props = { x: s.x, y: s.y - (sel ? 46 : v.hover ? 24 : 0), rotation: sel ? 0 : s.r, 'scale.x': sel ? 1.1 : 1, 'scale.y': sel ? 1.1 : 1 };
       if (!ms) { v.position.set(props.x, props.y); v.rotation = props.rotation; v.scale.set(props['scale.x']); return null; }
       return tweenTo(v, props, ms, ease.outCubic);
-    }));
+    });
+    // 선택한 카드는 겹친 이웃에 가리지 않게 맨 위로
+    if (this.selected?.parent === this) this.setChildIndex(this.selected, this.children.length - 1);
+    return Promise.all(moves);
   }
 
   select(v) {
     this.selected = this.selected === v ? null : v;
-    if (this.selected) this.setChildIndex(this.selected, this.children.length - 1);
     this.layout(180);
   }
 

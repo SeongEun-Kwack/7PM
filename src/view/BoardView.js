@@ -1,7 +1,8 @@
 // 양 진영 보드: 전열 4 + 후열 3 슬롯. 후열 Bi 는 전열 Fi, F(i+1) 사이에 놓인다.
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Sprite } from 'pixi.js';
 import { CardView, CW, CH } from './CardView.js';
-import { C } from './theme.js';
+import { C, M } from './theme.js';
+import { boardTexture } from './matteArt.js';
 import { makeText, shadeNum } from './ui.js';
 import { tween, ease } from './tween.js';
 
@@ -32,9 +33,13 @@ const HL = { place: C.goldLight, match: 0xfff2a0, replace: C.rose, cast: 0x9fd4f
 export class BoardView extends Container {
   constructor() {
     super();
+    // 나무 쟁반(적 자주, 나 청록) + 놋쇠 테 + 중앙 놋쇠 띠: 한 장의 텍스처 (한 번 그려 재사용)
+    const tray = boardTexture(LAYOUT.zone);
+    this.tray = new Sprite(tray.tex);
+    this.tray.position.set(tray.x, tray.y);
     this.slotLayer = new Container();
     this.cardLayer = new Container();
-    this.addChild(this.slotLayer, this.cardLayer);
+    this.addChild(this.tray, this.slotLayer, this.cardLayer);
     /** side → key(row+i) → {g, hl, label} */
     this.slots = { player: {}, enemy: {} };
     /** side → key → CardView */
@@ -53,11 +58,11 @@ export class BoardView extends Container {
     c.position.set(p.x, p.y);
     c.scale.set(p.scale);
     const enemy = side === 'enemy';
-    // 빈 슬롯: 테두리 없는 둥근 홈. 위쪽 안 그림자 1단으로 파인 느낌 (적: 자줏빛 남색, 나: 청록빛 남색)
-    const base = enemy ? 0x2a2140 : 0x16304a;
+    // 빈 슬롯: 테두리 없이 쟁반보다 한 단 어두운 홈. 위쪽 안 그림자 1단으로 파인 느낌
+    const base = shadeNum(enemy ? M.trayEnemy : M.trayPlayer, -0.28);
     const g = new Graphics()
       .roundRect(-CW / 2, -CH / 2, CW, CH, 24).fill({ color: shadeNum(base, -0.35) })
-      .roundRect(-CW / 2, -CH / 2 + 8, CW, CH - 8, 24).fill({ color: base });
+      .roundRect(-CW / 2, -CH / 2 + 10, CW, CH - 10, 24).fill({ color: base });
     const label = makeText(row === 'F' ? '전열' : '후열', { size: 22, fill: 0xffffff });
     label.alpha = enemy ? 0.18 : 0.3;
     label.y = 60;

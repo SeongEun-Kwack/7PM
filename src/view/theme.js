@@ -33,6 +33,23 @@ export const DUO = {
   bgTop: 0x1b2747,
 };
 
+// 혼합 톤 (12-22 결정): 남색 바탕 + 받침 버튼 + Jua 는 그대로, 판과 테는 매트한 나무, 놋쇠, 보석.
+// 매트 규칙: 광택, 그라데이션 하이라이트, 반사 없음. 평면 2~3톤 + 그림자 1단.
+export const M = {
+  brass: 0xe6b24a,      // 놋쇠 평면
+  brassShade: 0xb47c22, // 놋쇠 아래 그림자 1단 / 놋쇠 버튼 받침
+  brassEdge: 0x7a4c14,  // 놋쇠 바깥 어두운 선
+  brassText: 0x4a2a08,  // 놋쇠 위 글자
+  wood: 0x9a5a2e,       // 나무 평면
+  woodLight: 0xab6a3a,  // 나무 결 밝은 톤
+  woodDark: 0x7d4622,   // 나무 결 어두운 톤 / 나무 그림자
+  trayEnemy: 0x7a2d52,  // 적 쟁반: 자주 틴트를 입힌 나무
+  trayPlayer: 0x226a6c, // 내 쟁반: 청록 틴트를 입힌 나무
+  parchment: 0xf6e7c1,  // 양피지 평면
+  panel: 0xfff9ec,      // 정보 패널 (흰색보다 조금 따뜻하게)
+  shadow: 0x000000,     // 그림자 1단 색 (투명도 0.3)
+};
+
 export const FONT = '"Jua", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 export const TITLE_FONT = FONT; // 명조·세리프 폐기, Jua 하나로
 export const ROUND_FONT = FONT; // v2 시안의 둥근 숫자/라벨 글꼴

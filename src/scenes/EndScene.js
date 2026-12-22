@@ -5,7 +5,7 @@ import { format } from '../core/bignum.js';
 import { sfx } from '../core/sfx.js';
 import { PRINCESS_BY_ID } from '../data/princesses.js';
 import { FINAL_DAY } from '../logic/run.js';
-import { C } from '../view/theme.js';
+import { C, M } from '../view/theme.js';
 import { makeText, makeButton, makePanel, makeRibbon, makeCameo, makeBackdrop } from '../view/ui.js';
 import { Fx } from '../view/fx.js';
 import { tween, ease } from '../view/tween.js';
@@ -23,8 +23,8 @@ export class EndScene {
     fxLayer.label = 'fx'; // 축하 입자 (이펙트층)
     this.fx = new Fx(fxLayer, c);
     const p = run.princess;
-    const title = makeRibbon(victory ? '대관식의 주인' : '운명의 실이 끊어졌다', { width: 760, height: 120, size: 54, color: victory ? C.gold : C.wine, textColor: victory ? 0x5a3a00 : 0xffffff });
-    const cam = makeCameo(`portrait:${p.id}`, 150, victory ? C.goldLight : 0x8a8090);
+    const title = makeRibbon(victory ? '대관식의 주인' : '운명의 실이 끊어졌다', { width: 760, height: 120, size: 54, color: victory ? M.brass : C.wine, textColor: victory ? M.brassText : 0xffffff });
+    const cam = makeCameo(`portrait:${p.id}`, 150, victory ? M.brass : 0x8a8090);
     const name = makeText(`${p.title} ${p.nameKo}`, { size: 44, bold: true, fill: C.goldLight });
     const sub = makeText(victory ? '자정의 종이 울렸다. 왕관은 그대의 것.' : `${run.day}일차, 시곗바늘이 멈췄다.`, { size: 30, fill: C.cream });
     title.x = cam.x = name.x = sub.x = 540;
@@ -39,7 +39,7 @@ export class EndScene {
       ['레벨업', `${s.matches}회`],
       ['최고 별', `★ ${s.maxStar}`],
       ['최대 일격', format(s.bestHit)],
-      ['포섭 · 버린 카드', `${s.stolen} · ${s.discards}`],
+      ['포섭, 버린 카드', `${s.stolen}, ${s.discards}`],
       ['보조 공주', assist ? `${assist.title}` : '없음'],
     ];
     // 통계 판: 줄 수에 맞춘 높이, 위아래 여백 같게 (판과 글자를 한 묶음으로 쌓는다)
@@ -60,7 +60,7 @@ export class EndScene {
     c.addChild(stats);
     let rec = {};
     try { rec = JSON.parse(localStorage.getItem('7pm.best') || '{}'); } catch { /* 무시 */ }
-    const best = makeText(`최고 기록 ${rec.bestDay ?? run.day}일차 · 대관식 ${rec.victories ?? 0}회`, { size: 26, fill: C.cream });
+    const best = makeText(`최고 기록 ${rec.bestDay ?? run.day}일차, 대관식 ${rec.victories ?? 0}회`, { size: 26, fill: C.cream });
     best.x = 540;
     c.addChild(best);
 
