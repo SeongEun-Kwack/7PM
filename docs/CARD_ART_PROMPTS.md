@@ -17,7 +17,7 @@
 ### 아우렐리아 — `portraits/wealth` · 부
 
 ```
-flat vector illustration of an adult character, poised princess of wealth, golden blonde hair in buns with a tall golden tiara, pearl earrings, orange gown, holding one large gold coin, waist-up, front view, oversized round head, simple large eyes, built from smooth rounded geometric shapes, no outlines, bold saturated solid colors, single-step shadow, plain solid leaf green #4F9A35 background, wide empty margin on all sides
+flat vector illustration of an adult character, poised princess of wealth, bright lemon-yellow hair in buns with a tall golden tiara, pearl earrings, deep crimson gown, holding one large bright yellow gold coin, waist-up, front view, oversized round head, simple large eyes, built from smooth rounded geometric shapes, no outlines, bold saturated solid colors, single-step shadow, plain solid matte golden amber #C98A1B background, wide empty margin on all sides
 ```
 
 ### 발레리아 — `portraits/honor` · 명예
@@ -67,43 +67,43 @@ flat vector illustration of an adult character, majestic queen of midnight, blac
 ### 금박 회계관 — `wealth_01` · 유닛
 
 ```
-flat vector illustration of an adult character, young man accountant, gold-trimmed waistcoat, open ledger in one hand, slim rapier in the other, confident smirk, waist-up, front view, oversized round head, simple large eyes, built from smooth rounded geometric shapes, no outlines, bold saturated solid colors, single-step shadow, plain solid leaf green #4F9A35 background, wide empty margin on all sides
+flat vector illustration of an adult character, young man accountant, gold-trimmed waistcoat, open ledger in one hand, slim rapier in the other, confident smirk, waist-up, front view, oversized round head, simple large eyes, built from smooth rounded geometric shapes, no outlines, bold saturated solid colors, single-step shadow, plain solid matte golden amber #C98A1B background, wide empty margin on all sides
 ```
 
 ### 금화 용병대장 — `wealth_02` · 유닛
 
 ```
-flat vector illustration of an adult character, sturdy middle-aged woman mercenary captain, golden breastplate, raised round gold-rimmed shield, coin pouch at belt, calm stern eyes, waist-up, front view, oversized round head, simple large eyes, built from smooth rounded geometric shapes, no outlines, bold saturated solid colors, single-step shadow, plain solid leaf green #4F9A35 background, wide empty margin on all sides
+flat vector illustration of an adult character, sturdy middle-aged woman mercenary captain, golden breastplate, raised round gold-rimmed shield, coin pouch at belt, calm stern eyes, waist-up, front view, oversized round head, simple large eyes, built from smooth rounded geometric shapes, no outlines, bold saturated solid colors, single-step shadow, plain solid matte golden amber #C98A1B background, wide empty margin on all sides
 ```
 
 ### 황금 시계탑 — `wealth_03` · 건물
 
 ```
-flat vector illustration of single golden clock tower, clock face at noon, orange cone roof, gold coins piled at its base, centered single object group, chunky toy-like proportions, built from smooth rounded geometric shapes, no outlines, bold saturated solid colors, single-step shadow, plain solid leaf green #4F9A35 background, wide empty margin on all sides, without people
+flat vector illustration of single golden clock tower, clock face at noon, orange cone roof, gold coins piled at its base, centered single object group, chunky toy-like proportions, built from smooth rounded geometric shapes, no outlines, bold saturated solid colors, single-step shadow, plain solid matte golden amber #C98A1B background, wide empty margin on all sides, without people
 ```
 
 ### 투자 계약서 — `wealth_04` · 주문
 
 ```
-flat vector illustration of rolled contract scroll with a large gold wax seal, golden quill and a small stack of gold coins beside it, centered single object group, chunky toy-like proportions, built from smooth rounded geometric shapes, no outlines, bold saturated solid colors, single-step shadow, plain solid leaf green #4F9A35 background, wide empty margin on all sides, without people
+flat vector illustration of rolled contract scroll with a large gold wax seal, golden quill and a small stack of gold coins beside it, centered single object group, chunky toy-like proportions, built from smooth rounded geometric shapes, no outlines, bold saturated solid colors, single-step shadow, plain solid matte golden amber #C98A1B background, wide empty margin on all sides, without people
 ```
 
 ### 진주 저격수 — `wealth_05` · 유닛
 
 ```
-flat vector illustration of an adult character, graceful woman sharpshooter, pearl-trimmed jacket, long golden musket held diagonally, one eye closed, waist-up, front view, oversized round head, simple large eyes, built from smooth rounded geometric shapes, no outlines, bold saturated solid colors, single-step shadow, plain solid leaf green #4F9A35 background, wide empty margin on all sides
+flat vector illustration of an adult character, graceful woman sharpshooter, pearl-trimmed jacket, long golden musket held diagonally, one eye closed, waist-up, front view, oversized round head, simple large eyes, built from smooth rounded geometric shapes, no outlines, bold saturated solid colors, single-step shadow, plain solid matte golden amber #C98A1B background, wide empty margin on all sides
 ```
 
 ### 보석상의 저울 — `wealth_06` · 주문
 
 ```
-flat vector illustration of golden balance scale with a large pearl on one pan and gold coins on the other, centered single object group, chunky toy-like proportions, built from smooth rounded geometric shapes, no outlines, bold saturated solid colors, single-step shadow, plain solid leaf green #4F9A35 background, wide empty margin on all sides, without people
+flat vector illustration of golden balance scale with a large pearl on one pan and gold coins on the other, centered single object group, chunky toy-like proportions, built from smooth rounded geometric shapes, no outlines, bold saturated solid colors, single-step shadow, plain solid matte golden amber #C98A1B background, wide empty margin on all sides, without people
 ```
 
 ### 금화 투석탑 — `wealth_07` · 건물
 
 ```
-flat vector illustration of short golden cannon tower firing a single gold coin, pearl trim around the base, centered single object group, chunky toy-like proportions, built from smooth rounded geometric shapes, no outlines, bold saturated solid colors, single-step shadow, plain solid leaf green #4F9A35 background, wide empty margin on all sides, without people
+flat vector illustration of short golden cannon tower firing a single gold coin, pearl trim around the base, centered single object group, chunky toy-like proportions, built from smooth rounded geometric shapes, no outlines, bold saturated solid colors, single-step shadow, plain solid matte golden amber #C98A1B background, wide empty margin on all sides, without people
 ```
 
 ## 명예 · 발레리아
