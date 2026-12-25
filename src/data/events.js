@@ -1,4 +1,4 @@
-// 이벤트 데이터 (RULES §3.2). apply(run) 은 logic/run.js 의 Run 인스턴스를 받는다.
+// 이벤트 데이터. apply(run) 은 logic/run.js 의 Run 인스턴스를 받는다.
 import { FINAL_DAY } from '../logic/run.js';
 
 // 2일차 다과회 — 칙령 3택 1 (영구)
@@ -24,7 +24,7 @@ export function eventFor(day) {
   if (day === 3) return 'fairy';
   if (day === 5 || day === 9 || day === 12) return 'shop';
   if (day > FINAL_DAY && (day - FINAL_DAY) % 4 === 0) return 'shop'; // 엔들리스: 4일마다
-  // TODO: 청혼 사절(5~6일차), 티아라 소켓(8일차), 프리즘 공주(10일차) (RULES §3.2)
+  // 미구현: 청혼 사절, 티아라 소켓, 프리즘 공주 (docs/DECISIONS.md 열린 결정 3)
   return null;
 }
 

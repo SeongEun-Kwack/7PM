@@ -13,17 +13,11 @@ const once = (key, draw) => {
 
 const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
 /** 밝기 조절: f>0 흰쪽, f<0 검은쪽 */
-export function shade(c, f) {
+function shade(c, f) {
   const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
   const m = (x) => Math.max(0, Math.min(255, Math.round(f >= 0 ? x + (255 - x) * f : x * (1 + f))));
   return (m(r) << 16) | (m(g) << 8) | m(b);
 }
-/** 두 색 섞기 (t=0 a, t=1 b) */
-export function mix(a, b, t) {
-  const ch = (s) => Math.round((((a >> s) & 255) * (1 - t)) + (((b >> s) & 255) * t));
-  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
-}
-
 function canvas(w, h) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;

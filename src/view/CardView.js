@@ -2,11 +2,11 @@
 //   보석은 아래 테두리에 한 줄: 공격 · 속도 · 충성도 · 체력 (cards_and_icons.png)
 import { Container, Graphics, Sprite } from 'pixi.js';
 import { getTexture, getIcon } from '../assets/AssetLoader.js';
-import { KEYWORDS, kwLabel } from '../data/keywords.js';
+import { KEYWORDS } from '../data/keywords.js';
 import { format } from '../core/bignum.js';
 import { actionCount } from '../logic/combat.js';
-import { starsOf, buildingText, isTurret, mult, speedMult } from '../logic/stats.js';
-import { C, V2, ROUND_FONT } from './theme.js';
+import { starsOf, isTurret, mult, speedMult } from '../logic/stats.js';
+import { V2, ROUND_FONT } from './theme.js';
 import { makeText, fitText, drawIcon } from './ui.js';
 import { tween, tweenTo, ease } from './tween.js';
 import { frameTexture, gemTexture } from './matteArt.js';
@@ -40,17 +40,10 @@ export const MEDALS = {
  * @param {number} base  2자리 숫자 기준 글자 크기(px). 보드 카드 약 34, 손패 카드 약 26
  * @returns {number}     글자 크기(px)
  */
-export function gemFontSize(s, base) {
+function gemFontSize(s, base) {
   // 마침표·쉼표는 숫자 반 칸 정도 폭이라 0.4자로 센다. 2자까지 기준 크기, 이후 1자마다 12%씩 줄이되 기준의 60% 밑으로는 내리지 않는다.
   const len = [...s].reduce((n, ch) => n + (ch === '.' || ch === ',' ? 0.4 : 1), 0);
   return Math.round(base * Math.max(0.6, 1 - Math.max(0, len - 2) * 0.12));
-}
-
-/** 카드 설명 한 줄 (주문/건물 효과, 유닛 키워드) */
-export function cardRules(def, level = 1, kw = null) {
-  if (def.type === 'building') return buildingText(def, level);
-  if (def.type === 'spell') return def.text;
-  return kwLabel(kw ?? def.kw);
 }
 
 /** Jua 숫자 */

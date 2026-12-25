@@ -3,7 +3,7 @@ let ctx = null, master = null, noiseBuf = null;
 let muted = false;
 try { muted = localStorage.getItem('7pm.muted') === '1'; } catch { /* 저장소 없음 */ }
 
-export function initAudio() {
+function initAudio() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;

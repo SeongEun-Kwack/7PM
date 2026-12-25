@@ -172,7 +172,7 @@ export class Run {
     if (!mine || !theirs) return null;
     const place = (board, from, card) => {
       if (this.defs[card.defId].type !== 'building' || from.row === 'B') return from;
-      const i = board.B.findIndex((x, k) => !x || (from.row === 'B' && k === from.i));
+      const i = board.B.findIndex((x) => !x);
       return i < 0 ? null : { row: 'B', i };
     };
     const ownTo = place(this.board, own, theirs);
@@ -254,7 +254,6 @@ export class Run {
 
   cast(sp, s, ref) {
     switch (sp.type) {
-      case 'draw': return { drawn: this.draw(sp.n) };
       case 'gold': this.gold += sp.n; return { gold: sp.n, drawn: this.draw(sp.draw ?? 0) };
       case 'invest': {
         const pct = this.gold * sp.pct;
@@ -358,7 +357,6 @@ export class Run {
       } else this.stats.draws++;
       if (this.hearts <= 0 || (this.isFinal && !this.endless)) out.over = true;
     }
-    this.lastResult = out;
     return out;
   }
 

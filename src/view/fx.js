@@ -63,9 +63,6 @@ export class Fx {
 
   destroy() { Ticker.shared.remove(this._tick); }
 
-  /** 뷰의 중심을 효과 레이어 좌표로 */
-  posOf(view) { return this.layer.toLocal(view.getGlobalPosition()); }
-
   update(dt) {
     dt *= Math.min(tweenConfig.speed, 3);
     for (let i = this.parts.length - 1; i >= 0; i--) {
@@ -162,7 +159,6 @@ export class Fx {
 
   /** 금화가 from → to 로 날아감 */
   async coins(from, to, n = 5, onEach) {
-    const T = textures();
     const jobs = [];
     for (let i = 0; i < n; i++) {
       const s = new Graphics().circle(0, 0, 14).fill({ color: C.gold }).stroke({ color: C.goldDark, width: 3 }).circle(0, 0, 8).stroke({ color: C.goldLight, width: 2 });
@@ -180,7 +176,6 @@ export class Fx {
         onEach?.(i);
       }));
     }
-    void T;
     await Promise.all(jobs);
   }
 
