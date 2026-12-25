@@ -1,21 +1,24 @@
 # 7 Princess Match
 
 9 Kings를 세로형으로 재해석한 로그라이크 카드 오토배틀러. 공주 7명 중 1명을 골라 14일을 버티고 자정 대관식 보스를 이긴다.
-기준 빌드 v0.7.3 (2026-12-18). 이 저장소의 게임 코드는 아직 **이전 UI**다. 새 UI 적용이 다음 작업이다.
+`package.json` 버전은 0.7.3이지만 코드는 그 뒤로 **새 UI**(남색 바탕 + 매트한 나무·놋쇠, Jua 글꼴)로 바뀌었다. 게시본은 아직 0.7.3이다. 남은 UI 작업은 `docs/TASKS.md`.
 
 ## 먼저 읽을 것
 
 - `docs/TASKS.md`: 할 일, 순서, 담당, 수용 기준
 - `docs/DECISIONS.md`: 확정된 결정, 열린 결정, 알려진 문제
-- `design/reference/battle_v2.png`, `design/reference/cards_and_icons.png`: 새 UI의 기준 그림
+- `design/reference/battle_v2.png`, `design/reference/cards_and_icons.png`: UI의 기준 그림. 판과 테의 재질은 `theme.js`의 `M`(매트)이 우선한다
 
 ## 명령
 
 - `npm run dev`: http://localhost:8080 (`?fast=1` 연출 4배속, `?dummy=1` 더미 아트)
-- `npm test`: 규칙 상수, 카드 데이터, 런 완주와 재현성 (Node 22에서 확인)
-- `npm run build`: `dist/` 생성 (Pixi를 CDN 주소로 치환)
+- `npm test`: 규칙 상수, 카드 데이터, 이미지 목록, 숫자 표시, 기록 저장, 런 재현성 (1초 이내)
+- `npm run fuzz`: 무작위 조작으로 700런. 로직의 예외와 불변식 위반을 찾는다 (약 4초). 실패하면 `node tests/fuzz.mjs 1 <시드>`로 재현
+- `npm run smoke`: 실제 크롬에서 60초 동안 무작위 조작. 콘솔 오류와 멈춤을 찾는다. 배포본은 `npm run smoke -- --root dist`, 화면 저장은 `--shots <폴더>`
+- `npm run build`: `dist/` 생성. Pixi를 CDN 주소로 바꾸고 이미지를 WebP로 줄인다 (약 2MB)
 
-설치할 패키지는 없다. Pixi 8.23.0은 `vendor/`에 있다.
+게임 실행, `test`, `fuzz`에는 설치할 패키지가 없다. `smoke`와 이미지 축소에만 `npm install`이 필요하다 (playwright-core, sharp). 설치하지 않고 빌드하면 원본 이미지가 그대로 들어간다. Pixi 8.23.0은 `vendor/`에 있다.
+PR과 main 푸시마다 GitHub Actions(`.github/workflows/ci.yml`)가 위 네 가지를 돌린다. 문서만 바꾸면 돌지 않는다.
 
 ## 응답과 진행 방식
 
@@ -30,7 +33,7 @@
 - **손패 상한 없음, 모든 수치 상한 없음.** 이 게임 재미의 핵심이다. 예외는 무한 루프를 막는 행동 7회와 30라운드뿐이다.
 - `src/logic`은 렌더링과 분리된 순수 코드다. 전투는 시드 고정으로 이벤트 배열을 만들고, `CombatPlayer`가 재생만 한다. UI 작업에서는 `src/logic`과 `src/data`의 수치를 바꾸지 않는다.
 - 숫자는 `format()` 하나로 표시한다 (12.3K → 1.23M).
-- 이미지 키와 파일명은 고정이다.
+- 이미지 키와 파일명은 고정이다. 저장소에는 PNG 원본을 두고, WebP 변환은 빌드가 `dist/` 안에서만 한다.
 - 기존 게임(하스스톤, 매직, 발더스 게이트 3, 듀오링고)은 분위기 참고용이다. 캐릭터, 로고, 프레임을 베끼지 않는다.
 - 카드·초상 그림은 사용자가 Gemini 나노바나나로 직접 만들어 `assets/inbox/`에 넣는다. 프롬프트와 제작 리스트는 `docs/ART_LIST.md`, 기준은 `docs/ART_GUIDE.md`.
 
@@ -40,17 +43,19 @@
 |---|---|
 | `src/logic` | `run`(런 상태) · `combat`(전투) · `stats`(스탯·오라) · `enemy`(적 생성, `TUNE`) |
 | `src/data` | 카드 49장, 공주, 키워드 16종, 이벤트, 대사 |
-| `src/view` | `CardView` `BoardView` `HandView` `Hud` `CombatPlayer` `ClockDial` `overlays` `Tutorial` `SpeechBubble` `fx` `ui` `theme` `tween` |
+| `src/view` | `CardView` `BoardView` `HandView` `Hud` `CombatPlayer` `ClockDial` `overlays` `Tutorial` `SpeechBubble` `fx` `ui` `matteArt`(프레임·보석·쟁반을 코드로 그림) `theme` `tween` |
+| `src/core` | `SceneManager` `rng` `bignum`(`format`) `record`(최고 기록) `sfx` |
 | `src/scenes` | Boot, Title, Run(메인 루프, 약 1000줄), End |
 | `src/assets` | `AssetLoader`(manifest의 `present` 목록만 로드) · `DummyArt`(없는 이미지를 코드로 생성) |
 | `assets/` | 게임이 쓰는 이미지와 폰트 |
-| `design/` | 새 디자인 원본. 게임은 아직 쓰지 않는다 |
+| `design/` | 디자인 원본과 쓰지 않는 UI 이미지. 게임은 읽지 않는다 (테스트가 `icons/kw_*.svg`만 확인) |
+| `tests/` | 단위 테스트, `fuzz.mjs`(로직 퍼징), `browser/monkey.mjs`(브라우저 퍼징) |
 
 논리 해상도는 1080×1920 세로, 빌드 도구 없는 ES modules다. `RunScene.js`를 고치기 전에는 전체를 읽는다.
 
 ## 완료 기준
 
-1. `npm test` 통과
+1. `npm test`와 `npm run fuzz` 통과. 화면 코드를 바꿨다면 `npm run smoke`도
 2. 브라우저에서 바뀐 화면을 직접 본다. 콘솔 오류 0개
 3. 버그는 먼저 재현하고 원인을 고친다. 연출로 가리지 않는다
 4. 전투 수치를 바꿨다면 공주별 승률을 다시 잰다 (목표 30~45%, 허용 25~50%). 시뮬은 `docs/TASKS.md` 참고
