@@ -154,7 +154,7 @@ export class RunScene {
     sbar.position.set(560, BOTTOM_Y);
     this.statusText = makeText('', { size: 34, bold: true, fill: C.goldLight });
     sbar.addChild(darkPlate(460, 124, 34, 0.85), this.statusText);
-    this.hint = makeText('카드를 끌어 슬롯에 놓거나 버려요, 길게 누르면 확대', { size: 24, fill: C.cream });
+    this.hint = makeText('카드를 드래그&드롭 또는 길게 누르기', { size: 24, fill: C.cream });
     this.hint.position.set(540, LAYOUT.zone.player[1] + 22); // 진영 판 바로 아래
     this.hint.alpha = 0.75;
 

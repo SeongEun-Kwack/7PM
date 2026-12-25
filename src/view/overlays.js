@@ -15,9 +15,9 @@ import { tween, tweenTo, wait, ease } from './tween.js';
 import { Sprite } from 'pixi.js';
 
 /** 반투명 배경 + 페이드 인. close() 로 페이드 아웃 후 제거 */
-export function modal(layer, { dim = 0.78, tapClose = false, peek = false } = {}) {
+export function modal(layer, { dim = 0.78, color = 0x0a0410, tapClose = false, peek = false } = {}) {
   const m = new Container();
-  const bg = new Graphics().rect(0, 0, 1080, 1920).fill({ color: 0x0a0410, alpha: dim });
+  const bg = new Graphics().rect(0, 0, 1080, 1920).fill({ color, alpha: dim });
   bg.eventMode = 'static';
   m.addChild(bg);
   m.alpha = 0;

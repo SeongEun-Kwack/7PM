@@ -4,8 +4,8 @@ import { Container, Graphics } from 'pixi.js';
 import { sfx } from '../core/sfx.js';
 import { KEYWORDS } from '../data/keywords.js';
 import { FINAL_DAY } from '../logic/run.js';
-import { C } from './theme.js';
-import { makeText, makePanel, makeButton, makeRibbon, icon } from './ui.js';
+import { C, DUO } from './theme.js';
+import { makeText, makeButton, makeRibbon, icon } from './ui.js';
 import { CardView, CH, MEDALS } from './CardView.js';
 import { modal } from './overlays.js';
 import { tween, ease } from './tween.js';
@@ -340,13 +340,16 @@ const PAGES = [page1, page2, page3, page4, page5];
  */
 export function showTutorial(layer, { startPage = 0, cards, auto = false } = {}) {
   return new Promise((resolve) => {
-    const m = modal(layer, { dim: 0.88 });
+    const m = modal(layer, { dim: 0.5, color: 0x000000 }); // 검은색 50% 오버레이: 뒤의 게임 화면이 비쳐 보인다
     m.label = 'tutorial';
     m.eventMode = 'static';
-    const panel = makePanel(PW, PH);
+    // 흰 카드 + 회청색 받침 (듀오링고풍 흰 카드와 같은 톤)
+    const panel = new Graphics()
+      .roundRect(-PW / 2, -PH / 2 + 14, PW, PH, 40).fill({ color: DUO.card[1] })
+      .roundRect(-PW / 2, -PH / 2, PW, PH, 40).fill({ color: DUO.card[0] });
     panel.position.set(PX, PY);
     const frame = new Graphics().roundRect(PX - PW / 2 + 34, PY - PH / 2 + 34, PW - 68, PH - 68, 24).fill({ color: 0x000000, alpha: 0 }); // 안쪽 금테 없음 (흰 카드 하나로)
-    const rib = makeRibbon('', { width: 600, height: 84, size: 44 });
+    const rib = makeRibbon('', { width: 600, height: 84, size: 44, color: C.wine }); // 남색 제목 띠
     rib.position.set(PX, PY - PH / 2 + 62); // 패널 안쪽 (경계에 걸치지 않게). 아래 끝 282 < 내용 시작 285
     m.addChild(panel, frame);
     const pageLayer = new Container();

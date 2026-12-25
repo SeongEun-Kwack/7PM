@@ -11,6 +11,12 @@ import { tween, ease } from './tween.js';
  * @param {{size?:number, fill?:number, bold?:boolean, stroke?:number|null, strokeWidth?:number, align?:string,
  *   wrap?:number, anchor?:number|number[], title?:boolean, italic?:boolean, lineHeight?:number, shadow?:boolean, spacing?:number}} [o]
  */
+/**
+ * 화면 선명도 설정. main.js 의 fit() 이 스테이지 배율 × 기기 픽셀 비로 갱신한다.
+ * 글자 텍스처를 실제 화면 픽셀 수에 맞게 만들면 축소될 때 깨지지 않는다 (너무 크게 만들면 축소 과정에서 계단이 생긴다)
+ */
+export const RENDER = { textRes: 2 };
+
 export function makeText(str, o = {}) {
   const style = {
     fontFamily: o.title ? TITLE_FONT : FONT,
@@ -25,7 +31,7 @@ export function makeText(str, o = {}) {
   if (o.wrap) { style.wordWrap = true; style.wordWrapWidth = o.wrap; style.breakWords = true; }
   if (o.lineHeight) style.lineHeight = o.lineHeight;
   if (o.shadow) style.dropShadow = { color: 0x000000, alpha: 0.35, blur: 0, distance: 4, angle: Math.PI / 2 }; // 번짐 없는 1단 그림자
-  const t = new Text({ text: str, style, resolution: 2 });
+  const t = new Text({ text: str, style, resolution: RENDER.textRes });
   if (Array.isArray(o.anchor)) t.anchor.set(o.anchor[0], o.anchor[1]);
   else t.anchor.set(o.anchor ?? 0.5);
   return t;

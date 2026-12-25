@@ -1,11 +1,15 @@
 // 부트스트랩: Pixi Application, 1080x1920 논리 스테이지 레터박스, 씬 등록
-import { Application, Container, Graphics } from 'pixi.js';
+import { Application, Container, Graphics, Text, TextureSource } from 'pixi.js';
 import { SceneManager } from './core/SceneManager.js';
 import { BootScene } from './scenes/BootScene.js';
 import { TitleScene } from './scenes/TitleScene.js';
 import { RunScene } from './scenes/RunScene.js';
 import { EndScene } from './scenes/EndScene.js';
 import { tweenConfig } from './view/tween.js';
+import { RENDER } from './view/ui.js';
+
+// 큰 그림(카드 원화 900px 안팎)을 작게 줄여 그릴 때 계단 현상이 없도록 모든 텍스처에 밉맵을 만든다
+TextureSource.defaultOptions.autoGenerateMipmaps = true;
 
 export const STAGE_W = 1080;
 export const STAGE_H = 1920;
@@ -31,6 +35,13 @@ async function main() {
     const w = app.screen.width, h = app.screen.height;
     const s = Math.min(w / STAGE_W, h / STAGE_H);
     root.scale.set(s);
+    // 글자 해상도 = 화면 픽셀/스테이지 픽셀 (카드 속 작은 글자는 한 번 더 줄어드므로 1.5배 여유, 1~3 사이)
+    const res = Math.min(3, Math.max(1, Math.ceil(s * app.renderer.resolution * 1.5 * 4) / 4));
+    if (res !== RENDER.textRes) {
+      RENDER.textRes = res;
+      const walk = (n) => { if (n instanceof Text) n.resolution = res; n.children?.forEach(walk); };
+      walk(root);
+    }
     root.position.set((w - STAGE_W * s) / 2, (h - STAGE_H * s) / 2);
     const x1 = root.x + STAGE_W * s, y1 = root.y + STAGE_H * s;
     bars.clear().rect(0, 0, w, root.y).rect(0, y1, w, h - y1).rect(0, 0, root.x, h).rect(x1, 0, w - x1, h).fill(0x07030c);
