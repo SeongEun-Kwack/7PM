@@ -1,10 +1,13 @@
 // 인수인계용 최소 테스트. 원래의 단위 테스트·밸런스 시뮬(sim.js)은 사용자의 seven-princess-match.zip에 있다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Run, FINAL_DAY, HAND_KEEP, DRAW_PER_DAY } from '../src/logic/run.js';
 import { actionCount } from '../src/logic/combat.js';
 import { KEYWORDS } from '../src/data/keywords.js';
+import { format } from '../src/core/bignum.js';
 
 const url = (p) => new URL(`../${p}`, import.meta.url);
 const raw = JSON.parse(readFileSync(url('src/data/cards.json')));
@@ -56,4 +59,30 @@ function play(princessId, seed) {
 
 test('공주 7명 모두 런이 끝까지 진행되고 결과가 재현된다', () => {
   for (const id of new Set(cards.map((c) => c.princess))) assert.equal(play(id, 42), play(id, 42));
+});
+
+test('format(): 12.3K, 1.23M, 아주 큰 수', () => {
+  const cases = [[0, '0'], [-0.4, '0'], [999, '999'], [1234, '1,234'], [9999, '9,999'], [12345, '12.3K'], [-12345, '-12.3K'], [999999, '1.00M'], [1.234e6, '1.23M'], [5e9, '5.00B'], [2e12, '2.00T'], [1e15, '1.00aa'], [Infinity, '∞']];
+  for (const [x, want] of cases) assert.equal(format(x), want, String(x));
+});
+
+test('manifest: present 목록의 파일이 모두 있고, 등록되지 않은 이미지가 없다', () => {
+  const m = JSON.parse(readFileSync(url('assets/manifest.json')));
+  for (const k of m.present) assert.ok(existsSync(url(m.basePath + m.keys[k])), k);
+  const listed = new Set(Object.values(m.keys));
+  const files = readdirSync(url(m.basePath), { recursive: true, withFileTypes: true }).filter((f) => f.isFile())
+    .map((f) => relative(fileURLToPath(url(m.basePath)), join(f.parentPath, f.name)).replaceAll('\\', '/'));
+  assert.deepEqual(files.filter((f) => !listed.has(f)), []);
+});
+
+test('최고 기록: 저장한 값을 그대로 읽는다', async () => {
+  const mem = {};
+  globalThis.localStorage = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; } };
+  const { loadRecord, saveRecord } = await import('../src/core/record.js');
+  const run = (day, bestHit) => ({ day, princess: { id: 'honor' }, stats: { bestHit } });
+  assert.deepEqual(loadRecord(), {});
+  saveRecord(run(14, 50), true);
+  saveRecord(run(5, 9));
+  assert.deepEqual(loadRecord(), { bestDay: 14, byPrincess: { honor: { wins: 1, bestDay: 14 } }, victories: 1, bestHit: 50 });
+  delete globalThis.localStorage;
 });
