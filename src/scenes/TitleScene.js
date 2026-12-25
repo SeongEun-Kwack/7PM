@@ -2,6 +2,7 @@
 import { Container, Graphics, Sprite } from 'pixi.js';
 import { getTexture } from '../assets/AssetLoader.js';
 import { PRINCESSES } from '../data/princesses.js';
+import { loadRecord } from '../core/record.js';
 import { sfx } from '../core/sfx.js';
 import { C, M } from '../view/theme.js';
 import { makeText, makeButton, makeRibbon, makeCameo, fitText, makeBackdrop } from '../view/ui.js';
@@ -68,8 +69,7 @@ export class TitleScene {
     this.startWrap.addChild(this.startBtn);
     c.addChild(this.startWrap);
 
-    let rec = {};
-    try { rec = JSON.parse(localStorage.getItem('7pm.best14') || '{}'); } catch { /* 무시 */ }
+    const rec = loadRecord();
     const best = makeText(rec.bestDay ? `최고 기록: ${rec.bestDay}일차, 대관식 ${rec.victories ?? 0}회` : '시곗바늘이 자정을 가리키면, 왕관의 주인이 정해진다', { size: 24, fill: C.cream });
     best.alpha = 0.8;
     best.position.set(CX, 1850);
@@ -188,7 +188,7 @@ export class TitleScene {
       [pool[i], pool[j]] = [pool[j], pool[i]];
     }
     const [next, old] = this.swap(this.cards);
-    const views = pool.slice(0, FAN.length).map((def, i) => {
+    const views = pool.slice(0, FAN.length).map((def) => {
       const v = new CardView({ def, level: 1 });
       v.scale.set(CARD_SCALE);
       next.addChild(v);
