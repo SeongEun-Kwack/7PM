@@ -44,14 +44,18 @@ const slot = () => [pick(rng, [180, 420, 660, 900]) + (rng() - 0.5) * 80, 260 + 
 
 /** 상점, 보스 전날, 엔들리스처럼 처음부터는 닿기 어려운 날에서 시작한다 */
 const startMidRun = () => page.evaluate(async ([day, princess, seed]) => {
+  // 시작 버튼과 같은 중복 방지 플래그를 쓴다. 전환 중에 go() 를 또 부르면 실제로는 없는 오류가 난다
+  const title = __game.scenes.current;
+  if (__game.scenes.currentName !== 'title' || title.starting) return;
+  title.starting = true;
   const { Run, FINAL_DAY } = await import(new URL('src/logic/run.js', location.href).href);
-  const cards = __game.scenes.current.mgr.data.cards;
+  const cards = title.mgr.data.cards;
   const run = new Run({ princessId: princess, cards, seed });
   run.day = day; run.gold = 60; run.hand.push(run.newCard(run.pool[0]));
   if (day >= FINAL_DAY) run.continueEndless();
   const units = cards.filter((c) => c.type === 'unit').map((c) => c.id);
   for (let i = 0; i < 4; i++) run.board.F[i] = { uid: run.uid(), defId: units[(seed + i * 5) % units.length], level: day + 2, buffAtk: 0, buffHp: 0, kw: {} };
-  if (__game.scenes.currentName === 'title') void __game.scenes.go('run', { run });
+  void __game.scenes.go('run', { run });
 }, [pick(rng, [1, 2, 4, 8, 12, 13, 13, 17]), pick(rng, ['wealth', 'honor', 'beauty', 'holiness', 'wisdom', 'wickedness', 'freedom']), Math.floor(rng() * 1e6)]);
 
 /** 한 번의 무작위 조작 */
