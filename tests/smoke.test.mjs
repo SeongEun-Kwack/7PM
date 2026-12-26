@@ -86,3 +86,9 @@ test('최고 기록: 저장한 값을 그대로 읽는다', async () => {
   assert.deepEqual(loadRecord(), { bestDay: 14, byPrincess: { honor: { wins: 1, bestDay: 14 } }, victories: 1, bestHit: 50 });
   delete globalThis.localStorage;
 });
+
+test('하트 손실: H안은 살아남은 적의 절반(올림), 최소 1', async () => {
+  const { heartLoss } = await import('../src/logic/run.js');
+  assert.deepEqual([0, 1, 2, 3, 7].map((n) => heartLoss(n)), [1, 1, 1, 2, 4]);
+  assert.deepEqual([0, 1, 2, 3, 7].map((n) => heartLoss(n, 'full')), [1, 1, 2, 3, 7]);
+});

@@ -127,9 +127,10 @@ function windowPath(ctx, type, grow = 0) {
   }
 }
 
-/** 카드 프레임 800×1120: 매트 놋쇠 테 + 결 있는 색 몸통 + 창 + 리본 + 양피지 구획 + 위 톱니 */
-export function frameTexture(type) {
-  return once(`frame:${type}`, () => {
+/** 카드 프레임 800×1120: 매트 놋쇠 테 + 결 있는 색 몸통 + 창 + 리본 + 양피지 구획 + 위 톱니.
+ * board: 보드 카드용('stats' | 'plain'). 이름 리본과 톱니 없이 양피지를 올려 아래 숫자 자리를 비운다 */
+export function frameTexture(type, board = false) {
+  return once(`frame:${type}:${board}`, () => {
     const col = FRAME_COLOR[type] ?? FRAME_COLOR.unit;
     const [c, ctx] = canvas(800, 1120);
     // 놋쇠 테
@@ -149,6 +150,13 @@ export function frameTexture(type) {
     ctx.globalCompositeOperation = 'destination-out';
     windowPath(ctx, type, 0); ctx.fillStyle = '#000'; ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
+    if (board) {
+      rr(ctx, 60, 668, 680, 300, 30); fill(ctx, 0x6b3a12);
+      rr(ctx, 68, 676, 664, 284, 24); fill(ctx, M.parchment);
+      rr(ctx, 68, 676, 664, 16, [24, 24, 0, 0]); fill(ctx, shade(M.parchment, -0.08));
+      if (board === 'stats') { rr(ctx, 30, 984, 740, 100, [0, 0, 40, 40]); fill(ctx, shade(col.tail, -0.5)); } // 보석 줄 바탕: 어둡게 깔아 색이 살게
+      return c;
+    }
     // 이름 리본: 꼬리 + 평면 띠 + 아래 그림자 1단
     ctx.fillStyle = hex(col.tail);
     ctx.beginPath(); ctx.moveTo(8, 650); ctx.lineTo(70, 650); ctx.lineTo(70, 790); ctx.lineTo(8, 790); ctx.lineTo(34, 720); ctx.closePath(); ctx.fill();
