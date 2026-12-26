@@ -91,11 +91,12 @@ export class BoardView extends Container {
         const model = { uid: s.uid, def: defs[s.defId], level: s.level, stats: statMap.get(s.uid), kw: s.kw };
         if (v && v.uid === s.uid && v.def.id === s.defId) { v.update(model); return; }
         if (v) v.destroy({ children: true });
-        v = new CardView(model, { faceUp });
+        v = new CardView(model, { faceUp, board: true });
         const p = slotPos(side, row, i);
         v.position.set(p.x, p.y);
         v.scale.set(p.scale);
         v.slot = { side, row, i };
+        v.fitRow();
         if (side === 'enemy') v.setGlow(C.enemy, 0.5);
         this.cardLayer.addChild(v);
         map.set(key, v);

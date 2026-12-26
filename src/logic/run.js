@@ -10,12 +10,16 @@ export const FINAL_DAY = 14; // 런 길이: 이 일차가 대관식 무도회(�
 export const HAND_KEEP = 1; // 전투 전 손패에 남길 장수
 export const DRAW_PER_DAY = 3; // 하루 기본 드로우 (칙령/패시브의 drawPerDay 로만 증가)
 
+/** 패배했을 때 깨지는 하트 수 (최소 1). half = 살아남은 적의 절반(올림), full = 전부 */
+export const heartLoss = (survivors, rule = 'half') => Math.max(1, rule === 'full' ? survivors : Math.ceil(survivors / 2));
+
 // 전투에만 의미 있는 패시브 (적 공주에게도 적용)
 const combatPassive = (p) => ({ grant: p.grant, atkPct: p.atkPct, loyPct: p.loyPct, hpPct: p.hpPct, speedAdd: p.speedAdd, roundHealPct: p.roundHealPct });
 
 export class Run {
-  /** @param {{princessId:string, cards:any[], seed?:number}} o */
-  constructor({ princessId, cards, seed = Date.now() % 1e9 }) {
+  /** @param {{princessId:string, cards:any[], seed?:number, heartRule?:'half'|'full'}} o */
+  constructor({ princessId, cards, seed = Date.now() % 1e9, heartRule = 'half' }) {
+    this.heartRule = heartRule;
     this.seed = seed;
     this.rng = mulberry32(seed);
     this.cards = cards;
@@ -351,7 +355,7 @@ export class Run {
       if (this.isFinal && !this.endless) out.victory = true;
     } else {
       if (end.winner === 'B') {
-        out.heartsLost = Math.max(1, end.survivors.B);
+        out.heartsLost = heartLoss(end.survivors.B, this.heartRule);
         this.hearts = Math.max(0, this.hearts - out.heartsLost);
         this.stats.losses++;
       } else this.stats.draws++;

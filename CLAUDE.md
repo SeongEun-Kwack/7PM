@@ -1,7 +1,7 @@
 # 7 Princess Match
 
 9 Kings를 세로형으로 재해석한 로그라이크 카드 오토배틀러. 공주 7명 중 1명을 골라 14일을 버티고 자정 대관식 보스를 이긴다.
-`package.json` 버전은 0.7.3이지만 코드는 그 뒤로 **새 UI**(남색 바탕 + 매트한 나무·놋쇠, Jua 글꼴)로 바뀌었다. 게시본은 아직 0.7.3이다. 남은 UI 작업은 `docs/TASKS.md`.
+v0.8.0부터 **새 UI**(남색 바탕 + 매트한 나무·놋쇠, Jua 글꼴)다. 2026-12-27 플레이테스트용으로 게시했다. 남은 UI 작업은 `docs/TASKS.md`.
 
 ## 먼저 읽을 것
 
@@ -44,7 +44,7 @@ PR과 main 푸시마다 GitHub Actions(`.github/workflows/ci.yml`)가 위 네 �
 | `src/logic` | `run`(런 상태) · `combat`(전투) · `stats`(스탯·오라) · `enemy`(적 생성, `TUNE`) |
 | `src/data` | 카드 49장, 공주, 키워드 16종, 이벤트, 대사 |
 | `src/view` | `CardView` `BoardView` `HandView` `Hud` `CombatPlayer` `ClockDial` `overlays` `Tutorial` `SpeechBubble` `fx` `ui` `matteArt`(프레임·보석·쟁반을 코드로 그림) `theme` `tween` |
-| `src/core` | `SceneManager` `rng` `bignum`(`format`) `record`(최고 기록) `sfx` |
+| `src/core` | `SceneManager` `rng` `bignum`(`format`) `record`(최고 기록) `heartRule`(시험 규칙) `sfx` |
 | `src/scenes` | Boot, Title, Run(메인 루프, 약 1000줄), End |
 | `src/assets` | `AssetLoader`(manifest의 `present` 목록만 로드) · `DummyArt`(없는 이미지를 코드로 생성) |
 | `assets/` | 게임이 쓰는 이미지와 폰트 |

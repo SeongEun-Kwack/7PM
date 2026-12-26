@@ -6,7 +6,7 @@ import { KEYWORDS } from '../data/keywords.js';
 import { format } from '../core/bignum.js';
 import { actionCount } from '../logic/combat.js';
 import { starsOf, isTurret, mult, speedMult } from '../logic/stats.js';
-import { V2, ROUND_FONT } from './theme.js';
+import { M, V2, ROUND_FONT } from './theme.js';
 import { makeText, fitText, drawIcon } from './ui.js';
 import { tween, tweenTo, ease } from './tween.js';
 import { frameTexture, gemTexture } from './matteArt.js';
@@ -31,6 +31,24 @@ export const MEDALS = {
 };
 
 /**
+ * 보드 전용 배치 (폰 폭 405px 에서 읽히게). 보석 4개는 그대로 한 줄이고 이름 글자만 뺀다.
+ * 크기는 카드 로컬 px. size: 글자 크기 [2자 이하, 3자, 그 이상]. 화면 CSS px = 크기 × 카드 배율 × 0.375.
+ */
+const BOARD_MEDALS = {
+  atk: { x: -82, y: 114, d: 62, size: [40, 35, 27] },
+  speed: { x: -27, y: 118, d: 46, size: [31, 28, 24] },
+  loyalty: { x: 27, y: 118, d: 46, size: [31, 28, 24] },
+  hp: { x: 82, y: 114, d: 62, size: [40, 35, 27] },
+};
+/** 후열은 카드가 작고 옆 칸과 간격이 넓어 글자를 더 키운다. half: 보석 줄이 쓸 수 있는 반폭 (카드 반폭 100) */
+const BOARD_ROW = { F: { k: 1, half: 112 }, B: { k: 1.15, half: 125 } };
+const BOARD_PANEL_Y = 59; // 이름 리본 자리까지 올린 키워드 구획 중심
+const BOARD_GEM_UP = 9;   // 숫자에 가려도 보석 모양과 색이 보이게 보석은 위로, 숫자는 살짝 아래로
+
+/** 마침표, 쉼표를 0.4자로 센 글자 수 */
+const textLen = (s) => [...s].reduce((n, ch) => n + (ch === '.' || ch === ',' ? 0.4 : 1), 0);
+
+/**
  * v2 스탯 보석 안 숫자의 글자 크기 (작업 4에서 setStat이 사용).
  * 보석 크기는 고정이고 숫자 길이는 상한이 없다. format() 결과의 예:
  *   '7' · '96' · '120' · '1,234' · '12.3K' · '1.23M' · '999T' · '1.23e45'
@@ -42,7 +60,7 @@ export const MEDALS = {
  */
 function gemFontSize(s, base) {
   // 마침표·쉼표는 숫자 반 칸 정도 폭이라 0.4자로 센다. 2자까지 기준 크기, 이후 1자마다 12%씩 줄이되 기준의 60% 밑으로는 내리지 않는다.
-  const len = [...s].reduce((n, ch) => n + (ch === '.' || ch === ',' ? 0.4 : 1), 0);
+  const len = textLen(s);
   return Math.round(base * Math.max(0.6, 1 - Math.max(0, len - 2) * 0.12));
 }
 
@@ -97,10 +115,12 @@ function row(items, gap, maxW) {
 export class CardView extends Container {
   /**
    * @param {{def:any, level?:number, stats?:any, kw?:any, uid?:number}} model
-   * @param {{faceUp?:boolean}} [o]
+   * @param {{faceUp?:boolean, board?:boolean}} [o] board: 보드에 놓인 카드 (큰 숫자, 이름 글자 없음)
    */
-  constructor(model, { faceUp = true } = {}) {
+  constructor(model, { faceUp = true, board = false } = {}) {
     super();
+    this.onBoard = board;
+    this.boardRow = 'F';
     this.model = model;
     this.uid = model.uid;
     this.def = model.def;
@@ -125,17 +145,19 @@ export class CardView extends Container {
     art.position.set(win.x + win.w / 2 - (tex.width * sc) / 2, win.y);
     const mask = new Graphics().rect(win.x, win.y, win.w, win.h).fill(0xffffff);
     art.mask = mask;
-    const frame = new Sprite(frameTexture(def.type)) // 매트 놋쇠 프레임 (코드로 한 번 그려 캐시);
+    const frame = new Sprite(frameTexture(def.type, board && (def.type === 'unit' || isTurret(def) ? 'stats' : 'plain'))) // 매트 놋쇠 프레임 (코드로 한 번 그려 캐시);
     frame.anchor.set(0.5); frame.width = CW; frame.height = CH;
     f.addChild(art, mask, frame);
 
-    const name = num(def.nameKo, 20, { strokeWidth: 4 });
-    name.y = RIBBON_Y; fitText(name, 150);
-    f.addChild(name);
+    if (!board) {
+      const name = num(def.nameKo, 20, { strokeWidth: 4 });
+      name.y = RIBBON_Y; fitText(name, 150);
+      f.addChild(name);
+    }
 
     // 양피지 구획: 키워드 배지 · 건물 수식 · 주문 짧은 글
     this.panel = new Container();
-    this.panel.y = PANEL.y;
+    this.panel.y = board ? BOARD_PANEL_Y : PANEL.y;
     f.addChild(this.panel);
 
     // 레벨(위 톱니)과 별
@@ -153,11 +175,13 @@ export class CardView extends Container {
     if (hasStats) {
       for (const [key, m] of Object.entries(MEDALS)) {
         if (key === 'loyalty' && !isUnit) continue;
+        const bm = board ? BOARD_MEDALS[key] : null;
         const b = new Container();
-        b.position.set(m.x, m.y);
+        b.position.set((bm ?? m).x, (bm ?? m).y);
         const g = new Sprite(gemTexture(m.gem));
-        g.anchor.set(0.5); g.width = g.height = m.r * 2.1;
-        const t = num('0', m.base);
+        g.anchor.set(0.5); g.width = g.height = bm ? bm.d : m.r * 2.1;
+        const t = num('0', bm ? bm.size[0] : m.base);
+        if (bm) { g.y = -BOARD_GEM_UP; t.y = 3; }
         b.addChild(g, t);
         f.addChild(b);
         this.medals[key] = b;
@@ -167,7 +191,8 @@ export class CardView extends Container {
 
     // 공격 횟수 ×N (N ≥ 2): 그림 창 왼쪽 위
     this.actBadge = new Container();
-    this.actBadge.position.set(win.x + 22, win.y + 16);
+    this.actBadge.position.set(win.x + (board ? 28 : 22), win.y + (board ? 36 : 16));
+    if (board) this.actBadge.scale.set(1.35);
     this.actBadge.visible = false;
     this.actText = num('×2', 17);
     this.actBadge.addChild(new Graphics().roundRect(-21, -12, 42, 24, 12).fill({ color: V2.discardBottom }), this.actText);
@@ -185,6 +210,43 @@ export class CardView extends Container {
     this.body.addChild(this.front, this.back);
     this.update(model);
     this.applyFace();
+    // 전투 중 이동, 변절로 줄이 바뀌면(slotRow) 그 줄의 크기로 다시 맞춘다
+    if (board) this.onRender = () => this.fitRow();
+  }
+
+  /** 보드 카드: 지금 서 있는 줄에 맞춰 글자 크기 갱신 */
+  fitRow() {
+    const row = (this.slotRow ?? this.slot?.row) === 'B' ? 'B' : 'F';
+    if (row === this.boardRow) return;
+    this.boardRow = row;
+    this.setLevel(this.level);
+    for (const k of Object.keys(this.statText)) this.setStat(k, this.cur[k]);
+  }
+
+  /** 보드 보석 한 줄: 숫자 폭에 맞춰 옆으로 밀고, 넘치면 가로로만 좁힌 뒤 마지막에 전체를 줄인다 */
+  layoutBoardRow() {
+    const { k, half } = BOARD_ROW[this.boardRow];
+    const keys = Object.keys(this.statText);
+    const gap = 3;
+    const items = keys.map((key) => {
+      const t = this.statText[key];
+      t.scale.set(1);
+      const gem = BOARD_MEDALS[key].d * k;
+      this.medals[key].children[0].width = this.medals[key].children[0].height = gem;
+      return { key, t, text: t.width, gem: gem * 0.92 }; // 0.92: 보석 텍스처의 실제 그림 폭
+    });
+    const need = (sx, s) => items.reduce((n, it) => n + Math.max(it.text * sx, it.gem) * s, gap * (items.length - 1));
+    let sx = 1, s = 1;
+    while (need(sx, s) > half * 2 && sx > 0.78) sx -= 0.02;
+    while (need(sx, s) > half * 2 && s > 0.5) s -= 0.02;
+    const w = items.map((it) => Math.max(it.text * sx, it.gem) * s);
+    const x = items.map((it) => BOARD_MEDALS[it.key].x);
+    for (let i = 0; i < x.length; i++) x[i] = Math.max(x[i], i ? x[i - 1] + (w[i - 1] + w[i]) / 2 + gap : -half + w[0] / 2);
+    for (let i = x.length - 1; i >= 0; i--) x[i] = Math.min(x[i], i < x.length - 1 ? x[i + 1] - (w[i + 1] + w[i]) / 2 - gap : half - w[i] / 2);
+    items.forEach((it, i) => {
+      this.medals[it.key].x = x[i];
+      it.t.scale.set(sx * s, s);
+    });
   }
 
   applyFace() { this.front.visible = this.faceUp; this.back.visible = !this.faceUp; }
@@ -243,6 +305,12 @@ export class CardView extends Container {
     const t = this.statText[key];
     if (!t) return;
     t.text = format(Math.max(0, value));
+    if (this.onBoard) {
+      const len = textLen(t.text);
+      t.style.fontSize = Math.round(BOARD_MEDALS[key].size[len <= 2 ? 0 : len <= 3 ? 1 : 2] * BOARD_ROW[this.boardRow].k);
+      this.layoutBoardRow();
+      return;
+    }
     t.style.fontSize = gemFontSize(t.text, MEDALS[key].base);
     fitText(t, MEDALS[key].r * 1.55); // 보석 안쪽 면 폭
   }
@@ -251,6 +319,8 @@ export class CardView extends Container {
     this.level = level;
     const n = starsOf(level);
     this.stars.removeChildren().forEach((c) => c.destroy());
+    this.levelTag.removeChildren().forEach((c) => c.destroy());
+    if (this.onBoard) return this.boardLevel(level, n);
     if (n > 0) {
       // 별 알약: "3 + 별" (문자 기호 대신 아이콘)
       const t = num(format(n), 18, { fill: V2.star });
@@ -259,10 +329,30 @@ export class CardView extends Container {
       t.x = -w / 2 + 6 + t.width / 2; s.x = w / 2 - 13;
       this.stars.addChild(new Graphics().roundRect(-w / 2, -13, w, 26, 13).fill({ color: V2.levelBand }), t, s);
     }
-    this.levelTag.removeChildren().forEach((c) => c.destroy());
     const t = num(format(level), 13, { strokeWidth: 0, stroke: null });
     fitText(t, 20);
     this.levelTag.addChild(t);
+  }
+
+  /** 보드 레벨표: 놋쇠 원 안의 큰 레벨 숫자, 별이 있으면 오른쪽에 붙는 알약 */
+  boardLevel(level, stars) {
+    const lv = num(format(level), 30, { fill: V2.inkBrown, stroke: null });
+    fitText(lv, 34);
+    const disc = new Graphics().circle(0, 0, 22).fill({ color: M.brassEdge }).circle(0, 0, 19).fill({ color: M.brass });
+    const tag = new Container();
+    if (stars > 0) {
+      const t = num(format(stars), 26, { fill: V2.star, stroke: null });
+      fitText(t, 34);
+      const s = drawIcon(new Graphics(), 'star', 24, V2.star);
+      const w = t.width + 34; // 숫자 + 별 + 여백
+      t.x = 22 + t.width / 2; s.x = 22 + t.width + 14;
+      tag.addChild(new Graphics().roundRect(0, -17, 22 + w, 34, 17).fill({ color: V2.levelBand }), t, s);
+      tag.addChild(disc, lv);
+      tag.pivot.x = w / 2;
+    } else tag.addChild(disc, lv);
+    tag.scale.set(BOARD_ROW[this.boardRow].k);
+    this.levelTag.y = GEAR_Y + 3;
+    this.levelTag.addChild(tag);
   }
 
   /** 테두리 글로우: null | 색 */
