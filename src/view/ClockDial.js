@@ -8,7 +8,7 @@ import { FINAL_DAY } from '../logic/run.js';
 const LAPS = Math.ceil(FINAL_DAY / 7); // 시계 바퀴 수 (7칸씩)
 
 /** 일차 → 각도 (7일마다 한 바퀴, 7·14일차가 꼭대기=자정) */
-export const dayAngle = (d) => (d / 7) * Math.PI * 2;
+const dayAngle = (d) => (d / 7) * Math.PI * 2;
 
 export class ClockDial extends Container {
   /** @param {number} R 반지름 */

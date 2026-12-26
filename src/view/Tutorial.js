@@ -336,9 +336,9 @@ const PAGES = [page1, page2, page3, page4, page5];
 /**
  * 도움말 모달. 닫히면 resolve.
  * @param {Container} layer 오버레이 레이어
- * @param {{startPage?:number, cards:any[]}} o cards: 카드 정의 배열(샘플 카드 표시용)
+ * @param {{cards:any[]}} o cards: 카드 정의 배열(샘플 카드 표시용)
  */
-export function showTutorial(layer, { startPage = 0, cards, auto = false } = {}) {
+export function showTutorial(layer, { cards } = {}) {
   return new Promise((resolve) => {
     const m = modal(layer, { dim: 0.5, color: 0x000000 }); // 검은색 50% 오버레이: 뒤의 게임 화면이 비쳐 보인다
     m.label = 'tutorial';
@@ -355,7 +355,7 @@ export function showTutorial(layer, { startPage = 0, cards, auto = false } = {})
     const pageLayer = new Container();
     m.addChild(pageLayer, rib);
 
-    let page = Math.max(0, Math.min(PAGES.length - 1, startPage)), cur = null, busy = false, closing = false;
+    let page = 0, cur = null, busy = false, closing = false;
 
     const pager = new Container();
     const dotG = [];

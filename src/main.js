@@ -11,8 +11,8 @@ import { RENDER } from './view/ui.js';
 // 큰 그림(카드 원화 900px 안팎)을 작게 줄여 그릴 때 계단 현상이 없도록 모든 텍스처에 밉맵을 만든다
 TextureSource.defaultOptions.autoGenerateMipmaps = true;
 
-export const STAGE_W = 1080;
-export const STAGE_H = 1920;
+const STAGE_W = 1080;
+const STAGE_H = 1920;
 
 async function main() {
   const app = new Application();

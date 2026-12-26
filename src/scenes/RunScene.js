@@ -8,6 +8,7 @@ import { Run, FINAL_DAY } from '../logic/run.js';
 import { buildSide, starsOf, isTurret } from '../logic/stats.js';
 import { sfx } from '../core/sfx.js';
 import { format } from '../core/bignum.js';
+import { saveRecord } from '../core/record.js';
 import { C } from '../view/theme.js';
 import { makeText, makeButton, makeCameo, darkPlate, flatSlab, dashedRoundRect, icon, toast, fitText, makeBackdrop } from '../view/ui.js';
 import { Fx } from '../view/fx.js';
@@ -274,15 +275,15 @@ export class RunScene {
     if (event) await this.runEvent(event);
     await this.challenge();
     this.enterPrep();
-    if (r.day === 1 && !tutorialHidden()) await this.openHelp(true); // 새 런 1일차 준비 시작 시 도움말 자동 표시 (다시 보지 않기 전까지)
+    if (r.day === 1 && !tutorialHidden()) await this.openHelp(); // 새 런 1일차 준비 시작 시 도움말 자동 표시 (다시 보지 않기 전까지)
     await this.maybeAutoBattle(); // 손패가 처음부터 1장 이하면 바로 전투
   }
 
   /** 도움말 모달 (전투 중에는 열지 않음) */
-  async openHelp(auto = false) {
+  async openHelp() {
     if (this.phase === 'battle' || this.phase === 'starting' || this.helpOpen) return;
     this.helpOpen = true;
-    await showTutorial(this.overlay, { cards: this.run.cards, auto });
+    await showTutorial(this.overlay, { cards: this.run.cards });
     this.helpOpen = false;
     this.maybeAutoBattle();
   }
@@ -311,7 +312,6 @@ export class RunScene {
     const dial = new ClockDial(300);
     dial.position.set(540, 860);
     dial.setDay(Math.min(r.day, FINAL_DAY));
-    this.spunDial = dial; // 검증용
     const t = makeText('오늘의 도전자는…', { size: 60, bold: true, fill: C.goldLight });
     t.position.set(540, 410);
     const s = makeText(' ', { size: 44, fill: C.cream });
@@ -353,12 +353,10 @@ export class RunScene {
   /** 공주 대사 한 줄 (kind: intro/win/lose/bigHit/defect/lowHp) */
   lineOf(side, kind) {
     const me = this.run.princess.id, foe = this.run.rival?.princessId;
-    // 상대별 전용 대사(자매 관계)를 위해 맞상대 id 전달
-    return side === 'player' ? pickLine(me, kind, { vs: foe }) : pickLine(foe, kind, { vs: me });
+    return pickLine(side === 'player' ? me : foe, kind);
   }
   say(side, kind, hold) { return this.talk.say(side, this.lineOf(side, kind), { hold }); }
   sayMaybe(side, kind) { this.talk.trigger(side, this.lineOf(side, kind), { hold: 1500 }); }
-
 
   enterPrep() {
     this.phase = 'prep';
@@ -924,7 +922,7 @@ export class RunScene {
     this.status.visible = false;
     this.hud.setHelpEnabled(true);
     if (res.over || res.victory) {
-      this.saveRecord(res.victory);
+      saveRecord(r, res.victory);
       return this.mgr.go('end', { run: r, victory: res.victory });
     }
     // 보상 화면 전에 보드를 전투 전 상태(내 카드 원본)로 되돌린다
@@ -946,7 +944,7 @@ export class RunScene {
       await this.flyToDeck(id);
       toast(this.overlay, `${r.defs[id]?.nameKo ?? '카드'} — 손패와 풀에 추가`, 1400);
     }
-    this.saveRecord(false, true);
+    saveRecord(r);
     await this.nextDay();
   }
 
@@ -1003,20 +1001,5 @@ export class RunScene {
     const a = this.say(w, 'win', 1000);
     await wait(650);
     await Promise.all([a, this.say(l, 'lose', 1000)]);
-  }
-
-  /** 최고 기록 저장 (localStorage) */
-  saveRecord(victory, progressOnly = false) {
-    try {
-      const key = '7pm.best14'; // 14일 런 기록 (21일 시절 기록과 분리)
-      const rec = JSON.parse(localStorage.getItem(key) || '{}');
-      rec.bestDay = Math.max(rec.bestDay ?? 0, this.run.day);
-      rec.byPrincess = rec.byPrincess ?? {};
-      const p = (rec.byPrincess[this.run.princess.id] ??= { wins: 0, bestDay: 0 });
-      p.bestDay = Math.max(p.bestDay, this.run.day);
-      if (victory && !progressOnly) { rec.victories = (rec.victories ?? 0) + 1; p.wins++; }
-      rec.bestHit = Math.max(rec.bestHit ?? 0, this.run.stats.bestHit);
-      localStorage.setItem(key, JSON.stringify(rec));
-    } catch { /* 저장소 사용 불가 */ }
   }
 }

@@ -1,16 +1,15 @@
 // 절차적 더미 아트 (Canvas2D) — 실제 이미지가 없을 때만 사용된다.
 // 스타일: 로코코 카메오(파스텔 배경 위 상아색 부조 실루엣) + 금박 장식.
-export const hex = (n) => '#' + n.toString(16).padStart(6, '0');
+const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 
 /** 색 밝기 조절 (f>0 밝게, f<0 어둡게) */
-export function shade(color, f) {
+function shade(color, f) {
   const r = (color >> 16) & 255, g = (color >> 8) & 255, b = color & 255;
   const m = (c) => Math.max(0, Math.min(255, Math.round(f >= 0 ? c + (255 - c) * f : c * (1 + f))));
   return (m(r) << 16) | (m(g) << 8) | m(b);
 }
 
-const GOLD = '#c9a24a', GOLD_L = '#f3dc9a', GOLD_D = '#7a5a1e', IVORY = '#fbf3e0';
-const TITLE_FONT = '"Cormorant Garamond", "Gowun Batang", serif';
+const GOLD = '#c9a24a', GOLD_L = '#f3dc9a', GOLD_D = '#7a5a1e';
 
 function makeCanvas(w, h) {
   const c = document.createElement('canvas');
@@ -83,7 +82,7 @@ function damask(ctx, w, h, step, color) {
  * 문양. (cx,cy) 중심, r 반경
  * @param {string} shape coin|shield|heart|halo|eye|skull|wing|clock|sword
  */
-export function drawEmblem(ctx, shape, cx, cy, r, fill = '#fff', stroke = 'rgba(0,0,0,.45)') {
+function drawEmblem(ctx, shape, cx, cy, r, fill = '#fff', stroke = 'rgba(0,0,0,.45)') {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.fillStyle = fill; ctx.strokeStyle = stroke;
@@ -356,26 +355,6 @@ export function portrait(princess) {
   return c;
 }
 
-/** 카드 앞면 바탕 (400x544): 상아 양피지 + 금박 이중 테두리 + 로코코 모서리 */
-export function frame() {
-  const [c, ctx] = makeCanvas(400, 544);
-  const W = 400, H = 544;
-  ctx.fillStyle = goldGrad(ctx, 0, 0, W, H);
-  ctx.beginPath(); ctx.roundRect(0, 0, W, H, 30); ctx.fill();
-  const p = ctx.createLinearGradient(0, 0, 0, H);
-  p.addColorStop(0, '#fffaf0'); p.addColorStop(1, '#efe0bd');
-  ctx.fillStyle = p;
-  ctx.beginPath(); ctx.roundRect(10, 10, W - 20, H - 20, 22); ctx.fill();
-  damask(ctx, W, H, 70, 'rgba(201,162,74,0.10)');
-  ctx.strokeStyle = GOLD; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.roundRect(22, 22, W - 44, H - 44, 14); ctx.stroke();
-  ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.roundRect(28, 28, W - 56, H - 56, 10); ctx.stroke();
-  ctx.strokeStyle = GOLD_D; ctx.fillStyle = GOLD; ctx.lineWidth = 4;
-  corners(ctx, W, H, 20, 62);
-  return c;
-}
-
 /** 카드 뒷면 (400x544): 밤하늘 타로 + 금빛 시계 문자판 */
 export function cardBack() {
   const [c, ctx] = makeCanvas(400, 544);
@@ -396,7 +375,7 @@ export function cardBack() {
   ctx.strokeStyle = GOLD; ctx.lineWidth = 5;
   ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
   ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, R - 14, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = GOLD_L; ctx.font = `700 30px ${TITLE_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = GOLD_L; ctx.font = `700 30px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const roman = ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
   roman.forEach((r, i) => {
     const a = (i / 12) * Math.PI * 2;
@@ -413,47 +392,6 @@ export function cardBack() {
   return c;
 }
 
-/** 버튼 바탕 (480x120): 금박 알약형 */
-export function button() {
-  const [c, ctx] = makeCanvas(480, 120);
-  ctx.fillStyle = goldGrad(ctx, 0, 0, 0, 120);
-  ctx.beginPath(); ctx.roundRect(2, 2, 476, 116, 58); ctx.fill();
-  const g = ctx.createLinearGradient(0, 8, 0, 112);
-  g.addColorStop(0, '#fff6dc'); g.addColorStop(1, '#ead39a');
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.roundRect(9, 9, 462, 102, 51); ctx.fill();
-  ctx.strokeStyle = 'rgba(122,90,30,0.6)'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.roundRect(16, 16, 448, 88, 44); ctx.stroke();
-  return c;
-}
-
-/** 패널 바탕 (256x256, 9-slice 테두리 64px): 상아 + 금 테두리 + 모서리 소용돌이 */
-export function panel() {
-  const [c, ctx] = makeCanvas(256, 256);
-  ctx.fillStyle = goldGrad(ctx, 0, 0, 256, 256);
-  ctx.beginPath(); ctx.roundRect(0, 0, 256, 256, 28); ctx.fill();
-  ctx.fillStyle = '#fbf3e0';
-  ctx.beginPath(); ctx.roundRect(8, 8, 240, 240, 22); ctx.fill();
-  ctx.strokeStyle = GOLD; ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.roundRect(18, 18, 220, 220, 14); ctx.stroke();
-  ctx.strokeStyle = GOLD_D; ctx.fillStyle = GOLD; ctx.lineWidth = 3;
-  corners(ctx, 256, 256, 16, 44);
-  return c;
-}
-
-/** 배경 (1080x1920): 한밤의 자주·와인 그라데이션 + 다마스크 + 비네트 */
-export function background() {
-  const [c, ctx] = makeCanvas(1080, 1920);
-  const g = ctx.createLinearGradient(0, 0, 0, 1920);
-  g.addColorStop(0, '#1a0d24'); g.addColorStop(0.4, '#2c1028'); g.addColorStop(0.6, '#2a0f24'); g.addColorStop(1, '#120819');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, 1080, 1920);
-  damask(ctx, 1080, 1920, 120, 'rgba(201,162,74,0.05)');
-  const v = ctx.createRadialGradient(540, 960, 300, 540, 960, 1150);
-  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.6)');
-  ctx.fillStyle = v; ctx.fillRect(0, 0, 1080, 1920);
-  return c;
-}
-
 /** 작은 아이콘용 문양 (128x128, 흰색 → tint) */
 export function emblemIcon(shape) {
   const [c, ctx] = makeCanvas(128, 128);
@@ -461,14 +399,11 @@ export function emblemIcon(shape) {
   return c;
 }
 
-/** 교체 가능한 문양 아이콘 이름 (emblem:<name>) */
-export const EMBLEM_NAMES = ['coin', 'shield', 'heart', 'halo', 'eye', 'skull', 'wing', 'clock', 'sword'];
-
 /**
  * 파티클/연출용 흰색 텍스처 (fx.js 의 기본 절차 텍스처와 동일한 모양). name: dot|spark|shard|star|ray
  * 파일 교체용 내보내기에 사용. 흰색 + 알파로 만들어야 tint 가 먹는다.
  */
-export const FX_SPECS = { dot: 32, spark: 48, shard: 32, star: 48, ray: 64 };
+const FX_SPECS = { dot: 32, spark: 48, shard: 32, star: 48, ray: 64 };
 export function fxTexture(name) {
   const size = FX_SPECS[name];
   const [c, x] = makeCanvas(size, size);
@@ -498,5 +433,3 @@ export function fxTexture(name) {
   } else throw new Error('unknown fx texture ' + name);
   return c;
 }
-
-export { IVORY };

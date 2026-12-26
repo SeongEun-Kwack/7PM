@@ -58,7 +58,6 @@ export function buildSide(board, defs, { passive = {}, mods = {}, gold = 0 } = {
       };
       units.push(u);
       at[row + i] = u;
-      if (def.type === 'building') u.isBuilding = true;
     });
   }
   // 건물 오라: 인접 전열 유닛 강화

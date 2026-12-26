@@ -53,4 +53,4 @@
 ## 나중에
 
 - **밸런스 시뮬:** 이 저장소에는 `tests/sim.js`가 없다. 사용자가 가진 예전 `seven-princess-match.zip`에 원본이 있으니, 전투 수치를 바꾸기 전에 요청해서 가져온다. 새로 만들면 AI가 달라 이전 승률과 바로 비교할 수 없다.
-- **`scripts/gen-manifest.js`, `docs/RULES.md`** 도 그 zip에만 있다. manifest는 `present` 목록에 `card:<id>` 같은 키를 직접 추가해도 된다.
+- **`scripts/gen-manifest.js`, `docs/RULES.md`** 도 그 zip에만 있다. manifest는 `keys`와 `present`에 `card:<id>` 같은 키를 직접 추가한다. 빠뜨리면 `npm test`가 알려 준다.

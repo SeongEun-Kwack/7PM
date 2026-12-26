@@ -3,7 +3,7 @@ import { Container } from 'pixi.js';
 import { CardView, CW } from './CardView.js';
 import { tween, tweenTo, ease } from './tween.js';
 
-export const HAND_Y = 1548;
+const HAND_Y = 1548;
 const MAX_W = 1000;
 const MAX_DROP = 18;     // px [제안] 부채 양끝 낙차 상한. 넘기면 버리기 칸, 덱을 덮는다
 const DRAG_START = 14;   // px (스테이지 좌표)

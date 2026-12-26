@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  pull_request:
+    paths-ignore: ['**/*.md', 'docs/**', 'design/**']
+  push:
+    branches: [main]
+    paths-ignore: ['**/*.md', 'docs/**', 'design/**']
+
+# 같은 브랜치/PR 의 이전 실행은 취소
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # 의존성 설치 없이 빠르게
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm test
+      - run: npm run fuzz
+
+  # 빌드 + 브라우저 스모크 (러너에 설치된 google-chrome 사용, 내려받기 없음)
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run smoke -- --root dist

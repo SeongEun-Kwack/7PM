@@ -1,7 +1,7 @@
 // 결과: 대관식 승리 / 운명 단절. 런 통계 + 최고 기록, 타이틀로 또는 엔들리스 계속
-import { Container, Sprite } from 'pixi.js';
-import { getTexture } from '../assets/AssetLoader.js';
+import { Container } from 'pixi.js';
 import { format } from '../core/bignum.js';
+import { loadRecord } from '../core/record.js';
 import { sfx } from '../core/sfx.js';
 import { PRINCESS_BY_ID } from '../data/princesses.js';
 import { FINAL_DAY } from '../logic/run.js';
@@ -58,8 +58,7 @@ export class EndScene {
       stats.addChild(a, b);
     });
     c.addChild(stats);
-    let rec = {};
-    try { rec = JSON.parse(localStorage.getItem('7pm.best') || '{}'); } catch { /* 무시 */ }
+    const rec = loadRecord();
     const best = makeText(`최고 기록 ${rec.bestDay ?? run.day}일차, 대관식 ${rec.victories ?? 0}회`, { size: 26, fill: C.cream });
     best.x = 540;
     c.addChild(best);

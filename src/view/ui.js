@@ -1,8 +1,8 @@
 // 공용 UI: 텍스트, 버튼, 패널, 리본 배너, 아이콘
 import { Container, FillGradient, Graphics, Sprite, Text, Ticker } from 'pixi.js';
-import { getTexture, getOval } from '../assets/AssetLoader.js';
+import { getOval } from '../assets/AssetLoader.js';
 import { sfx } from '../core/sfx.js';
-import { C, DUO, M, FONT, TITLE_FONT } from './theme.js';
+import { C, DUO, M, FONT } from './theme.js';
 import { tween, ease } from './tween.js';
 
 /**
@@ -19,10 +19,10 @@ export const RENDER = { textRes: 2 };
 
 export function makeText(str, o = {}) {
   const style = {
-    fontFamily: o.title ? TITLE_FONT : FONT,
+    fontFamily: FONT,
     fontSize: o.size ?? 28,
     fill: o.fill ?? C.ivory,
-    fontWeight: '400', // Jua는 굵기 하나. 가짜 굵게·기울임은 번져 보여서 쓰지 않는다 (bold/italic 인자는 무시)
+    fontWeight: '400', // Jua는 굵기 하나. 가짜 굵게·기울임은 번져 보여서 쓰지 않는다 (bold/italic/title 인자는 무시)
     fontStyle: 'normal',
     align: o.align ?? 'center',
     letterSpacing: o.spacing ?? 0,
@@ -46,7 +46,7 @@ export function fitText(t, maxWidth, base = 1) {
 /** 받침 색: 몸통 색에서 아랫면 색을 만든다. 버튼·패널·이름표·초상 테가 모두 이 함수를 쓴다 */
 // 규칙: HSL에서 명도를 비율로 낮추고(밝은 색은 덜), 진한 색은 채도를 조금 올리고, 색상을 6° 옮긴다.
 // 노랑 → 주황 받침, 초록 → 연두 받침처럼 탁해지지 않고 같은 색 계열로 진해진다.
-export function lipOf(color) {
+function lipOf(color) {
   const [h, s, l] = toHsl(color);
   if (s === 0) return fromHsl(0, 0, l * (l > 0.85 ? 0.88 : 0.72)); // 무채색은 색을 더하지 않는다
   const l2 = l * (l > 0.85 ? 0.88 : 0.75);          // 비율로 낮춰 어두운 남색이 검정이 되지 않게
@@ -67,17 +67,6 @@ function fromHsl(h, s, l) {
   const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
   const f = (n) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))));
   return (f(0) << 16) | (f(8) << 8) | f(4);
-}
-
-/**
- * 받침 있는 둥근 면 (듀오링고풍의 기본 단위). 중심 0,0. 받침은 아래로 lip 만큼 튀어나온다.
- * @param {number} w @param {number} h @param {{color?:number, lip?:number, depth?:number, r?:number, alpha?:number}} [o]
- */
-export function duoSlab(w, h, { color = DUO.card[0], lip, depth = 8, r = 28, alpha = 1 } = {}) {
-  const g = new Graphics();
-  g.roundRect(-w / 2, -h / 2 + depth, w, h, r).fill({ color: lip ?? lipOf(color), alpha });
-  g.roundRect(-w / 2, -h / 2, w, h, r).fill({ color, alpha });
-  return g;
 }
 
 /**
@@ -222,9 +211,9 @@ export function makeRerollButton({ onTap, width = 520 } = {}) {
 
 /**
  * 이름표, 제목, 배너: 받침 없는 평면 알약 + 그림자 1단 (누를 수 없으니 버튼과 모양을 나눈다).
- * 색을 주지 않으면 매트 나무 명판 (평면 + 결 2톤). border 인자는 호환용으로 받고 쓰지 않는다
+ * 색을 주지 않으면 매트 나무 명판 (평면 + 결 2톤)
  */
-export function makeRibbon(str, { width = 420, height = 64, color, textColor = 0xffffff, size = 32, border: _border } = {}) {
+export function makeRibbon(str, { width = 420, height = 64, color, textColor = 0xffffff, size = 32 } = {}) {
   const c = new Container();
   const wood = color == null;
   const g = flatSlab(width, height, { color: wood ? M.wood : color, r: height / 2, shadow: Math.max(4, Math.round(height * 0.08)) });

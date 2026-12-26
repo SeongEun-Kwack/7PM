@@ -1,5 +1,5 @@
 // 모달 오버레이: 확대 보기, 결과 리본, 운명의 카드(3택1), 칙령 선택, 보석상, 일차 시계
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Sprite } from 'pixi.js';
 import { sfx } from '../core/sfx.js';
 import { format } from '../core/bignum.js';
 import { KEYWORDS, TYPE_KO } from '../data/keywords.js';
@@ -8,11 +8,10 @@ import { buildingText, isTurret } from '../logic/stats.js';
 import { actionCount, RULES } from '../logic/combat.js';
 import { C } from './theme.js';
 import { makeText, makePanel, makeButton, makeRibbon, makeRerollButton, icon, darkPlate, toast } from './ui.js';
-import { CardView, CW, CH } from './CardView.js';
+import { CardView } from './CardView.js';
 import { ClockDial } from './ClockDial.js';
 import { getEmblem } from '../assets/AssetLoader.js';
 import { tween, tweenTo, wait, ease } from './tween.js';
-import { Sprite } from 'pixi.js';
 
 /** 반투명 배경 + 페이드 인. close() 로 페이드 아웃 후 제거 */
 export function modal(layer, { dim = 0.78, color = 0x0a0410, tapClose = false, peek = false } = {}) {
@@ -413,5 +412,3 @@ export async function showClock(layer, day, { title, sub, onTick }) {
   await wait(700);
   await m.close();
 }
-
-export { CW, CH };
