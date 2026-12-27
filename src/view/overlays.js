@@ -233,7 +233,7 @@ export function chooseCard(layer, defs, ids, { title, sub = '', faceDown = false
         return tweenTo(v, { x: 540 + off(k) * 315, y: 900, rotation: off(k) * 0.06 }, 420, ease.outBack);
       })));
       if (faceDown) {
-        for (const v of views) { sfx.flip(); await v.flip(true, 320); }
+        await Promise.all(views.map((v, k) => wait(k * 90).then(() => { sfx.flip(); return v.flip(true, 320); })));
       }
       views.forEach((v) => {
         v.eventMode = 'static'; v.cursor = 'pointer';

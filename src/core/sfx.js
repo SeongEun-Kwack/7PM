@@ -3,23 +3,50 @@ let ctx = null, master = null, noiseBuf = null;
 let muted = false;
 try { muted = localStorage.getItem('7pm.muted') === '1'; } catch { /* 저장소 없음 */ }
 
+// 같은 소리 최소 간격(ms). 코인(fx.coins)은 70ms 간격이라 40ms에 안 걸린다
+const GAP = { hit: 60, whoosh: 60, tick: 80, death: 90 }, GAP_DEFAULT = 40;
+const MAX_VOICES = 12;
+const KEEP = new Set(['victory', 'defeat', 'star', 'defect']); // 넘쳐도 안 버림
+const lastAt = {};
+let voices = 0, keep = false;
+
+// 컴프레서: 겹쳐서 커질 때만 누른다
+const THRESHOLD = -8, RATIO = 4;
+
+// 멈춘(suspended·interrupted) 오디오 다시 켜기
+function resume() {
+  if (ctx && ctx.state !== 'running') ctx.resume()?.catch(() => { /* 다음 입력에서 재시도 */ });
+}
+
 function initAudio() {
-  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+  if (ctx) { resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   ctx = new AC();
   master = ctx.createGain();
   master.gain.value = muted ? 0 : 0.45;
-  master.connect(ctx.destination);
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = THRESHOLD;
+  comp.ratio.value = RATIO;
+  comp.knee.value = 0;
+  comp.attack.value = 0.003;
+  comp.release.value = 0.15;
+  const trim = ctx.createGain(); // 컴프레서의 자동 메이크업 게인을 상쇄해 원래 음량 유지
+  trim.gain.value = 10 ** (THRESHOLD * (1 - 1 / RATIO) * 0.6 / 20);
+  master.connect(comp).connect(trim).connect(ctx.destination);
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  resume();
 }
 
-// 첫 입력에서 자동 시작
+// 첫 입력에서 시작, 앱에 돌아온 뒤에도 입력마다 확인
 if (typeof window !== 'undefined') {
-  const start = () => { initAudio(); window.removeEventListener('pointerdown', start); };
-  window.addEventListener('pointerdown', start);
+  window.addEventListener('pointerdown', initAudio, true);
+  window.addEventListener('pointerup', initAudio, true);
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resume(); });
 }
 
 export const isMuted = () => muted;
@@ -29,9 +56,12 @@ export function setMuted(m) {
   if (master) master.gain.value = m ? 0 : 0.45;
 }
 
+const full = () => !keep && voices >= MAX_VOICES;
+function hold(src) { voices++; src.onended = () => { voices--; }; }
+
 /** 단음: 주파수 f(Hz), 길이 dur(s) */
 function tone(f, dur, { type = 'sine', vol = 0.25, slide = 0, delay = 0, attack = 0.005 } = {}) {
-  if (!ctx || muted) return;
+  if (!ctx || muted || full()) return;
   const t0 = ctx.currentTime + delay;
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type;
@@ -41,12 +71,13 @@ function tone(f, dur, { type = 'sine', vol = 0.25, slide = 0, delay = 0, attack 
   g.gain.exponentialRampToValueAtTime(vol, t0 + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   o.connect(g).connect(master);
+  hold(o);
   o.start(t0); o.stop(t0 + dur + 0.02);
 }
 
 /** 노이즈 버스트 (필터 통과) */
 function noise(dur, { vol = 0.3, freq = 1200, q = 0.8, type = 'lowpass', delay = 0, sweep = 0 } = {}) {
-  if (!ctx || muted) return;
+  if (!ctx || muted || full()) return;
   const t0 = ctx.currentTime + delay;
   const s = ctx.createBufferSource(); s.buffer = noiseBuf;
   const f = ctx.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t0); f.Q.value = q;
@@ -55,12 +86,13 @@ function noise(dur, { vol = 0.3, freq = 1200, q = 0.8, type = 'lowpass', delay =
   g.gain.setValueAtTime(vol, t0);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   s.connect(f).connect(g).connect(master);
+  hold(s);
   s.start(t0, Math.random() * 0.5); s.stop(t0 + dur + 0.02);
 }
 
 const NOTE = (n) => 440 * Math.pow(2, (n - 69) / 12); // MIDI → Hz
 
-export const sfx = {
+const SOUNDS = {
   click() { tone(880, 0.05, { type: 'triangle', vol: 0.12 }); },
   draw() { noise(0.12, { vol: 0.18, freq: 3000, type: 'bandpass', sweep: 6000 }); },
   flip() { noise(0.08, { vol: 0.2, freq: 2500, type: 'bandpass' }); tone(1200, 0.06, { type: 'triangle', vol: 0.06, delay: 0.03 }); },
@@ -91,3 +123,12 @@ export const sfx = {
   },
   defeat() { [[67, 0], [63, 0.25], [60, 0.5], [55, 0.8]].forEach(([n, d]) => tone(NOTE(n), 0.5, { type: 'sine', vol: 0.14, delay: d })); },
 };
+
+export const sfx = Object.fromEntries(Object.entries(SOUNDS).map(([name, play]) => [name, (...args) => {
+  if (!ctx || muted) return;
+  const now = performance.now();
+  if (now - lastAt[name] < (GAP[name] ?? GAP_DEFAULT)) return; // 처음엔 NaN이라 통과
+  lastAt[name] = now;
+  keep = KEEP.has(name);
+  play(...args);
+}]));

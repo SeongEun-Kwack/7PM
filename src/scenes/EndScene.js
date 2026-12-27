@@ -59,7 +59,7 @@ export class EndScene {
     });
     c.addChild(stats);
     const rec = loadRecord();
-    const best = makeText(`최고 기록 ${rec.bestDay ?? run.day}일차, 대관식 ${rec.victories ?? 0}회`, { size: 26, fill: C.cream });
+    const best = makeText(`최고 기록 ${rec.bestDay ?? run.day}일차, 대관식 ${rec.victories ?? 0}회, 시험 규칙 ${run.heartRule === 'half' ? 'H안' : '이전 규칙'}`, { size: 26, fill: C.cream });
     best.x = 540;
     c.addChild(best);
 

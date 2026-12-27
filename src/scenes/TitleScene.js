@@ -4,8 +4,9 @@ import { getTexture } from '../assets/AssetLoader.js';
 import { PRINCESSES } from '../data/princesses.js';
 import { loadRecord } from '../core/record.js';
 import { sfx } from '../core/sfx.js';
+import { toggleHeartRule } from '../core/heartRule.js';
 import { C, M } from '../view/theme.js';
-import { makeText, makeButton, makeRibbon, makeCameo, fitText, makeBackdrop } from '../view/ui.js';
+import { makeText, makeButton, makeRibbon, makeCameo, fitText, makeBackdrop, toast } from '../view/ui.js';
 import { makeHelpButton } from '../view/Hud.js';
 import { CardView } from '../view/CardView.js';
 import { tween, tweenTo, ease } from '../view/tween.js';
@@ -41,6 +42,16 @@ export class TitleScene {
     logo.scale.set(640 / logo.texture.width);
     logo.position.set(CX, 330);
     c.addChild(logo);
+    // 플레이테스트: 로고를 연달아 5번 누르면 하트 손실 규칙을 바꾼다 (core/heartRule.js)
+    let taps = 0, last = 0;
+    logo.eventMode = 'static';
+    logo.on('pointertap', () => {
+      const now = performance.now();
+      taps = now - last < 600 ? taps + 1 : 1; last = now;
+      if (taps < 5) return;
+      taps = 0;
+      toast(this.container, `시험 규칙: ${toggleHeartRule() === 'half' ? 'H안' : '이전 규칙'}`, 600);
+    });
 
     // 뒤에서부터: 카드 → 초상 → 이름 → 화살표
     this.cards = new Container();

@@ -3,8 +3,8 @@ import { Ticker } from 'pixi.js';
 
 const DEBUG = typeof location !== 'undefined' && /[?&]debug=1/.test(location.search);
 
-/** 전역 애니메이션 배속. base = ?fast=1 등 기본 배속, battle = 전투 배속 토글 */
-export const tweenConfig = { base: 1, battle: 1, get speed() { return this.base * this.battle; } };
+/** 전역 애니메이션 배속. base = ?fast=1 등 기본 배속, battle = 전투 배속 토글, boost = 의식 연출을 눌러서 빨리 넘길 때 */
+export const tweenConfig = { base: 1, battle: 1, boost: 1, get speed() { return this.base * this.battle * this.boost; } };
 
 export const ease = {
   linear: (t) => t,
@@ -20,11 +20,10 @@ export const ease = {
 /** 시간 기반 트윈. onUpdate(t 0~1, eased) */
 export function tween(ms, onUpdate, easing = ease.inOutQuad) {
   return new Promise((resolve) => {
-    const dur = Math.max(1, ms / tweenConfig.speed);
     let elapsed = 0;
     const tick = (ticker) => {
-      elapsed += ticker.deltaMS;
-      let t = Math.min(1, elapsed / dur);
+      elapsed += ticker.deltaMS * tweenConfig.speed; // 도중에 배속이 바뀌어도 바로 따른다
+      let t = Math.min(1, elapsed / Math.max(1, ms));
       try { onUpdate(t, easing(t)); } catch (e) { t = 1; if (DEBUG) console.warn(e); } // 파괴된 객체 보호
       if (t >= 1) { Ticker.shared.remove(tick); resolve(); }
     };
@@ -53,6 +52,12 @@ export function tweenTo(obj, props, ms, easing = ease.inOutQuad) {
 }
 
 /** 배속이 적용되는 대기 */
-export const wait = (ms) => new Promise((r) => setTimeout(r, ms / tweenConfig.speed));
+export async function wait(ms) {
+  for (let left = ms; left > 0;) { // 짧게 끊어 기다려서 도중에 바뀐 배속을 따른다
+    const step = Math.min(left / tweenConfig.speed, 50), t0 = performance.now();
+    await waitReal(step);
+    left -= Math.max(step, performance.now() - t0) * tweenConfig.speed;
+  }
+}
 /** 배속 무시 대기 (히트스톱 등 체감 고정) */
 export const waitReal = (ms) => new Promise((r) => setTimeout(r, ms));

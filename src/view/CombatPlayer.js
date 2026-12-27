@@ -63,11 +63,39 @@ export class CombatPlayer {
     this.current = null;
   }
 
+  /** 건너뛰기: 남은 이벤트를 연출 없이 마지막 상태로만 반영한다 */
+  finish(events) {
+    for (const ev of events) {
+      if (ev.type === 'round') { this.lastRound = ev.n; continue; }
+      const t = this.views.get(ev.type === 'attack' || ev.type === 'heal' ? ev.dst : ev.id);
+      if (!t) continue;
+      switch (ev.type) {
+        case 'attack': case 'heal': t.setStat('hp', ev.hp); break;
+        case 'curse': case 'buff': t.setStat('atk', ev.atk); break;
+        case 'loyalty': t.setStat('loyalty', ev.loyalty); break;
+        case 'death': case 'desert': t.visible = false; break;
+        case 'defect':
+          t.side = ev.toSide;
+          t.setStat('loyalty', ev.loyalty);
+          t.setGlow(t.side === 'B' ? C.enemy : null, 0.5);
+          // 이어서 새 자리로
+        case 'move': {
+          const p = slotPos(this.sideName(t.side), ev.row, ev.i);
+          t.slotRow = ev.row; t.slotI = ev.i;
+          t.position.set(p.x, p.y); t.scale.set(p.scale);
+        }
+      }
+    }
+    if (this.lastRound) this.onRound?.(this.lastRound);
+    this.onEvent?.(events.at(-1));
+  }
+
   sideName(s) { return s === 'A' ? 'player' : 'enemy'; }
 
   async play(events) {
-    for (const ev of events) {
+    for (const [k, ev] of events.entries()) {
       if (ev.type === 'end') break;
+      if (this.skip) { this.finish(events.slice(k)); break; }
       await this.handle(ev);
       this.onEvent?.(ev);
     }

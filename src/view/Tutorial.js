@@ -3,7 +3,8 @@
 import { Container, Graphics } from 'pixi.js';
 import { sfx } from '../core/sfx.js';
 import { KEYWORDS } from '../data/keywords.js';
-import { FINAL_DAY } from '../logic/run.js';
+import { FINAL_DAY, heartLoss } from '../logic/run.js';
+import { heartRule } from '../core/heartRule.js';
 import { C, DUO } from './theme.js';
 import { makeText, makeButton, makeRibbon, icon } from './ui.js';
 import { CardView, CH, MEDALS } from './CardView.js';
@@ -247,27 +248,28 @@ function page4(pg) {
   const guard = chip('수호', 80, 38, C.goldDark, 24);
   guard.position.set(465, ey - h / 2 - 2);
   pg.addChild(guard);
+  const half = heartRule() === 'half', broken = heartLoss(3, heartRule());
   const bullets = [
     '전투: 마주 보는 레인끼리 싸워요. 수호가 먼저 맞아요',
     '변절: 충성도가 0이 되면 상대 편으로 넘어가요',
-    '패배: 살아남은 적 수만큼 하트가 깨져요 (최소 1)',
+    half ? '패배: 살아남은 적의 절반만큼 하트가 깨져요 (최소 1)' : '패배: 살아남은 적 수만큼 하트가 깨져요 (최소 1)',
   ];
   bullets.forEach((b, k) => {
     const [h1, rest] = b.split(': ');
     pg.addChild(TL(h1, 120, 598 + k * 74, { size: 29, bold: true, fill: C.wine }));
     pg.addChild(TL(rest, 120 + h1.length * 30 + 22, 598 + k * 74, { size: 29, wrap: 830 - h1.length * 30, lineHeight: 36 }));
   });
-  // 하트 7개 중 3개 깨짐
+  // 적 3명이 살아남은 예
   const hg = new Graphics();
   pg.addChild(hg);
   for (let k = 0; k < 7; k++) {
-    const hh = icon('heart', 56, k < 4 ? C.hp : 0x9a8f86);
-    hh.alpha = k < 4 ? 1 : 0.5;
+    const hh = icon('heart', 56, k < 7 - broken ? C.hp : 0x9a8f86);
+    hh.alpha = k < 7 - broken ? 1 : 0.5;
     place(pg, hh, 330 + k * 70, 855);
   }
-  const lost = T('-3', { size: 44, bold: true, fill: C.enemy });
+  const lost = T(`-${broken}`, { size: 44, bold: true, fill: C.enemy });
   lost.position.set(850, 855);
-  const ex = T('적 3명 생존 → 하트 3개', { size: 24, fill: C.ink });
+  const ex = T(`적 3명 생존 → 하트 ${broken}개`, { size: 24, fill: C.ink });
   ex.position.set(540, 920);
   pg.addChild(lost, ex);
 
