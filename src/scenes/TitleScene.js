@@ -6,13 +6,16 @@ import { loadRecord } from '../core/record.js';
 import { sfx } from '../core/sfx.js';
 import { toggleHeartRule } from '../core/heartRule.js';
 import { C, M } from '../view/theme.js';
-import { makeText, makeButton, makeRibbon, makeCameo, fitText, makeBackdrop, toast } from '../view/ui.js';
+import { makeText, makeButton, makeRibbon, makeCameo, fitText, layBackdrop, toast } from '../view/ui.js';
 import { makeHelpButton } from '../view/Hud.js';
 import { CardView } from '../view/CardView.js';
 import { tween, tweenTo, ease } from '../view/tween.js';
 import { showTutorial } from '../view/Tutorial.js';
+import { V, fitOverlay } from '../view/layout.js';
 
-const CX = 540, PY = 1030;          // 초상 중심
+// 가운데 묶음(카드, 초상, 이름, 화살표)은 자기 좌표계로 짜고, layout() 이 로고와 시작 버튼 사이에 맞춘다
+const CX = 540, PY = 1030;          // 초상 중심 (묶음 좌표)
+const MID = { y: 1090, h: 940 };    // 묶음의 세로 중심과 높이
 const SLIDE = 180, SWIPE = 80;      // 초상 슬라이드 거리, 스와이프 판정 거리
 /** 카드 4장의 자리: 왼쪽 위, 오른쪽 위, 왼쪽 아래, 오른쪽 아래 (바깥으로 기운 부채꼴) */
 const FAN = [
@@ -35,12 +38,9 @@ export class TitleScene {
 
   enter() {
     const c = this.container;
-    c.addChild(makeBackdrop());
     // 타이틀 로고 이미지 (사용자 제공, 12-22). 부제까지 그림에 포함
-    const logo = new Sprite(getTexture('ui:logo'));
+    const logo = (this.logo = new Sprite(getTexture('ui:logo')));
     logo.anchor.set(0.5);
-    logo.scale.set(640 / logo.texture.width);
-    logo.position.set(CX, 330);
     c.addChild(logo);
     // 플레이테스트: 로고를 연달아 5번 누르면 하트 손실 규칙을 바꾼다 (core/heartRule.js)
     let taps = 0, last = 0;
@@ -50,10 +50,13 @@ export class TitleScene {
       taps = now - last < 600 ? taps + 1 : 1; last = now;
       if (taps < 5) return;
       taps = 0;
-      toast(this.container, `시험 규칙: ${toggleHeartRule() === 'half' ? 'H안' : '이전 규칙'}`, 600);
+      toast(this.overlay, `시험 규칙: ${toggleHeartRule() === 'half' ? 'H안' : '이전 규칙'}`, 600);
     });
 
     // 뒤에서부터: 카드 → 초상 → 이름 → 화살표
+    const mid = (this.mid = new Container());
+    mid.pivot.set(CX, MID.y);
+    c.addChild(mid);
     this.cards = new Container();
     this.cards.eventMode = 'none';
     this.portrait = new Container();  // 위아래로 떠 있는 층
@@ -61,17 +64,16 @@ export class TitleScene {
     this.portrait.eventMode = 'none';
     this.label = new Container();
     this.label.position.set(CX, 1400);
-    c.addChild(this.cards, this.portrait, this.label);
+    mid.addChild(this.cards, this.portrait, this.label);
 
     this.arrows = [-1, 1].map((dir) => {
       const a = this.makeArrow(dir);
       a.position.set(CX + dir * 430, PY + 25);
-      c.addChild(a);
+      mid.addChild(a);
       return a;
     });
 
     this.startWrap = new Container();
-    this.startWrap.position.set(CX, 1700);
     this.startBtn = makeButton('운명 시작', { width: 500, height: 144, size: 56, tone: 'brass', onTap: () => this.start() });
     this.startBtn.on('pointerdown', () => { if (this.startBtn.enabled) this.press = 0.94; });
     const release = () => { this.press = 1; };
@@ -83,17 +85,35 @@ export class TitleScene {
     const rec = loadRecord();
     const best = makeText(rec.bestDay ? `최고 기록: ${rec.bestDay}일차, 대관식 ${rec.victories ?? 0}회` : '시곗바늘이 자정을 가리키면, 왕관의 주인이 정해진다', { size: 24, fill: C.cream });
     best.alpha = 0.8;
-    best.position.set(CX, 1850);
+    this.best = best;
     c.addChild(best);
     // 도움말: 게임 화면과 같은 버튼, 같은 모달
-    const help = makeHelpButton(() => showTutorial(this.overlay, { cards: this.mgr.data.cards }));
-    help.position.set(996, 84);
+    const help = (this.help = makeHelpButton(() => showTutorial(this.overlay, { cards: this.mgr.data.cards })));
     c.addChild(help);
     this.overlay = new Container();
     c.addChild(this.overlay);
 
+    this.layout();
     this.listenInput();
     this.select(0, true);
+  }
+
+  /** 위: 로고, 도움말 / 아래: 시작 버튼, 기록 / 그 사이: 공주 묶음 */
+  layout() {
+    if (!this.overlay) return;
+    layBackdrop(this.container);
+    fitOverlay(this.overlay);
+    const H = V.H, k = Math.max(0.86, Math.min(1.12, H / 1860)), half = 283 * k; // 로고 높이 566 의 절반
+    const logoY = 42 + half + Math.max(0, H - 1920) * 0.08;
+    this.logo.scale.set((640 / this.logo.texture.width) * k);
+    this.logo.position.set(CX, logoY);
+    this.help.position.set(V.right - 84, 84);
+    this.startWrap.position.set(CX, H - 220);
+    this.best.position.set(CX, H - 70);
+    const top = logoY + half - 10, bottom = H - 220 - 90;
+    this.mid.position.set(CX, (top + bottom) / 2);
+    this.mid.scale.set(Math.min(1.12, V.W / 1080, (bottom - top) / MID.h));
+    this.swipeZone = [top, bottom - 40];
   }
 
   exit() { window.removeEventListener('keydown', this.onKey); }
@@ -118,7 +138,7 @@ export class TitleScene {
     let from = null;
     c.on('pointerdown', (e) => {
       const p = e.getLocalPosition(c);
-      from = !this.overlay.children.length && p.y > 600 && p.y < 1560 ? p : null;
+      from = !this.overlay.children.length && p.y > this.swipeZone[0] && p.y < this.swipeZone[1] ? p : null;
     });
     const end = (e) => {
       if (!from) return;
