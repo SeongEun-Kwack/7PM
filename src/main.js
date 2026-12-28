@@ -7,6 +7,7 @@ import { RunScene } from './scenes/RunScene.js';
 import { EndScene } from './scenes/EndScene.js';
 import { tweenConfig } from './view/tween.js';
 import { RENDER } from './view/ui.js';
+import { createAds } from './core/ads.js';
 
 // 큰 그림(카드 원화 900px 안팎)을 작게 줄여 그릴 때 계단 현상이 없도록 모든 텍스처에 밉맵을 만든다
 TextureSource.defaultOptions.autoGenerateMipmaps = true;
@@ -16,14 +17,15 @@ const STAGE_H = 1920;
 
 async function main() {
   const app = new Application();
+  const host = document.getElementById('app');
   await app.init({
-    resizeTo: window,
+    resizeTo: host,
     background: 0x07030c,
     antialias: true,
     resolution: Math.min(window.devicePixelRatio || 1, 2.5),
     autoDensity: true,
   });
-  document.getElementById('app').appendChild(app.canvas);
+  host.appendChild(app.canvas);
 
   // 논리 스테이지 루트: 화면에 맞춰 균등 스케일 + 중앙 정렬(레터박스).
   // 마스크 대신 검은 띠로 바깥을 가린다 (스텐실 비용 절약)
@@ -49,7 +51,16 @@ async function main() {
   app.renderer.on('resize', fit);
   fit();
 
+  // 앱의 배너 광고: 배너 높이만큼 게임 영역을 줄여 서로 겹치지 않게 한다
+  const cap = window.Capacitor;
+  const ads = createAds(cap?.Plugins?.AdMob, {
+    testing: Boolean(cap?.DEBUG),
+    onInset: (px) => { host.style.bottom = `${px}px`; app.resize(); },
+  });
+
   const scenes = new SceneManager(root, app);
+  scenes.ads = ads;
+  scenes.onChange = (name) => ads.onScene(name);
   scenes
     .register('boot', (m) => new BootScene(m))
     .register('title', (m) => new TitleScene(m))

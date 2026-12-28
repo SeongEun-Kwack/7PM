@@ -89,6 +89,12 @@ export class TitleScene {
     const help = makeHelpButton(() => showTutorial(this.overlay, { cards: this.mgr.data.cards }));
     help.position.set(996, 84);
     c.addChild(help);
+    // 광고 동의를 다시 고르는 버튼: 법으로 필요한 지역(유럽 등)의 앱에서만 보인다
+    const privacy = makeButton('광고 설정', { width: 200, height: 72, size: 28, dark: true, onTap: () => this.mgr.ads?.showPrivacy() });
+    privacy.position.set(130, 84);
+    privacy.visible = false;
+    c.addChild(privacy);
+    this.mgr.ads?.watchPrivacy((on) => { privacy.visible = on; });
     this.overlay = new Container();
     c.addChild(this.overlay);
 
@@ -96,7 +102,7 @@ export class TitleScene {
     this.select(0, true);
   }
 
-  exit() { window.removeEventListener('keydown', this.onKey); }
+  exit() { this.mgr.ads?.watchPrivacy(null); window.removeEventListener('keydown', this.onKey); }
 
   update(dt) {
     this.time += dt / 1000;

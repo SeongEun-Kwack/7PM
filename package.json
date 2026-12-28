@@ -8,10 +8,19 @@
     "test": "node --test \"tests/*.test.mjs\"",
     "build": "bash scripts/build-web.sh",
     "fuzz": "node tests/fuzz.mjs",
-    "smoke": "node tests/browser/monkey.mjs --sec 60"
+    "smoke": "node tests/browser/monkey.mjs --sec 60",
+    "app:sync": "bash scripts/build-web.sh --app && cap sync android",
+    "app:apk": "npm run app:sync && cd android && ./gradlew assembleDebug",
+    "app:icons": "node scripts/app-icons.mjs"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.7.2",
     "playwright-core": "^1.66.1",
     "sharp": "^0.35.6"
+  },
+  "dependencies": {
+    "@capacitor-community/admob": "^8.5.1",
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/core": "^8.7.2"
   }
 }
