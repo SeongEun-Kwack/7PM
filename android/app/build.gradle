@@ -2,7 +2,7 @@ import groovy.json.JsonSlurper
 
 apply plugin: 'com.android.application'
 
-// 앱 버전은 package.json 하나로 관리한다 (0.8.0 → 코드 800)
+// 앱 버전은 package.json 하나로 관리한다 (0.9.1 → 코드 901)
 def appVersion = new JsonSlurper().parse(file('../../package.json')).version
 def (major, minor, patch) = appVersion.tokenize('.')*.toInteger()
 

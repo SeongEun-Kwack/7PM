@@ -1,7 +1,7 @@
 # 7 Princess Match
 
 9 Kings를 세로형으로 재해석한 로그라이크 카드 오토배틀러. 공주 7명 중 1명을 골라 14일을 버티고 자정 대관식 보스를 이긴다.
-v0.8.0부터 **새 UI**(남색 바탕 + 매트한 나무·놋쇠, Jua 글꼴)다. 2026-12-27 플레이테스트용으로 게시했다. 남은 UI 작업은 `docs/TASKS.md`.
+v0.8.0부터 **새 UI**(남색 바탕 + 매트한 나무·놋쇠, Jua 글꼴)다. v0.9.0에서 반응형 세로 화면과 상단 광고 칸을 넣었다. 남은 UI 작업은 `docs/TASKS.md`.
 
 ## 먼저 읽을 것
 
@@ -14,7 +14,7 @@ v0.8.0부터 **새 UI**(남색 바탕 + 매트한 나무·놋쇠, Jua 글꼴)다
 - `npm run dev`: http://localhost:8080 (`?fast=1` 연출 4배속, `?dummy=1` 더미 아트)
 - `npm test`: 규칙 상수, 카드 데이터, 이미지 목록, 숫자 표시, 기록 저장, 런 재현성 (1초 이내)
 - `npm run fuzz`: 무작위 조작으로 700런. 로직의 예외와 불변식 위반을 찾는다 (약 4초). 실패하면 `node tests/fuzz.mjs 1 <시드>`로 재현
-- `npm run smoke`: 실제 크롬에서 60초 동안 무작위 조작. 콘솔 오류와 멈춤을 찾는다. 배포본은 `npm run smoke -- --root dist`, 화면 저장은 `--shots <폴더>`
+- `npm run smoke`: 실제 크롬에서 60초 동안 무작위 조작. 콘솔 오류와 멈춤을 찾는다. 배포본은 `npm run smoke -- --root dist`, 화면 저장은 `--shots <폴더>`. 화면 비율은 시드마다 바뀌고 `--size 390x844`로 고정한다
 - `npm run build`: `dist/` 생성. Pixi를 CDN 주소로 바꾸고 이미지를 WebP로 줄인다 (약 2MB)
 - `npm run app:apk`: 안드로이드 시험용 APK. SDK, 광고 ID, 출시 준비는 `docs/APP.md`
 
@@ -44,8 +44,8 @@ PR과 main 푸시마다 GitHub Actions(`.github/workflows/ci.yml`)가 위 네 �
 |---|---|
 | `src/logic` | `run`(런 상태) · `combat`(전투) · `stats`(스탯·오라) · `enemy`(적 생성, `TUNE`) |
 | `src/data` | 카드 49장, 공주, 키워드 16종, 이벤트, 대사 |
-| `src/view` | `CardView` `BoardView` `HandView` `Hud` `CombatPlayer` `ClockDial` `overlays` `Tutorial` `SpeechBubble` `fx` `ui` `matteArt`(프레임·보석·쟁반을 코드로 그림) `theme` `tween` |
-| `src/core` | `SceneManager` `rng` `bignum`(`format`) `record`(최고 기록) `heartRule`(시험 규칙) `ads`(앱 배너 광고) `sfx` |
+| `src/view` | `CardView` `BoardView` `HandView` `Hud` `CombatPlayer` `ClockDial` `overlays` `Tutorial` `SpeechBubble` `fx` `ui` `layout`(반응형 앵커) `matteArt`(프레임·보석·쟁반을 코드로 그림) `theme` `tween` |
+| `src/core` | `SceneManager` `rng` `bignum`(`format`) `record`(최고 기록) `heartRule`(시험 규칙) `sfx` `adSlot`(상단 광고 칸) `ads`(앱의 AdMob 배너) |
 | `src/scenes` | Boot, Title, Run(메인 루프, 약 1000줄), End |
 | `src/assets` | `AssetLoader`(manifest의 `present` 목록만 로드) · `DummyArt`(없는 이미지를 코드로 생성) |
 | `assets/` | 게임이 쓰는 이미지와 폰트 |
@@ -53,7 +53,13 @@ PR과 main 푸시마다 GitHub Actions(`.github/workflows/ci.yml`)가 위 네 �
 | `design/` | 디자인 원본과 쓰지 않는 UI 이미지. 게임은 읽지 않는다 (테스트가 `icons/kw_*.svg`만 확인) |
 | `tests/` | 단위 테스트, `fuzz.mjs`(로직 퍼징), `browser/monkey.mjs`(브라우저 퍼징) |
 
-논리 해상도는 1080×1920 세로, 빌드 도구 없는 ES modules다. `RunScene.js`를 고치기 전에는 전체를 읽는다.
+**화면은 세로 전용 반응형이다.** 폭 1080 기준으로 21:9부터 3:4(폴드 안쪽 포함)까지 빈틈없이 채운다. 가로 화면은 지원하지 않는다.
+- 위치는 `src/view/layout.js`의 `V`(화면 가장자리)와 `LAYOUT`(앵커)에서만 가져온다. 화면에 붙는 값을 숫자로 박지 않는다. x=540이 늘 화면 가운데다.
+- 화면 크기가 바뀌면 `main.js`가 `setView()` 뒤에 장면의 `layout()`을 부른다. 새 UI는 `layout()`에서 자리를 잡는다.
+- 선택 창(오버레이)은 1080×1920 기준으로 짜고 `fitOverlay()`가 가운데에 맞춘다.
+- 상단 배너 광고 칸은 `src/core/adSlot.js`와 `index.html`의 `#ad-top`이다. 캔버스 밖에 있고, 켜고 끄면 게임이 남은 높이로 다시 배치된다.
+
+빌드 도구 없는 ES modules다. `RunScene.js`를 고치기 전에는 전체를 읽는다.
 
 ## 완료 기준
 

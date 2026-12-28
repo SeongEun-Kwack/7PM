@@ -410,12 +410,13 @@ export function showTutorial(layer, { cards } = {}) {
     }
 
     async function go(k) {
-      if (busy || k < 0 || k >= PAGES.length || k === page) return;
+      if (busy || closing || k < 0 || k >= PAGES.length || k === page) return;
       busy = true;
       sfx.flip();
       const dir = k > page ? 1 : -1;
       const old = cur.root;
       await tween(120, (_t, e) => { old.alpha = 1 - e; old.x = -30 * dir * e; });
+      if (closing) return; // 넘기는 사이 닫으면 창이 곧 사라진다
       page = k;
       const root = build();
       await tween(180, (_t, e) => { root.alpha = e; root.x = 30 * dir * (1 - e); }, ease.outCubic);
