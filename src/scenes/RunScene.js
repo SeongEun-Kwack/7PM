@@ -1,4 +1,5 @@
 // 메인 게임 씬: 일차 시작 → (이벤트) → 도전장 → 준비(손패 1장 남기기) → 전투 → 보상 → 다음 날
+import { adSlot } from '../core/adSlot.js';
 import { Container, Graphics, Sprite } from 'pixi.js';
 import { ClockDial } from '../view/ClockDial.js';
 import { getTexture, getOval } from '../assets/AssetLoader.js';
@@ -36,6 +37,7 @@ export class RunScene {
 
   async enter({ princessId, run } = {}) {
     this.run = run ?? new Run({ princessId, cards: this.mgr.data.cards, seed: (Math.random() * 1e9) | 0, heartRule: heartRule() });
+    adSlot.mark(this.run.princess);
     this.build();
     this.refreshBoard();
     this.syncHand(false);

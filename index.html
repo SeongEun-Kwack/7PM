@@ -19,8 +19,11 @@
     #ad-top { position: fixed; top: var(--st); left: var(--sl); right: var(--sr); height: var(--ad-h); overflow: hidden;
       display: flex; align-items: center; justify-content: center; background: #0a1020; }
     #ad-top[hidden] { display: none; }
-    #ad-top [data-placeholder] { box-sizing: border-box; max-width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
-      border: 1px dashed #42506e; color: #8b9ab8; font: 13px sans-serif; }
+    /* 광고가 없을 때의 문양. 광고 요소가 들어오면 숨는다 */
+    #ad-top [data-placeholder] { position: absolute; inset: 0; margin: auto; max-width: 100%; height: 100%; color: #a07c3c; }
+    #ad-top [data-emblem] { display: none; }
+    #ad-top [data-emblem].on { display: inline; }
+    #ad-top:has(> :not([data-placeholder])) [data-placeholder] { display: none; }
     #app { position: fixed; top: calc(var(--st) + var(--ad-h) + var(--ad-gap, 0px)); bottom: var(--sb); left: var(--sl); right: var(--sr); overflow: hidden; }
     canvas { display: block; touch-action: none; }
   </style>
@@ -28,7 +31,21 @@
   <script type="importmap">{ "imports": { "pixi.js": "./vendor/pixi/pixi.min.mjs" } }</script>
 </head>
 <body>
-  <div id="ad-top"><div data-placeholder></div></div>
+  <div id="ad-top">
+    <!-- 선택한 공주의 문양 하나만 보인다 (core/adSlot.js 의 mark). 이름은 princesses.js 의 emblem, 크기는 24×24 -->
+    <svg data-placeholder viewBox="0 0 320 50" aria-hidden="true" fill="currentColor">
+      <path d="M16 24.5h88v1H16zM216 24.5h88v1h-88zM112 20l5 5-5 5-5-5zM208 20l5 5-5 5-5-5z" fill="#a07c3c" opacity=".7"/>
+      <g fill-rule="evenodd" transform="translate(141 6) scale(1.58)">
+        <path data-emblem="shield" d="M12 1l9.5 3.2v7.3c0 5.5-3.8 9.3-9.5 11.5-5.7-2.2-9.5-6-9.5-11.5V4.2zM11 6v4H7v2h4v6h2v-6h4v-2h-4V6z"/>
+        <path data-emblem="eye" d="M0.5 12C3.5 7 7.5 4.8 12 4.8S20.5 7 23.5 12C20.5 17 16.5 19.2 12 19.2S3.5 17 .5 12zM12 7.3a4.7 4.7 0 100 9.4 4.7 4.7 0 000-9.4zM12 9.7a2.3 2.3 0 110 4.6 2.3 2.3 0 010-4.6z"/>
+        <path data-emblem="coin" d="M12 1a11 11 0 100 22 11 11 0 000-22zM12 5.2l2 4.5 4.9.5-3.7 3.2 1.1 4.8-4.3-2.5-4.3 2.5 1.1-4.8-3.7-3.2 4.9-.5z"/>
+        <path data-emblem="heart" d="M12 22C5 16.8 1.5 12.8 1.5 8.3 1.5 5 4 2.8 6.9 2.8c2.1 0 4 1.1 5.1 3 1.1-1.9 3-3 5.1-3 2.9 0 5.4 2.2 5.4 5.5 0 4.5-3.5 8.5-10.5 13.7z"/>
+        <path data-emblem="halo" d="M12 .8c5 0 9 1.5 9 3.5s-4 3.5-9 3.5-9-1.5-9-3.5S7 .8 12 .8zM12 2.7c-3.7 0-6.6.8-6.6 1.6S8.3 5.9 12 5.9s6.6-.8 6.6-1.6S15.7 2.7 12 2.7zM10.5 9.5h3v3.3h4v3h-4V23h-3v-7.2h-4v-3h4z"/>
+        <path data-emblem="skull" d="M12 1.5c5.5 0 9.3 3.7 9.3 8.5 0 3.1-1.5 5.4-4 6.8v5.7H6.7v-5.7c-2.5-1.4-4-3.7-4-6.8 0-4.8 3.8-8.5 9.3-8.5zM8.3 8.2a2.3 2.7 0 100 5.4 2.3 2.7 0 000-5.4zM15.7 8.2a2.3 2.7 0 100 5.4 2.3 2.7 0 000-5.4zM9.7 18v4.5h1V18zM13.3 18v4.5h1V18z"/>
+        <path data-emblem="wing" d="M11 7.5C6.5 7 2.8 5 0 1.5-.3 6 1.6 9 5 10.3 3.6 10.5 2.3 10.2 1.1 9.5 1.6 12.7 3.8 14.7 7 15 6 15.5 5 15.6 4 15.4 5.3 18.6 8.3 20.3 11 19.5zM13 7.5C17.5 7 21.2 5 24 1.5 24.3 6 22.4 9 19 10.3 20.4 10.5 21.7 10.2 22.9 9.5 22.4 12.7 20.2 14.7 17 15 18 15.5 19 15.6 20 15.4 18.7 18.6 15.7 20.3 13 19.5z"/>
+      </g>
+    </svg>
+  </div>
   <div id="app"></div>
   <script type="module" src="./src/main.js"></script>
 </body>

@@ -1,6 +1,7 @@
 // 타이틀: 가운데 큰 초상을 화살표(←/→, 스와이프)로 돌려 공주를 고르고, 뒤에는 그 진영 카드 4장이 펼쳐진다
 import { Container, Graphics, Sprite } from 'pixi.js';
 import { getTexture } from '../assets/AssetLoader.js';
+import { adSlot } from '../core/adSlot.js';
 import { PRINCESSES } from '../data/princesses.js';
 import { loadRecord } from '../core/record.js';
 import { sfx } from '../core/sfx.js';
@@ -185,6 +186,7 @@ export class TitleScene {
   select(k, instant = false, dir = Math.sign(k - this.index) || 1) {
     this.index = k;
     const p = PRINCESSES[k];
+    adSlot.mark(p);
     this.showPortrait(p, instant, dir);
     this.dealCards(p, instant);
     this.showLabel(p, instant);

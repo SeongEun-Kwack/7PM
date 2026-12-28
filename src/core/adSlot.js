@@ -16,8 +16,14 @@ export const adSlot = {
     document.documentElement.style.setProperty('--ad-h', on ? `${bh}px` : '0px');
     document.documentElement.style.setProperty('--ad-gap', on ? '4px' : '0px'); // 게임 버튼과 광고를 띄운다 (잘못 누름 방지)
     this.el.hidden = !on;
-    const box = this.el.querySelector('[data-placeholder]'); // 실제 광고가 들어오면 사라지는 자리 표시
-    if (box) { box.style.width = `${bw}px`; box.textContent = `광고 ${bw}×${bh}`; }
+    this.el.querySelector('[data-placeholder]')?.style.setProperty('width', `${bw}px`); // 광고가 없을 때 보이는 문양 (index.html)
+  },
+  /** 광고가 없을 때 보이는 문양을 선택한 공주의 것으로 바꾼다 */
+  mark({ emblem, color }) {
+    const box = this.el.querySelector('[data-placeholder]');
+    if (!box) return;
+    box.style.color = `#${color.toString(16).padStart(6, '0')}`;
+    for (const n of box.querySelectorAll('[data-emblem]')) n.classList.toggle('on', n.dataset.emblem === emblem);
   },
   show() { shown = true; this.fit(); },
   hide() { shown = false; this.fit(); },
