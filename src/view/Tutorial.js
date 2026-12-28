@@ -415,11 +415,11 @@ export function showTutorial(layer, { cards } = {}) {
       sfx.flip();
       const dir = k > page ? 1 : -1;
       const old = cur.root;
-      await tween(120, (_t, e) => { old.alpha = 1 - e; old.x = -30 * dir * e; });
-      if (closing) return; // 넘기는 사이 닫으면 창이 곧 사라진다
+      await tween(120, (_t, e) => { if (old.destroyed) return; old.alpha = 1 - e; old.x = -30 * dir * e; });
+      if (closing || m.destroyed) return; // 넘기는 사이에 닫혔으면 사라진 창에 그리지 않는다
       page = k;
       const root = build();
-      await tween(180, (_t, e) => { root.alpha = e; root.x = 30 * dir * (1 - e); }, ease.outCubic);
+      await tween(180, (_t, e) => { if (root.destroyed) return; root.alpha = e; root.x = 30 * dir * (1 - e); }, ease.outCubic);
       busy = false;
     }
 

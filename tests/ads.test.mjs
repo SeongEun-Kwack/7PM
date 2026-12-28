@@ -1,4 +1,4 @@
-// 배너 광고: 동의 → 시작 → 표시 순서, 씬 전환, 실패해도 게임이 멈추지 않는지 (가짜 AdMob)
+// 배너 광고: 동의 → 시작 → 표시 순서, 아동용 설정, 씬 전환, 실패 뒤 재시도 (가짜 AdMob)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAds } from '../src/core/ads.js';
@@ -7,40 +7,35 @@ console.warn = () => {};
 const OK = { canRequestAds: true, isConsentFormAvailable: false, privacyOptionsRequirementStatus: 'NOT_REQUIRED' };
 
 function setup(over = {}) {
-  const calls = [], on = {};
-  const log = (name, ret) => async () => { calls.push(name); return ret; };
+  const calls = [], args = {}, on = {};
+  const log = (name, ret) => async (o) => { calls.push(name); args[name] = o; return ret; };
   const AdMob = {
-    requestConsentInfo: log('consent', OK), showConsentForm: log('form', OK), initialize: log('init'),
-    showBanner: log('show'), hideBanner: log('hide'), resumeBanner: log('resume'), showPrivacyOptionsForm: log('privacy'),
+    requestConsentInfo: log('consent', OK), showConsentForm: log('form', OK), initialize: log('init'), showBanner: log('show'),
     addListener: async (type, fn) => { on[type] = fn; }, ...over,
   };
-  return { calls, on, ads: createAds(AdMob) };
+  return { calls, args, on, ads: createAds(AdMob) };
 }
 
 test('웹에서는 아무 일도 하지 않는다', async () => {
   const ads = createAds(undefined);
-  ads.onScene('title'); ads.showPrivacy(); ads.watchPrivacy(() => {});
-  await ads.idle();
+  await ads.onScene('title'); ads.showPrivacy(); ads.watchPrivacy(() => {});
 });
 
-test('동의를 확인한 뒤 배너를 띄우고, 런에서는 숨긴다', async () => {
+test('동의를 확인한 뒤 배너를 띄우고, 플레이 중에도 그대로 둔다', async () => {
   const { calls, on, ads } = setup();
-  ads.onScene('boot'); await ads.idle();
+  await ads.onScene('boot');
   assert.deepEqual(calls, []);
-  ads.onScene('title'); await ads.idle();
+  await ads.onScene('title'); on.bannerAdLoaded();
+  for (const s of ['run', 'end', 'title']) await ads.onScene(s);
   assert.deepEqual(calls, ['consent', 'init', 'show']);
-  on.bannerAdLoaded(); await ads.idle();
-  ads.onScene('run'); await ads.idle();
-  ads.onScene('end'); await ads.idle();
-  assert.deepEqual(calls.slice(3), ['hide', 'resume']);
 });
 
-test('불러오는 사이 런이 시작되면 뜨자마자 숨긴다', async () => {
-  const { calls, on, ads } = setup();
-  ads.onScene('title'); await ads.idle();
-  ads.onScene('run'); await ads.idle();
-  on.bannerAdLoaded(); await ads.idle();
-  assert.equal(calls.at(-1), 'hide');
+test('모든 요청이 아동용이다', async () => {
+  const { args, ads } = setup();
+  await ads.onScene('title');
+  assert.equal(args.consent.tagForUnderAgeOfConsent, true);
+  assert.deepEqual(args.init, { tagForChildDirectedTreatment: true, tagForUnderAgeOfConsent: true, maxAdContentRating: 'General' });
+  assert.equal(args.show.npa, true);
 });
 
 test('동의하지 않으면 광고를 요청하지 않는다', async () => {
@@ -48,16 +43,18 @@ test('동의하지 않으면 광고를 요청하지 않는다', async () => {
   const { calls, ads } = setup({ requestConsentInfo: async () => no, showConsentForm: async () => no });
   let privacy;
   ads.watchPrivacy((on) => { privacy = on; });
-  ads.onScene('title'); await ads.idle();
+  await ads.onScene('title');
   assert.deepEqual(calls, []);
   assert.equal(privacy, true);
 });
 
-test('오프라인으로 실패하면 다음 씬에서 다시 시도한다', async () => {
-  let n = 0;
-  const { calls, ads } = setup({ requestConsentInfo: async () => { if (n++ === 0) throw new Error('offline'); return OK; } });
-  ads.onScene('title'); await ads.idle();
-  assert.deepEqual(calls, []);
-  ads.onScene('end'); await ads.idle();
-  assert.deepEqual(calls, ['init', 'show']);
+test('실패하면 1분 뒤 플레이 중에도 다시 시도한다', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { calls, on, ads } = setup();
+  await ads.onScene('run');
+  on.bannerAdFailedToLoad({ message: 'no fill' });
+  assert.equal(calls.length, 3);
+  t.mock.timers.tick(60000);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(calls.slice(3), ['show']);
 });

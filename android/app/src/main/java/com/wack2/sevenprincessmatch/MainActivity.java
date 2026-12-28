@@ -1,4 +1,4 @@
-package com.sevenprincess.match;
+package com.wack2.sevenprincessmatch;
 
 import android.os.Bundle;
 import androidx.activity.OnBackPressedCallback;
