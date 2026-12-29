@@ -18,6 +18,7 @@ import { Hud, HUD } from '../view/Hud.js';
 import { BoardView } from '../view/BoardView.js';
 import { V, LAYOUT, slotPos, fitOverlay, overlayY } from '../view/layout.js';
 import { HandView } from '../view/HandView.js';
+import { longPress } from '../view/press.js';
 import { CombatPlayer, SecondHand } from '../view/CombatPlayer.js';
 import { showInspect, showBanner, chooseCard, chooseOption, showShop, showClock, modal } from '../view/overlays.js';
 import { tween, tweenTo, tweenConfig, wait, ease } from '../view/tween.js';
@@ -53,9 +54,10 @@ export class RunScene {
 
   build() {
     const c = this.container;
-    c.eventMode = 'static';
-    c.hitArea = { contains: () => true };
-    c.on('pointerdown', () => { if (this.ritual) tweenConfig.boost = 6; });
+    // 연출 넘기기는 캔버스에서 직접 듣는다. 장면을 static 으로 만들면 보드 그림까지 입력 대상이 되어 보드 누르기(onBoardTap)를 가린다
+    const canvas = this.mgr.app.canvas, skip = () => { if (this.ritual) tweenConfig.boost = 6; };
+    canvas.addEventListener('pointerdown', skip);
+    c.once('destroyed', () => canvas.removeEventListener('pointerdown', skip));
     this.world = new Container();
     this.ui = new Container();
     this.fxLayer = new Container();
@@ -83,6 +85,7 @@ export class RunScene {
     const hit = (this.boardHit = new Graphics());
     hit.eventMode = 'static';
     hit.on('pointertap', (e) => this.onBoardTap(this.toStage(e.global)));
+    longPress(hit, (at) => this.onBoardLongPress(this.toStage(at)));
     this.world.addChildAt(hit, 0);
 
     this.hud = new Hud(this.run, this.fx, { onHelp: () => this.openHelp() });
@@ -697,7 +700,24 @@ export class RunScene {
     };
   }
 
-  inspect(v) { if (this.helpOpen) return; sfx.flip(); showInspect(this.overlay, v.model); }
+  inspect(v) {
+    if (this.helpOpen) return null;
+    sfx.flip();
+    // 보드 카드는 지금 값(전투 중 체력 등)을 보여준다
+    const stats = v.cur ? { ...(v.model.stats ?? v.def.stats), ...v.cur } : v.model.stats;
+    return showInspect(this.overlay, { ...v.model, stats });
+  }
+
+  /** 보드 카드 길게 누르기: 내 카드와 상대 카드 모두. 전투 중에는 보는 동안 전투를 멈춘다 */
+  onBoardLongPress(p) {
+    const player = this.phase === 'battle' ? this.player : null;
+    if (!player && this.phase !== 'prep' && this.phase !== 'swap') return;
+    if (this.overlay.children.some((c) => c.bg)) return; // 다른 창이 떠 있음
+    const v = this.board.viewAtPoint(p);
+    if (!v || !v.faceUp) return;
+    const m = this.inspect(v);
+    if (m && player) m.on('destroyed', player.pause());
+  }
 
   /** 손패 뷰를 드래그 레이어(스테이지 좌표)로 옮김 */
   lift(v) {

@@ -1,5 +1,5 @@
 // v2 카드 (A+C): 종류별 프레임(유닛 아치 · 건물 지붕 · 주문 원) + 이름 리본 + 키워드 구획 + 스탯 보석 4개
-//   보석은 아래 테두리에 한 줄: 공격 · 속도 · 충성도 · 체력 (cards_and_icons.png)
+//   보석은 상세 보기 카드에만, 아래 테두리에 한 줄: 공격 · 속도 · 충성도 · 체력. 게임 중 카드 앞면에는 숨긴다
 import { Container, Graphics, Sprite } from 'pixi.js';
 import { getTexture, getIcon } from '../assets/AssetLoader.js';
 import { KEYWORDS } from '../data/keywords.js';
@@ -8,7 +8,7 @@ import { actionCount } from '../logic/combat.js';
 import { starsOf, isTurret, mult, speedMult } from '../logic/stats.js';
 import { M, V2, ROUND_FONT } from './theme.js';
 import { makeText, fitText, drawIcon } from './ui.js';
-import { tween, tweenTo, ease } from './tween.js';
+import { tween, tweenTo, wait, ease } from './tween.js';
 import { frameTexture, gemTexture } from './matteArt.js';
 
 // 프레임 PNG 800×1120 을 1/4 로 표시
@@ -30,20 +30,9 @@ export const MEDALS = {
   hp: { x: 80, y: CH / 2 - 18, r: 24, gem: 'hp', base: 24 },
 };
 
-/**
- * 보드 전용 배치 (폰 폭 405px 에서 읽히게). 보석 4개는 그대로 한 줄이고 이름 글자만 뺀다.
- * 크기는 카드 로컬 px. size: 글자 크기 [2자 이하, 3자, 그 이상]. 화면 CSS px = 크기 × 카드 배율 × 0.375.
- */
-const BOARD_MEDALS = {
-  atk: { x: -82, y: 114, d: 62, size: [40, 35, 27] },
-  speed: { x: -27, y: 118, d: 46, size: [31, 28, 24] },
-  loyalty: { x: 27, y: 118, d: 46, size: [31, 28, 24] },
-  hp: { x: 82, y: 114, d: 62, size: [40, 35, 27] },
-};
-/** 후열은 카드가 작고 옆 칸과 간격이 넓어 글자를 더 키운다. half: 보석 줄이 쓸 수 있는 반폭 (카드 반폭 100) */
-const BOARD_ROW = { F: { k: 1, half: 112 }, B: { k: 1.15, half: 125 } };
+/** 보드 카드의 레벨표 크기: 후열은 카드가 작아 더 키운다 */
+const BOARD_ROW_K = { F: 1, B: 1.15 };
 const BOARD_PANEL_Y = 59; // 이름 리본 자리까지 올린 키워드 구획 중심
-const BOARD_GEM_UP = 9;   // 숫자에 가려도 보석 모양과 색이 보이게 보석은 위로, 숫자는 살짝 아래로
 
 /** 마침표, 쉼표를 0.4자로 센 글자 수 */
 const textLen = (s) => [...s].reduce((n, ch) => n + (ch === '.' || ch === ',' ? 0.4 : 1), 0);
@@ -115,9 +104,9 @@ function row(items, gap, maxW) {
 export class CardView extends Container {
   /**
    * @param {{def:any, level?:number, stats?:any, kw?:any, uid?:number}} model
-   * @param {{faceUp?:boolean, board?:boolean}} [o] board: 보드에 놓인 카드 (큰 숫자, 이름 글자 없음)
+   * @param {{faceUp?:boolean, board?:boolean, gems?:boolean}} [o] board: 보드에 놓인 카드 (이름 글자, 보석 없음). gems: 스탯 보석 표시
    */
-  constructor(model, { faceUp = true, board = false } = {}) {
+  constructor(model, { faceUp = true, board = false, gems = true } = {}) {
     super();
     this.onBoard = board;
     this.boardRow = 'F';
@@ -145,7 +134,7 @@ export class CardView extends Container {
     art.position.set(win.x + win.w / 2 - (tex.width * sc) / 2, win.y);
     const mask = new Graphics().rect(win.x, win.y, win.w, win.h).fill(0xffffff);
     art.mask = mask;
-    const frame = new Sprite(frameTexture(def.type, board && (def.type === 'unit' || isTurret(def) ? 'stats' : 'plain'))) // 매트 놋쇠 프레임 (코드로 한 번 그려 캐시);
+    const frame = new Sprite(frameTexture(def.type, board)); // 매트 놋쇠 프레임 (코드로 한 번 그려 캐시)
     frame.anchor.set(0.5); frame.width = CW; frame.height = CH;
     f.addChild(art, mask, frame);
 
@@ -167,21 +156,20 @@ export class CardView extends Container {
     this.stars.y = GEAR_Y - 26;
     f.addChild(this.levelTag, this.stars);
 
-    // 스탯 보석
+    // 스탯 값은 항상 들고 있고(cur, 전투 연출용), 보석은 gems 일 때만 그린다
     const isUnit = def.type === 'unit';
     const hasStats = isUnit || isTurret(def); // 포탑은 충성도 없이 스탯을 가진다
+    this.statKeys = hasStats ? Object.keys(MEDALS).filter((k) => isUnit || k !== 'loyalty') : [];
     this.medals = {};
     this.statText = {};
-    if (hasStats) {
-      for (const [key, m] of Object.entries(MEDALS)) {
-        if (key === 'loyalty' && !isUnit) continue;
-        const bm = board ? BOARD_MEDALS[key] : null;
+    if (gems && !board) {
+      for (const key of this.statKeys) {
+        const m = MEDALS[key];
         const b = new Container();
-        b.position.set((bm ?? m).x, (bm ?? m).y);
+        b.position.set(m.x, m.y);
         const g = new Sprite(gemTexture(m.gem));
-        g.anchor.set(0.5); g.width = g.height = bm ? bm.d : m.r * 2.1;
-        const t = num('0', bm ? bm.size[0] : m.base);
-        if (bm) { g.y = -BOARD_GEM_UP; t.y = 3; }
+        g.anchor.set(0.5); g.width = g.height = m.r * 2.1;
+        const t = num('0', m.base);
         b.addChild(g, t);
         f.addChild(b);
         this.medals[key] = b;
@@ -214,39 +202,12 @@ export class CardView extends Container {
     if (board) this.onRender = () => this.fitRow();
   }
 
-  /** 보드 카드: 지금 서 있는 줄에 맞춰 글자 크기 갱신 */
+  /** 보드 카드: 지금 서 있는 줄에 맞춰 레벨표 크기 갱신 */
   fitRow() {
     const row = (this.slotRow ?? this.slot?.row) === 'B' ? 'B' : 'F';
     if (row === this.boardRow) return;
     this.boardRow = row;
     this.setLevel(this.level);
-    for (const k of Object.keys(this.statText)) this.setStat(k, this.cur[k]);
-  }
-
-  /** 보드 보석 한 줄: 숫자 폭에 맞춰 옆으로 밀고, 넘치면 가로로만 좁힌 뒤 마지막에 전체를 줄인다 */
-  layoutBoardRow() {
-    const { k, half } = BOARD_ROW[this.boardRow];
-    const keys = Object.keys(this.statText);
-    const gap = 3;
-    const items = keys.map((key) => {
-      const t = this.statText[key];
-      t.scale.set(1);
-      const gem = BOARD_MEDALS[key].d * k;
-      this.medals[key].children[0].width = this.medals[key].children[0].height = gem;
-      return { key, t, text: t.width, gem: gem * 0.92 }; // 0.92: 보석 텍스처의 실제 그림 폭
-    });
-    const need = (sx, s) => items.reduce((n, it) => n + Math.max(it.text * sx, it.gem) * s, gap * (items.length - 1));
-    let sx = 1, s = 1;
-    while (need(sx, s) > half * 2 && sx > 0.78) sx -= 0.02;
-    while (need(sx, s) > half * 2 && s > 0.5) s -= 0.02;
-    const w = items.map((it) => Math.max(it.text * sx, it.gem) * s);
-    const x = items.map((it) => BOARD_MEDALS[it.key].x);
-    for (let i = 0; i < x.length; i++) x[i] = Math.max(x[i], i ? x[i - 1] + (w[i - 1] + w[i]) / 2 + gap : -half + w[0] / 2);
-    for (let i = x.length - 1; i >= 0; i--) x[i] = Math.min(x[i], i < x.length - 1 ? x[i + 1] - (w[i + 1] + w[i]) / 2 - gap : half - w[i] / 2);
-    items.forEach((it, i) => {
-      this.medals[it.key].x = x[i];
-      it.t.scale.set(sx * s, s);
-    });
   }
 
   applyFace() { this.front.visible = this.faceUp; this.back.visible = !this.faceUp; }
@@ -258,7 +219,7 @@ export class CardView extends Container {
     this.setLevel(m.level ?? 1);
     this.drawPanel(m.level ?? 1, m.stats?.kw ?? m.kw);
     const st = m.stats ?? this.def.stats;
-    for (const k of Object.keys(this.statText)) this.setStat(k, st[k]);
+    for (const k of this.statKeys) this.setStat(k, st[k]);
     this.setActions(m.stats ? actionCount(m.stats) : 1);
   }
 
@@ -305,12 +266,6 @@ export class CardView extends Container {
     const t = this.statText[key];
     if (!t) return;
     t.text = format(Math.max(0, value));
-    if (this.onBoard) {
-      const len = textLen(t.text);
-      t.style.fontSize = Math.round(BOARD_MEDALS[key].size[len <= 2 ? 0 : len <= 3 ? 1 : 2] * BOARD_ROW[this.boardRow].k);
-      this.layoutBoardRow();
-      return;
-    }
     t.style.fontSize = gemFontSize(t.text, MEDALS[key].base);
     fitText(t, MEDALS[key].r * 1.55); // 보석 안쪽 면 폭
   }
@@ -350,7 +305,7 @@ export class CardView extends Container {
       tag.addChild(disc, lv);
       tag.pivot.x = w / 2;
     } else tag.addChild(disc, lv);
-    tag.scale.set(BOARD_ROW[this.boardRow].k);
+    tag.scale.set(BOARD_ROW_K[this.boardRow]);
     this.levelTag.y = GEAR_Y + 3;
     this.levelTag.addChild(tag);
   }
@@ -388,7 +343,7 @@ export class CardView extends Container {
   /** 스탯 메달 팝 */
   async popStat(key) {
     const b = this.medals[key];
-    if (!b) return;
+    if (!b) { if (this.statKeys.includes(key)) await wait(300); return; } // 보석이 없어도 전투 박자는 유지
     await tween(300, (t) => b.scale.set(1 + 0.5 * Math.sin(t * Math.PI)), ease.linear);
     b.scale.set(1);
   }

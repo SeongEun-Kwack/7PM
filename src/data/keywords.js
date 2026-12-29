@@ -1,5 +1,3 @@
-import { format } from '../core/bignum.js';
-
 // 키워드 사전 (표시명/설명). 실제 효과는 logic/combat.js · logic/stats.js 에서 처리
 // val=true 인 키워드는 수치 X 를 가지며, 카드 레벨 배율(레벨×2^별)로 함께 커진다.
 export const KEYWORDS = {
@@ -20,13 +18,5 @@ export const KEYWORDS = {
   turret:    { ko: '포탑',     desc: '후열 건물. 속도 순서로 체력이 가장 낮은 적을 쏜다. 충성도 영향 없음' },
   healAura:  { ko: '치유탑',   val: true, desc: '매 라운드: 인접 전열 아군 체력 +X (최대 체력까지)' },
 };
-
-/** {guard:1, seduce:2} → "수호 · 유혹 2" */
-export function kwLabel(kw = {}) {
-  return Object.entries(kw)
-    .filter(([k]) => KEYWORDS[k])
-    .map(([k, v]) => (KEYWORDS[k].val ? `${KEYWORDS[k].ko} ${format(v)}` : KEYWORDS[k].ko))
-    .join(', ');
-}
 
 export const TYPE_KO = { unit: '유닛', building: '건물', spell: '주문' };
