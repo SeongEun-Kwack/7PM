@@ -52,9 +52,10 @@ export class RunScene {
 
   build() {
     const c = this.container;
-    c.eventMode = 'static';
-    c.hitArea = { contains: () => true };
-    c.on('pointerdown', () => { if (this.ritual) tweenConfig.boost = 6; });
+    // 연출 넘기기는 캔버스에서 직접 듣는다. 장면을 static 으로 만들면 보드 그림까지 입력 대상이 되어 보드 누르기(onBoardTap)를 가린다
+    const canvas = this.mgr.app.canvas, skip = () => { if (this.ritual) tweenConfig.boost = 6; };
+    canvas.addEventListener('pointerdown', skip);
+    c.once('destroyed', () => canvas.removeEventListener('pointerdown', skip));
     c.addChild(makeBackdrop());
     this.world = new Container();
     this.ui = new Container();
