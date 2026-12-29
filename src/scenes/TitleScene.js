@@ -57,7 +57,7 @@ export class TitleScene {
 
     // 뒤에서부터: 카드 → 초상 → 이름 → 화살표
     this.cards = new Container();
-    this.cards.eventMode = 'none';
+    this.cards.eventMode = 'passive'; // 카드만 길게 누르기를 받는다
     this.portrait = new Container();  // 위아래로 떠 있는 층
     this.portrait.position.set(CX, PY);
     this.portrait.eventMode = 'none';
