@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7PM 효과음 듣기</title>
+<meta name="claude:search" content="7 Princess Match 게임의 합성 효과음을 버튼으로 하나씩 들어 보는 페이지. 새 효과음과 비교용 기존 소리를 모았다.">
+<style>
+  body { margin: 0; padding: 16px; background: #0f172a; color: #f4efe2; font: 16px/1.4 system-ui, sans-serif; max-width: 560px; margin-inline: auto; }
+  h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 15px; margin: 20px 0 8px; color: #e8b84e; }
+  p { margin: 0; opacity: .75; font-size: 14px; }
+  .g { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  button { font: inherit; text-align: left; padding: 10px 12px; border: 0; border-radius: 12px; background: #26365c; color: inherit; cursor: pointer; }
+  button:active { background: #3b5190; }
+  small { display: block; opacity: .6; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>7PM 효과음 듣기</h1>
+<p>버튼을 누르면 소리가 나요. 마음에 안 드는 소리는 아래의 영문 이름으로 알려 주세요. 휴대폰은 무음 모드를 풀어 주세요.</p>
+<div id="list"></div>
+<script type="module">
+import { sfx, setMuted } from '../src/core/sfx.js';
+setMuted(false);
+const GROUPS = [
+  ['조작', [['deny', '할 수 없는 조작'], ['pickup', '카드 집기'], ['close', '상세창 닫기']]],
+  ['전투', [['battleStart', '전투 개시'], ['turn', '차례 지목'], ['advance', '후열 전진'], ['cannon', '포탑 포격'], ['curse', '저주'], ['loyaltyDown', '충성도 감소'], ['sacrifice', '희생 강화'], ['desert', '탈영'], ['heartbreak', '하트 잃음']]],
+  ['주문', [['cast', '주문 사용'], ['buff', '강화'], ['rewind', '되감기 태엽']]],
+  ['등장과 결과', [['rival', '도전자 공개'], ['bossBell', '보스 공개'], ['drawGame', '무승부'], ['crowned', '대관식 승리'], ['runOver', '런 종료']]],
+  ['비교용 (기존 소리)', [['click', '버튼'], ['tick', '초침'], ['place', '카드 놓기'], ['hit', '타격'], ['defect', '변절'], ['victory', '승리'], ['defeat', '패배']]],
+];
+for (const [title, items] of GROUPS) {
+  const h = document.createElement('h2'), g = document.createElement('div');
+  h.textContent = title; g.className = 'g';
+  for (const [name, label] of items) {
+    const b = document.createElement('button');
+    b.append(label);
+    b.append(Object.assign(document.createElement('small'), { textContent: name }));
+    b.onclick = () => sfx[name]();
+    g.append(b);
+  }
+  document.getElementById('list').append(h, g);
+}
+</script>
+</body>
+</html>
