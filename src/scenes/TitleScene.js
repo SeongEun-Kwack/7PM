@@ -10,6 +10,8 @@ import { C, M } from '../view/theme.js';
 import { makeText, makeButton, makeRibbon, makeCameo, fitText, layBackdrop, toast } from '../view/ui.js';
 import { makeHelpButton } from '../view/Hud.js';
 import { CardView } from '../view/CardView.js';
+import { longPress } from '../view/press.js';
+import { showInspect } from '../view/overlays.js';
 import { tween, tweenTo, ease } from '../view/tween.js';
 import { showTutorial } from '../view/Tutorial.js';
 import { V, fitOverlay } from '../view/layout.js';
@@ -59,7 +61,7 @@ export class TitleScene {
     mid.pivot.set(CX, MID.y);
     c.addChild(mid);
     this.cards = new Container();
-    this.cards.eventMode = 'none';
+    this.cards.eventMode = 'passive'; // 카드만 길게 누르기를 받는다
     this.portrait = new Container();  // 위아래로 떠 있는 층
     this.portrait.position.set(CX, PY);
     this.portrait.eventMode = 'none';
@@ -222,8 +224,10 @@ export class TitleScene {
     }
     const [next, old] = this.swap(this.cards);
     const views = pool.slice(0, FAN.length).map((def) => {
-      const v = new CardView({ def, level: 1 });
+      const v = new CardView({ def, level: 1 }, { gems: false });
       v.scale.set(CARD_SCALE);
+      v.eventMode = 'static';
+      longPress(v, () => { sfx.flip(); showInspect(this.container, v.model); });
       next.addChild(v);
       return v;
     });

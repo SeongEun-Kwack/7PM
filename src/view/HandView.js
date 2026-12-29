@@ -29,7 +29,7 @@ export class HandView extends Container {
 
   /** 카드 추가 (from: 날아올 스테이지 좌표) */
   add(card, def, from) {
-    const v = new CardView({ uid: card.uid, def, level: 1 });
+    const v = new CardView({ uid: card.uid, def, level: 1 }, { gems: false });
     v.card = card;
     this.cards.push(v);
     this.addChild(v);
