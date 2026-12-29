@@ -1,14 +1,17 @@
 // 도움말 모달: 5쪽 (카드 읽는 법 / 하루의 흐름 / 보드 & Match / 전투 & 하트 / 키워드 사전)
 // 바깥을 눌러도 닫히지 않음. 좌우 스와이프 · 이전/다음/닫기 버튼 · 쪽 점. 아래 게임 입력은 모달 배경이 막는다.
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Sprite } from 'pixi.js';
 import { sfx } from '../core/sfx.js';
+import { format } from '../core/bignum.js';
+import { actionCount } from '../logic/combat.js';
 import { KEYWORDS } from '../data/keywords.js';
 import { FINAL_DAY, heartLoss } from '../logic/run.js';
 import { heartRule } from '../core/heartRule.js';
 import { mulberry32 } from '../core/rng.js';
 import { C, DUO } from './theme.js';
 import { makeText, makeButton, makeRibbon, icon } from './ui.js';
-import { CardView, CH, MEDALS } from './CardView.js';
+import { CardView, MEDALS } from './CardView.js';
+import { gemTexture } from './matteArt.js';
 import { modal } from './overlays.js';
 import { tween, ease } from './tween.js';
 
@@ -93,56 +96,53 @@ function page1(pg, { cards }) {
   const def = sampleUnit(units, (d) => d.kw?.guard && Object.keys(d.kw).length >= 1);
   const s = def.stats;
   const stats = { hp: s.hp * 8, atk: s.atk * 8, loyalty: s.loyalty, speed: s.speed * 2, kw: def.kw };
-  const sc = 1.5, cx = 540, cy = 610, R_BADGE = 21 * sc;
-  const card = new CardView({ def, level: 4, stats });
-  place(pg, card, cx, cy, sc);
+  // 왼쪽: 게임에서 보는 카드 (능력치 없음) → 길게 누르기 → 오른쪽: 상세 화면 일부
+  const cx = 250, cy = 505, sc = 1.25;
+  place(pg, new CardView({ def, level: 4, stats }, { gems: false }), cx, cy, sc);
   const g = new Graphics();
-  g.label = 'leader'; // 지시선: 가리키는 대상에 닿는 것이 목적
   pg.addChild(g);
-  const med = (k) => ({ x: cx + MEDALS[k].x * sc, y: cy + MEDALS[k].y * sc });
+  const win = { x: 520, y: 305, w: 470, h: 445 };
+  g.roundRect(win.x, win.y, win.w, win.h, 28).fill({ color: DUO.bg }).stroke({ color: C.goldDark, width: 4 });
+  arrow(g, cx + 100 * sc + 8, cy, win.x - 8, cy, C.goldDark, 6);
+  place(pg, chip('길게 누르기', 150, 48, C.wine, 25, C.goldLight), 447, cy - 48);
 
-  // 라벨: side 'L' 은 오른쪽 정렬(x 가 오른쪽 끝), 'R' 은 왼쪽 정렬
-  // 보석 4개가 카드 아래 한 줄(공격·속도·충성도·체력)이라, 양쪽에 두 칸씩 세로로 쌓는다.
-  // 지시선은 보석 위(윗칸) 또는 아래(아랫칸)로 빼서 꺾는다 → 이웃 보석·다른 글자를 지나지 않는다
-  const label = (side, bx, by, ly, name, desc, color, elbow = null) => {
-    const ex = side === 'L' ? 372 : 708, lx = side === 'L' ? 366 : 714;
-    const al = side === 'L' ? 'right' : 'left', an = side === 'L' ? [1, 0] : [0, 0];
-    if (elbow) {
-      const y0 = elbow === 'up' ? by - R_BADGE - 4 : by + R_BADGE + 4, yl = ly + 18;
-      g.moveTo(bx, y0).lineTo(bx, yl).lineTo(ex, yl).stroke({ color, width: 3 });
-      g.circle(bx, y0, 6).fill({ color });
-    } else {
-      const sx = bx + (side === 'L' ? -1 : 1) * (R_BADGE + 6);
-      line(g, sx, by, ex, ly + 18, color);
-    }
-    const n = T(name, { size: 30, bold: true, fill: color, anchor: an, align: al });
-    n.position.set(lx, ly);
-    const d = T(desc, { size: 24, anchor: an, align: al, wrap: 250, lineHeight: 32 });
-    d.position.set(lx, ly + 38);
-    pg.addChild(n, d);
-  };
-  const dk = (c) => c; // 글자색: 메달 색이 양피지 위에서 읽히도록 약간 어둡게
-  const lo = med('loyalty'), sp = med('speed'), at = med('atk'), hp = med('hp');
-  const UP = 714, DOWN = 830; // 윗칸·아랫칸 이름 y (카드 아래 끝 820 근처를 사이에 둔다)
-  label('L', at.x, at.y, UP, '공격 ATK', '1회 공격의 피해량', dk(0xb87818), 'up');
-  label('L', sp.x, sp.y, DOWN, '속도 SPD', '높을수록 먼저 행동. 5마다 공격 +1회 (최대 7회). ×N 표시', dk(0x3a6fa0), 'down');
-  // 오른쪽: 체력(맨 끝)은 위로, 충성도는 아래로 뺀다. 충성도를 위로 빼면 선이 키워드 배지를 지나간다
-  label('R', hp.x, hp.y, UP, '체력 HP', '0이 되면 쓰러진다', dk(0xb02c45), 'up');
-  label('R', lo.x, lo.y, DOWN, '충성도 LOY', '0이 되면 변절', dk(0xb04079), 'down');
-  // 키워드 줄 (카드 하단 문구)
-  label('L', cx - 62 + R_BADGE + 6, cy + 76 * sc + 12, 610, '키워드', '특수 능력 (수호 등)', C.wine);
-  // ★ (위)와 Lv (아래)
-  const star = T('★ 별: 3레벨마다 1개, 스탯 2배', { size: 28, bold: true, fill: C.goldDark });
-  star.position.set(540, 314);
-  line(g, 540, 360, 540, 336, C.goldDark);
-  const lv = T('Lv: 같은 카드를 겹치면 +1', { size: 28, bold: true, fill: C.wine }); // 양옆 설명과 붙어 읽히지 않게 짧게
-  lv.position.set(540, 876);
-  line(g, 540, cy + (CH / 2 - 16) * sc + 8, 540, 860, C.wine);
-  pg.addChild(star, lv);
+  const wx = win.x + win.w / 2;
+  place(pg, new CardView({ def, level: 4, stats }), wx, 450, 0.8);
+  g.roundRect(win.x + 20, 590, win.w - 40, 142, 20).fill({ color: PAPER.light });
+  const info = T([
+    `체력 ${format(stats.hp)}   공격 ${format(stats.atk)}`,
+    `충성 ${format(stats.loyalty)}   속도 ${format(stats.speed)}`,
+    `공격 횟수 ×${format(actionCount(stats))}, 키워드 설명`,
+  ].join('\n'), { size: 27, lineHeight: 40 });
+  info.position.set(wx, 661);
+  pg.addChild(info);
+
+  const cap = T('카드를 길게 누르면\n능력치를 확인할 수 있어요', { size: 28, bold: true, fill: C.wine, lineHeight: 38 });
+  cap.position.set(cx + 10, 716);
+  pg.addChild(cap);
+
+  // 능력치 4종 설명: 상세 화면의 보석과 같은 그림
+  const legend = [
+    ['atk', '공격 ATK', '1회 공격의 피해량', 0xb87818],
+    ['hp', '체력 HP', '0이 되면 쓰러진다', 0xb02c45],
+    ['speed', '속도 SPD', '높을수록 먼저 행동. 5마다 공격 +1회 (최대 7회)', 0x3a6fa0],
+    ['loyalty', '충성도 LOY', '0이 되면 변절', 0xb04079],
+  ];
+  legend.forEach(([key, name, desc, color], k) => {
+    const x = k % 2 ? 580 : 90, y = k < 2 ? 772 : 838;
+    const gem = new Sprite(gemTexture(MEDALS[key].gem));
+    gem.anchor.set(0.5); gem.width = gem.height = 50;
+    gem.position.set(x + 25, y + 26); pg.addChild(gem);
+    pg.addChild(TL(name, x + 62, y, { size: 26, bold: true, fill: color }));
+    pg.addChild(TL(desc, x + 62, y + 30, { size: 21, wrap: 390, lineHeight: 26 }));
+  });
+  const note = T('★ 3레벨마다 별 1개, 스탯 2배.  Lv는 같은 카드를 겹치면 +1', { size: 24, bold: true, fill: C.goldDark });
+  note.position.set(540, 916);
+  pg.addChild(note);
 
   // 카드 타입 3종
   const head = T('카드 종류', { size: 34, bold: true, fill: C.wine });
-  head.position.set(540, 945);
+  head.position.set(540, 968);
   pg.addChild(head);
   const princess = def.princess;
   const kinds = [
@@ -153,7 +153,7 @@ function page1(pg, { cards }) {
   kinds.forEach(([type, desc], k) => {
     const d = cards.find((c) => c.type === type && c.princess === princess) ?? cards.find((c) => c.type === type);
     const x = 230 + k * 310;
-    place(pg, new CardView({ def: d, level: 1 }), x, 1105, 0.72);
+    place(pg, new CardView({ def: d, level: 1 }, { gems: false }), x, 1105, 0.72);
     const n = T(NAME[type], { size: 32, bold: true, fill: C.wine });
     n.position.set(x, 1245);
     const t = T(desc, { size: 25, wrap: 270, lineHeight: 33 });
@@ -227,7 +227,7 @@ function page3(pg, { cards }) {
   head.position.set(540, 800);
   pg.addChild(head);
   const def = cards.find((d) => d.type === 'unit' && d.princess === 'honor') ?? cards.find((d) => d.type === 'unit');
-  const mini = (x, y, lv, faceUp = true, d = def) => place(pg, new CardView({ def: d, level: lv }, { faceUp }), x, y, 0.58);
+  const mini = (x, y, lv, faceUp = true, d = def) => place(pg, new CardView({ def: d, level: lv }, { faceUp, gems: false }), x, y, 0.58);
   const sg = new Graphics();
   pg.addChild(sg);
   const y1 = 965;
@@ -301,7 +301,7 @@ function page4(pg) {
   const ctr = [
     ['끌기', '카드를 슬롯이나 버리기 존에 끌어 놓아요'],
     ['탭', '카드를 누른 뒤 슬롯이나 버리기 존을 눌러요'],
-    ['길게', '길게 누르면 카드가 커지고 설명이 나와요'],
+    ['길게', '길게 누르면 카드가 커지고 능력치가 보여요'],
     ['배속', '전투 중 ×1 / ×2 / ×4 전환. 건너뛰기도 돼요'],
   ];
   ctr.forEach(([k, d], i) => {
