@@ -10,6 +10,12 @@ export const FINAL_DAY = 14; // 런 길이: 이 일차가 대관식 무도회(�
 export const HAND_KEEP = 1; // 전투 전 손패에 남길 장수
 export const DRAW_PER_DAY = 3; // 하루 기본 드로우 (칙령/패시브의 drawPerDay 로만 증가)
 
+/**
+ * 그림자 공주(미러전): 내가 고른 공주의 카드 풀·패시브와 겨루는 스테이지. 등장 시점은 mode 로 바꾼다 [제안]
+ *   'rotation' = 도전자 순환의 일곱 번째 (from 일차부터) · 'day' = day 일차 한 번 · 'boss' = 최종일 보스 대체 · 'off' = 없음
+ */
+export const MIRROR = { mode: 'rotation', from: 2, day: 7 };
+
 /** 패배했을 때 깨지는 하트 수 (최소 1). half = 살아남은 적의 절반(올림), full = 전부 */
 export const heartLoss = (survivors, rule = 'half') => Math.max(1, rule === 'full' ? survivors : Math.ceil(survivors / 2));
 
@@ -17,9 +23,11 @@ export const heartLoss = (survivors, rule = 'half') => Math.max(1, rule === 'ful
 const combatPassive = (p) => ({ grant: p.grant, atkPct: p.atkPct, loyPct: p.loyPct, hpPct: p.hpPct, speedAdd: p.speedAdd, roundHealPct: p.roundHealPct });
 
 export class Run {
-  /** @param {{princessId:string, cards:any[], seed?:number, heartRule?:'half'|'full'}} o */
-  constructor({ princessId, cards, seed = Date.now() % 1e9, heartRule = 'half' }) {
+  /** @param {{princessId:string, cards:any[], seed?:number, heartRule?:'half'|'full', mirror?:typeof MIRROR}} o */
+  constructor({ princessId, cards, seed = Date.now() % 1e9, heartRule = 'half', mirror = MIRROR }) {
     this.heartRule = heartRule;
+    this.mirror = mirror;
+    this.mirrorBeaten = false;
     this.seed = seed;
     this.rng = mulberry32(seed);
     this.cards = cards;
@@ -80,25 +88,30 @@ export class Run {
   }
 
   makeRival() {
+    const me = this.princess, { mode, from, day } = this.mirror;
     const boss = this.isFinal;
+    const shadowStage = (mode === 'boss' && boss) || (mode === 'day' && this.day === day && !boss);
     let p, pool;
-    if (boss) {
+    if (boss && !shadowStage) {
       p = BOSS;
-      pool = this.cards.filter((c) => c.princess !== this.princess.id).map((c) => c.id);
+      pool = this.cards.filter((c) => c.princess !== me.id).map((c) => c.id);
     } else {
-      const others = PRINCESSES.filter((x) => x.id !== this.princess.id);
-      // 직전 도전자는 피하고, 도전 횟수가 가장 적은 공주 중 아직 포섭 안 한 공주를 우선 → 13일 동안 6명이 고르게 2~3번씩
-      const cand = others.filter((x) => x.id !== this.lastRival);
-      const least = Math.min(...cand.map((x) => this.faced[x.id] ?? 0));
-      const even = cand.filter((x) => (this.faced[x.id] ?? 0) === least);
-      const fresh = even.filter((x) => !this.defeated.includes(x.id));
-      p = pick(this.rng, fresh.length ? fresh : even);
+      if (shadowStage) p = me;
+      else {
+        const others = PRINCESSES.filter((x) => x.id !== me.id || (mode === 'rotation' && this.day >= from));
+        // 직전 도전자는 피하고, 도전 횟수가 가장 적은 공주 중 아직 못 이긴 공주를 우선 → 도전자가 고르게 돌아온다
+        const cand = others.filter((x) => x.id !== this.lastRival);
+        const least = Math.min(...cand.map((x) => this.faced[x.id] ?? 0));
+        const even = cand.filter((x) => (this.faced[x.id] ?? 0) === least);
+        const fresh = even.filter((x) => !(x.id === me.id ? this.mirrorBeaten : this.defeated.includes(x.id)));
+        p = pick(this.rng, fresh.length ? fresh : even);
+      }
       this.faced[p.id] = (this.faced[p.id] ?? 0) + 1;
       this.lastRival = p.id;
       pool = this.cards.filter((c) => c.princess === p.id).map((c) => c.id);
     }
     const board = genEnemyBoard(pool, this.defs, this.day, this.rng, () => this.uid(), boss);
-    return { princessId: p.id, pool, board, gold: this.day * 4, boss };
+    return { princessId: p.id, pool, board, gold: this.day * 4, boss, mirror: p === me };
   }
 
   // ---- 준비 단계 ----------------------------------------------------------
@@ -341,8 +354,11 @@ export class Run {
     const rp = this.rival.princessId;
     if (out.win) {
       this.stats.wins++;
-      if (rp !== BOSS.id && !this.defeated.includes(rp)) this.defeated.push(rp);
-      if (!this.assistant && rp !== BOSS.id) { // 첫 승리 상대 = 보조 공주 (풀 합류)
+      // 그림자 공주는 나 자신이라 포섭한 공주·보조 공주로 치지 않는다
+      const ally = rp !== BOSS.id && !this.rival.mirror;
+      if (this.rival.mirror) this.mirrorBeaten = true;
+      if (ally && !this.defeated.includes(rp)) this.defeated.push(rp);
+      if (!this.assistant && ally) { // 첫 승리 상대 = 보조 공주 (풀 합류)
         this.assistant = rp;
         this.pool.push(...this.rival.pool);
         out.assistant = rp;
