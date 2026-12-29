@@ -231,20 +231,20 @@ function page3(pg, { cards }) {
   const sg = new Graphics();
   pg.addChild(sg);
   const y1 = 965;
-  mini(270, y1, 1); mini(430, y1, 1); mini(710, y1, 2);
-  const plus = T('+', { size: 56, bold: true, fill: C.goldDark }); plus.position.set(350, y1);
-  const eq = T('=', { size: 56, bold: true, fill: C.goldDark }); eq.position.set(570, y1);
+  mini(320, y1, 1); mini(480, y1, 1); mini(760, y1, 2); // 아래 줄과 같은 열 (320, 760)
+  const plus = T('+', { size: 56, bold: true, fill: C.goldDark }); plus.position.set(400, y1);
+  const eq = T('=', { size: 56, bold: true, fill: C.goldDark }); eq.position.set(620, y1);
   pg.addChild(plus, eq);
-  for (const [x, t] of [[270, 'Lv 1'], [430, 'Lv 1'], [710, 'Lv 2']]) {
+  for (const [x, t] of [[320, 'Lv 1'], [480, 'Lv 1'], [760, 'Lv 2']]) {
     const l = T(t, { size: 26, bold: true, fill: C.wine }); l.position.set(x, y1 + 104); pg.addChild(l);
   }
   const y2 = 1210;
-  mini(260, y2, 3);
-  arrow(sg, 350, y2, 450, y2, C.goldDark, 6);
+  mini(320, y2, 3);
+  arrow(sg, 420, y2, 580, y2, C.goldDark, 6);
   const gift = (x) => { const v = mini(x, y2, 1, false); v.scale.set(0.5); };
-  gift(550); gift(650); gift(750);
-  const gl = T('선물 카드 3택 1', { size: 26, bold: true, fill: C.wine }); gl.position.set(650, y2 + 104);
-  const l3 = T('Lv 3 → ★ 진화', { size: 26, bold: true, fill: C.wine }); l3.position.set(260, y2 + 104);
+  gift(660); gift(760); gift(860);
+  const gl = T('선물 카드 3택 1', { size: 26, bold: true, fill: C.wine }); gl.position.set(760, y2 + 104);
+  const l3 = T('Lv 3 → ★ 진화', { size: 26, bold: true, fill: C.wine }); l3.position.set(320, y2 + 104);
   pg.addChild(gl, l3);
   const foot = T('3레벨마다 ★ 진화 + 선물 카드\n스탯 = 기본 × 레벨 × 2^★ (속도는 × 2^★만)', { size: 27, wrap: 800 });
   foot.position.set(540, 1405);
@@ -307,7 +307,7 @@ function page4(pg) {
   ctr.forEach(([k, d], i) => {
     const y = 1085 + i * 96;
     place(pg, chip(k, 130, 60, C.wine, 30, C.goldLight), 200, y);
-    pg.addChild(TL(d, 290, y - 22, { size: 28, wrap: 660, lineHeight: 36 }));
+    pg.addChild(TL(d, 290, y, { size: 28, wrap: 660, lineHeight: 36, anchor: [0, 0.5] })); // 이름표와 같은 높이
   });
 }
 
@@ -327,10 +327,11 @@ function page5(pg) {
   content.addChild(g);
   for (const K of Object.values(KEYWORDS)) {
     const name = K.ko + (K.val ? ' X' : '');
-    const d = T(K.desc, { size: 30, anchor: [0, 0], align: 'left', wrap: 560, lineHeight: 40 });
+    const d = T(K.desc, { size: 30, anchor: [0, 0.5], align: 'left', wrap: 560, lineHeight: 40 });
     const h = Math.max(d.height, 56) + 28;
-    place(content, chip(name, 230, 56, C.wine, 30, C.goldLight), VIEW.x + 135, y + 14 + 28);
-    d.position.set(VIEW.x + 270, y + 12);
+    const cy = y + h / 2 - 2; // 이름표와 설명은 줄 가운데에 같은 높이로
+    place(content, chip(name, 230, 56, C.wine, 30, C.goldLight), VIEW.x + 135, cy);
+    d.position.set(VIEW.x + 270, cy);
     content.addChild(d);
     g.moveTo(VIEW.x + 10, y + h - 4).lineTo(VIEW.x + VIEW.w - 10, y + h - 4).stroke({ color: C.gold, width: 1.5, alpha: 0.5 });
     y += h;

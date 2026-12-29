@@ -54,9 +54,9 @@ export function setView(w, h) {
   } else {
     const k = 1 + 0.14 * tall;
     Object.assign(L.hand, { y: L.bottomY - 118 - 140 * k - 30 * tall, scale: k, w: Math.min(W - 80, 1300) });
-    Object.assign(L.discard, { x: V.left + 150, y: L.bottomY });
-    Object.assign(L.deck, { x: V.right - 130, y: L.bottomY });
-    Object.assign(L.status, { x: 560, y: L.bottomY, scale: 1 });
+    Object.assign(L.discard, { x: V.left + 150, y: L.bottomY });  // 좌우 여백 30
+    Object.assign(L.deck, { x: V.right - 90, y: L.bottomY });     // 덱 그림은 x-52 ~ x+60
+    Object.assign(L.status, { x: 540, y: L.bottomY, scale: 1 });
   }
   // ---- 가운데: 보드는 HUD 와 손패 사이를 채운다 ----
   const top = HUD_H + 26 - 14 * short, bot = L.hand.y - 140 * L.hand.scale - (compact ? 40 : 56 - 12 * short);

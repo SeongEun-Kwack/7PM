@@ -60,17 +60,17 @@ export class EndScene {
     });
     c.addChild(stats);
     const rec = loadRecord();
-    const best = makeText(`최고 기록 ${rec.bestDay ?? run.day}일차, 대관식 ${rec.victories ?? 0}회, 시험 규칙 ${run.heartRule === 'half' ? 'H안' : '이전 규칙'}`, { size: 26, fill: C.cream });
+    const best = makeText(`최고 기록 ${rec.bestDay ?? run.day}일차, 대관식 ${rec.victories ?? 0}회`, { size: 26, fill: C.cream });
     best.x = 540;
     c.addChild(best);
 
-    const home = makeButton('타이틀로', { width: victory ? 400 : 520, height: 120, dark: victory, onTap: () => this.mgr.go('title') }); // 주 행동(초록)은 화면에 하나
+    const home = makeButton('타이틀로', { width: victory ? 398 : 520, height: 120, dark: victory, onTap: () => this.mgr.go('title') }); // 주 행동(초록)은 화면에 하나
     const btns = new Container();
-    home.x = victory ? 310 : 540;
+    home.x = victory ? 329 : 540; // 두 버튼 398×2 + 틈 24 = 통계 판 폭 820
     btns.addChild(home);
     if (victory) {
-      const more = makeButton('계속 (엔들리스)', { width: 420, height: 120, size: 36, onTap: () => { run.continueEndless(); this.mgr.go('run', { run }); } });
-      more.x = 780;
+      const more = makeButton('계속 (엔들리스)', { width: 398, height: 120, size: 36, onTap: () => { run.continueEndless(); this.mgr.go('run', { run }); } });
+      more.x = 751;
       btns.addChild(more);
     }
     c.addChild(btns);
