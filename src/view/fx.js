@@ -2,6 +2,7 @@
 import { Container, Graphics, Sprite, Texture, Ticker } from 'pixi.js';
 import { C } from './theme.js';
 import { makeText } from './ui.js';
+import { COVER } from './layout.js';
 import { tween, tweenConfig, ease } from './tween.js';
 import { format } from '../core/bignum.js';
 import { getFxTexture } from '../assets/AssetLoader.js';
@@ -48,7 +49,7 @@ function textures() {
 
 export class Fx {
   /**
-   * @param {Container} layer  효과가 그려질 레이어 (스테이지 좌표 1080x1920)
+   * @param {Container} layer  효과가 그려질 레이어 (스테이지 좌표)
    * @param {Container} shakeTarget 흔들 대상(월드 컨테이너)
    */
   constructor(layer, shakeTarget) {
@@ -201,7 +202,7 @@ export class Fx {
 
   /** 전체 화면 번쩍임 */
   flash(color = 0xffffff, alpha = 0.5, ms = 300) {
-    const g = new Graphics().rect(0, 0, 1080, 1920).fill({ color });
+    const g = new Graphics().rect(...COVER).fill({ color });
     g.alpha = alpha;
     this.layer.addChild(g);
     return tween(ms, (_t, e) => { g.alpha = alpha * (1 - e); }).then(() => g.destroy());

@@ -1,4 +1,5 @@
 // 메인 게임 씬: 일차 시작 → (이벤트) → 도전장 → 준비(손패 1장 남기기) → 전투 → 보상 → 다음 날
+import { adSlot } from '../core/adSlot.js';
 import { Container, Graphics, Sprite } from 'pixi.js';
 import { ClockDial } from '../view/ClockDial.js';
 import { getTexture, getOval } from '../assets/AssetLoader.js';
@@ -11,10 +12,11 @@ import { sfx } from '../core/sfx.js';
 import { format } from '../core/bignum.js';
 import { saveRecord } from '../core/record.js';
 import { C } from '../view/theme.js';
-import { makeText, makeButton, makeCameo, darkPlate, flatSlab, dashedRoundRect, icon, drawIcon, toast, fitText, makeBackdrop } from '../view/ui.js';
+import { makeText, makeButton, makeCameo, darkPlate, flatSlab, dashedRoundRect, icon, drawIcon, toast, fitText, layBackdrop } from '../view/ui.js';
 import { Fx } from '../view/fx.js';
 import { Hud, HUD } from '../view/Hud.js';
-import { BoardView, slotPos, LAYOUT } from '../view/BoardView.js';
+import { BoardView } from '../view/BoardView.js';
+import { V, LAYOUT, slotPos, fitOverlay, overlayY } from '../view/layout.js';
 import { HandView } from '../view/HandView.js';
 import { CombatPlayer, SecondHand } from '../view/CombatPlayer.js';
 import { showInspect, showBanner, chooseCard, chooseOption, showShop, showClock, modal } from '../view/overlays.js';
@@ -23,9 +25,7 @@ import { showTutorial, tutorialHidden, once } from '../view/Tutorial.js';
 import { Dialogue, breakLines } from '../view/SpeechBubble.js';
 import { pickLine } from '../data/lines.js';
 
-const BOTTOM_Y = 1806;
-const DISCARD = { x: 150, y: BOTTOM_Y, w: 240, h: 150 };
-const DECK = { x: 950, y: BOTTOM_Y };
+const DISCARD = LAYOUT.discard, DECK = LAYOUT.deck; // 화면 크기가 바뀌면 값이 바뀌는 같은 객체
 let battleSpeed = 1; // 전투 배속 (세션 동안 유지)
 
 export class RunScene {
@@ -37,13 +37,14 @@ export class RunScene {
 
   async enter({ princessId, run } = {}) {
     this.run = run ?? new Run({ princessId, cards: this.mgr.data.cards, seed: (Math.random() * 1e9) | 0, heartRule: heartRule() });
+    adSlot.mark(this.run.princess);
     this.build();
     this.refreshBoard();
     this.syncHand(false);
     await this.nextDay();
   }
 
-  exit() { this.fx?.destroy(); tweenConfig.battle = tweenConfig.boost = 1; }
+  exit() { clearTimeout(this.settle); this.fx?.destroy(); tweenConfig.battle = tweenConfig.boost = 1; }
 
   /** 조작할 것이 없는 연출 구간. 화면을 누르면 그 구간이 끝날 때까지 빨리 넘긴다 */
   setRitual(on) { this.ritual = on; tweenConfig.boost = 1; }
@@ -52,10 +53,10 @@ export class RunScene {
 
   build() {
     const c = this.container;
-    c.eventMode = 'static';
-    c.hitArea = { contains: () => true };
-    c.on('pointerdown', () => { if (this.ritual) tweenConfig.boost = 6; });
-    c.addChild(makeBackdrop());
+    // 연출 넘기기는 캔버스에서 직접 듣는다. 장면을 static 으로 만들면 보드 그림까지 입력 대상이 되어 보드 누르기(onBoardTap)를 가린다
+    const canvas = this.mgr.app.canvas, skip = () => { if (this.ritual) tweenConfig.boost = 6; };
+    canvas.addEventListener('pointerdown', skip);
+    c.once('destroyed', () => canvas.removeEventListener('pointerdown', skip));
     this.world = new Container();
     this.ui = new Container();
     this.fxLayer = new Container();
@@ -66,31 +67,21 @@ export class RunScene {
     this.fx = new Fx(this.fxLayer, this.world);
     // 말풍선은 각 초상 바로 아래에 뜨고 꼬리가 위로 초상을 가리킨다 (HUD 글자, 버튼을 가리지 않는다)
     this.talk = new Dialogue(this.bubbleLayer, {
-      player: { x: HUD.me.x, y: HUD.me.y + 58, align: 'left' },
-      enemy: { x: HUD.foe.x, y: HUD.foe.y + 58, align: 'right' },
+      player: { get x() { return HUD.me.x; }, y: HUD.me.y + 58, align: 'left' },
+      enemy: { get x() { return HUD.foe.x; }, y: HUD.foe.y + 58, align: 'right' },
     });
 
-    // 전투선: 금박 장식선 + 초침 시계
-    const line = new Graphics();
-    const y = LAYOUT.lineY;
-    // 장식 소용돌이 대신 둥근 끝 막대 하나 (면 색만)
-    line.roundRect(40, y - 4, 1000, 8, 4).fill({ color: 0x26365c });
-    // 진영 띠 (적: 와인, 나: 미드나잇)
-    const [e0, e1] = LAYOUT.zone.enemy, [p0, p1] = LAYOUT.zone.player;
-    const zones = new Graphics()
-      .roundRect(20, e0, 1040, e1 - e0, 30).fill({ color: C.enemy, alpha: 0.07 })
-      .roundRect(20, p0, 1040, p1 - p0, 30).fill({ color: 0x5a4ab0, alpha: 0.07 });
     this.board = new BoardView();
     this.hand2 = new SecondHand();
-    this.world.addChild(zones, line, this.board, this.hand2);
+    this.world.addChild(this.board, this.hand2);
     // 보이는 창: 화면 흔들림(최대 ±30)으로 world 가 HUD(위, ~198)나 전투 저울(아래, ~1385) 위로 넘어가지 않게 자른다.
     // 창은 흔들리지 않는 바깥 컨테이너에 둔다. 축 정렬 사각 마스크는 가위 자르기로 처리돼 비용이 작다
-    const view = new Graphics().rect(0, HUD.h, 1080, 1380 - HUD.h).fill({ color: 0xffffff });
+    const view = (this.view = new Graphics());
     view.label = 'worldView';
     this.container.addChild(view);
     this.world.mask = view;
     // 보드 탭 영역 (슬롯 탭 배치 / 카드 확대)
-    const hit = new Graphics().rect(0, LAYOUT.zone.enemy[0], 1080, LAYOUT.zone.player[1] - LAYOUT.zone.enemy[0]).fill({ color: 0xffffff, alpha: 0.001 });
+    const hit = (this.boardHit = new Graphics());
     hit.eventMode = 'static';
     hit.on('pointertap', (e) => this.onBoardTap(this.toStage(e.global)));
     this.world.addChildAt(hit, 0);
@@ -99,7 +90,47 @@ export class RunScene {
     this.ui.addChild(this.hud);
     this.buildEnemyHeader();
     this.buildBottom();
+    this.layout();
   }
+
+  /** 모든 UI 를 지금 화면 크기의 앵커에 붙인다. 화면 크기나 광고 칸이 바뀔 때마다 main.js 가 부른다 */
+  layout() {
+    if (!this.handView) return;
+    const L = LAYOUT, [z0] = L.zone.enemy, [, z1] = L.zone.player;
+    layBackdrop(this.container);
+    fitOverlay(this.overlay);
+    // 위
+    this.hud.layout();
+    if (this.enemyHeader.visible && this.run.rival) this.setEnemyHeader(this.run.rival);
+    // 가운데
+    this.board.layout();
+    this.hand2.layout();
+    this.view.clear().rect(V.left, HUD.h, V.W, z1 + 38 - HUD.h).fill({ color: 0xffffff });
+    this.boardHit.clear().rect(V.left, z0, V.W, z1 - z0).fill({ color: 0xffffff, alpha: 0.001 });
+    this.hint.position.set(540, z1 + 22); // 진영 판 바로 아래
+    this.swapBar.y = z1 + 64; // 후열 숫자를 가리지 않게 판 아래. 맞교환 중에는 손패를 쓰지 않아 겹쳐도 된다
+    // 아래
+    this.discardZone.position.set(DISCARD.x, DISCARD.y);
+    this.deck.position.set(DECK.x, DECK.y);
+    this.status.position.set(L.status.x, L.status.y);
+    this.status.scale.set(L.status.scale);
+    this.handView.place();
+    if (this.handView.away) this.handView.y = this.awayY();
+    this.handView.layout(0);
+    // 전투
+    this.roundText.y = L.battle.roundY;
+    this.speedBtn.y = this.skipBtn.y = L.bottomY;
+    this.speedLabel.position.set(330, L.bottomY - 82);
+    this.scaleA.y = this.scaleB.y = this.scaleTitle.y = L.battle.textY;
+    if (this.balanceK !== undefined) this.drawBalance();
+    // 움직이던 카드는 옛 자리에 내려앉을 수 있다 → 움직임이 끝난 뒤 한 번 더 맞춘다
+    clearTimeout(this.settle);
+    if (this.phase === 'init' || this.phase === 'battle') return;
+    this.settle = setTimeout(() => { if (!this.container.destroyed && this.phase !== 'battle') { this.board.layout(); this.handView.layout(120); } }, 700);
+  }
+
+  /** 전투 중 손패가 내려가 있는 자리 */
+  awayY() { return V.H + 230; }
 
   /** 적 정보: 최상단 HUD 오른쪽 (초상, 이름, 패시브). 일차는 HUD 가운데 한 곳에만 둔다 */
   buildEnemyHeader() {
@@ -131,7 +162,6 @@ export class RunScene {
     const ui = this.ui;
     // 버리기 존: 평소 점선, 끌던 카드가 위에 겹치면 실선. 선은 한 번만 그려 두고 보이기만 바꾼다
     const dz = (this.discardZone = new Container());
-    dz.position.set(DISCARD.x, DISCARD.y);
     const bx = -DISCARD.w / 2, by = -DISCARD.h / 2;
     const fill = new Graphics().roundRect(bx, by, DISCARD.w, DISCARD.h, 28).fill({ color: 0x26365c, alpha: 0.55 });
     this.discardDash = dashedRoundRect(new Graphics(), bx, by, DISCARD.w, DISCARD.h, 28, 22, 16)
@@ -145,7 +175,6 @@ export class RunScene {
     dz.on('pointertap', () => { const v = this.handView.selected; if (v && this.phase === 'prep') this.doDiscard(v); });
     // 카드 풀(덱)
     const dk = (this.deck = new Container());
-    dk.position.set(DECK.x, DECK.y);
     for (let k = 2; k >= 0; k--) {
       const b = new Sprite(getTexture('frame:back'));
       b.anchor.set(0.5); b.width = 104; b.height = 141; b.position.set(k * 4, -k * 4);
@@ -159,7 +188,6 @@ export class RunScene {
 
     // 하단 안내판 (전투는 손패가 1장이 되면 자동 시작 — 버튼 없음)
     const sbar = (this.status = new Container());
-    sbar.position.set(560, BOTTOM_Y);
     // 전투까지 더 쓸 장수: 카드 ×N → 검
     const cardIcon = new Sprite(getTexture('frame:back'));
     cardIcon.anchor.set(0.5); cardIcon.width = 58; cardIcon.height = 79; cardIcon.x = -140;
@@ -169,7 +197,6 @@ export class RunScene {
     const sword = drawIcon(new Graphics(), 'sword', 64, C.goldLight); sword.x = 146;
     sbar.addChild(darkPlate(460, 124, 34, 0.85), cardIcon, this.statusText, arrow, sword);
     this.hint = makeText('카드를 드래그&드롭 또는 길게 누르기', { size: 24, fill: C.cream });
-    this.hint.position.set(540, LAYOUT.zone.player[1] + 22); // 진영 판 바로 아래
     this.hint.alpha = 0.75;
 
     this.handView = new HandView({
@@ -186,11 +213,11 @@ export class RunScene {
     // 운명 뒤바꾸기 대상 지정 바: 안내 문구 + 취소 (손패 위, 내 후열 아래 띠)
     const sw = (this.swapBar = new Container());
     this.swapPrompt = makeText('', { size: 36, bold: true, fill: C.goldLight });
-    this.swapPrompt.position.set(330, 1352);
+    this.swapPrompt.position.set(330, 0);
     const swCancel = makeButton('취소', { width: 240, height: 84, size: 34, onTap: () => this.cancelSwap() });
-    swCancel.position.set(880, 1352);
+    swCancel.position.set(880, 0);
     const swPlate = darkPlate(640, 84, 40, 0.92);
-    swPlate.position.set(330, 1352);
+    swPlate.position.set(330, 0);
     sw.addChild(swPlate, this.swapPrompt, swCancel);
     sw.visible = false;
     ui.addChild(sw);
@@ -198,18 +225,18 @@ export class RunScene {
     // 전투 컨트롤
     const bb = (this.battleBar = new Container());
     this.roundText = makeText('', { size: 52, bold: true, fill: C.goldLight, title: false });
-    this.roundText.position.set(540, 1560);
+    this.roundText.x = 540;
     this.speedBtn = makeButton(`×${battleSpeed}`, { width: 220, height: 110, size: 44, dark: true, onTap: () => this.cycleSpeed() });
-    this.speedBtn.position.set(330, BOTTOM_Y);
+    this.speedBtn.x = 330;
     this.skipBtn = makeButton('건너뛰기', { width: 300, height: 110, size: 38, dark: true, onTap: () => this.player?.setSkip() });
-    this.skipBtn.position.set(720, BOTTOM_Y);
-    const sl = makeText('전투 배속', { size: 24, fill: C.cream }); sl.position.set(330, BOTTOM_Y - 82);
+    this.skipBtn.x = 720;
+    const sl = (this.speedLabel = makeText('전투 배속', { size: 24, fill: C.cream }));
     // 운명의 저울: 양 진영 HP 합 비율
     this.balance = new Graphics();
     this.scaleA = makeText('', { size: 28, bold: true, fill: C.goldLight, anchor: [0, 0.5] });
     this.scaleB = makeText('', { size: 28, bold: true, fill: 0xff9ab0, anchor: [1, 0.5] });
-    this.scaleA.position.set(90, 1400); this.scaleB.position.set(990, 1400);
-    const st = makeText('운명의 저울', { size: 24, fill: C.cream }); st.position.set(540, 1400);
+    this.scaleA.x = 90; this.scaleB.x = 990;
+    const st = (this.scaleTitle = makeText('운명의 저울', { size: 24, fill: C.cream })); st.x = 540;
     bb.addChild(this.roundText, this.speedBtn, this.skipBtn, sl, this.balance, this.scaleA, this.scaleB, st);
     bb.visible = false;
     ui.addChild(bb);
@@ -298,13 +325,13 @@ export class RunScene {
   }
 
   /** 처음 한 번만 보이는 안내 토스트 */
-  hintOnce(key, text, y = 1300) { if (once(`hint.${key}`)) toast(this.overlay, text, y); }
+  hintOnce(key, text) { if (once(`hint.${key}`)) toast(this.overlay, text, overlayY(LAYOUT.zone.player[1] - 40)); }
 
   async runEvent(kind) {
     const r = this.run, info = EVENT_INFO[kind];
     if (kind === 'shop') {
       await showShop(this.overlay, r, { onBuy: () => this.hud.setGold(r.gold), onReroll: () => this.hud.setGold(r.gold) });
-      await this.syncHand(true, { x: 540, y: 900 });
+      await this.syncHand(true, { x: 540, y: V.H * 0.47 });
     } else {
       const op = await chooseOption(this.overlay, r.eventChoices(kind), info);
       r.applyChoice(op);
@@ -368,6 +395,7 @@ export class RunScene {
 
   enterPrep() {
     this.phase = 'prep';
+    this.board.layout(); // 연출 도중 화면 크기가 바뀌었어도 제자리에서 시작
     this.setRitual(false);
     this.handView.enabled = true;
     this.hint.visible = this.run.day <= 3;
@@ -382,7 +410,7 @@ export class RunScene {
     this.handView.selected = null;
     this.board.highlight({});
     this.hint.visible = false;
-    this.hintOnce('ready', '손패가 1장 남으면 전투가 시작돼요', 1240);
+    this.hintOnce('ready', '손패가 1장 남으면 전투가 시작돼요');
     sfx.tick();
     this.fx.flash(C.goldLight, 0.3, 350);
     setTimeout(() => sfx.tick(), 260 / tweenConfig.speed);
@@ -444,7 +472,7 @@ export class RunScene {
       return true;
     }
     const slot = this.board.slotAt(p);
-    if (this.needsNoTarget(v.card) && this.run.canSpend && (slot || p.y < 1330)) return this.tryCast(v);
+    if (this.needsNoTarget(v.card) && this.run.canSpend && (slot || p.y < LAYOUT.zone.player[1] - 12)) return this.tryCast(v);
     if (slot && this.run.dropAction(v.card, slot)) { this.doPlay(v, slot); return true; }
     if (!this.run.canSpend) toast(this.overlay, '손패는 1장 남겨야 해요');
     return false;
@@ -723,7 +751,7 @@ export class RunScene {
     this.board.highlight({});
     this.handView.layout();
     const def = r.def(v.card);
-    const target = ref ? slotPos('player', ref.row, ref.i) : { x: 540, y: 1050, scale: 1 };
+    const target = ref ? slotPos('player', ref.row, ref.i) : { x: 540, y: LAYOUT.y.player.F + 79, scale: 1 };
 
     if (res.action === 'place' || res.action === 'replace') {
       const old = ref && this.board.viewAt('player', ref.row, ref.i);
@@ -761,7 +789,7 @@ export class RunScene {
     this.fx.ring(tv.x, tv.y, { color: C.goldLight, r1: 220 });
     this.fx.burst(tv.x, tv.y, { n: 16, tex: 'spark', colors: [C.goldLight, 0xffffff], speed: 380, g: 200, life: 0.6, scale: 0.6 });
     this.fx.floatText(tv.x, tv.y - 120, `Lv ${slot.level}`, { color: C.goldLight, size: 46 });
-    this.hintOnce('match', '레벨업! 3레벨마다 ★ 진화 + 선물 카드', 1330);
+    this.hintOnce('match', '레벨업! 3레벨마다 ★ 진화 + 선물 카드');
     await tv.pulse(0.18, 320);
     if (starUp) await this.starFx(tv, slot);
   }
@@ -796,7 +824,7 @@ export class RunScene {
     const tv = res.slot && res.ref ? this.board.viewAt('player', res.ref.row, res.ref.i) : null;
     const t = def.spell.type;
     if (t === 'gold' || t === 'invest') {
-      if (res.gold > 0) await this.fx.coins({ x: 540, y: 1050 }, this.hud.goldPos(), Math.min(8, res.gold), () => sfx.coin());
+      if (res.gold > 0) await this.fx.coins({ x: 540, y: LAYOUT.y.player.F + 79 }, this.hud.goldPos(), Math.min(8, res.gold), () => sfx.coin());
       if (t === 'invest' && tv) {
         await this.fx.coins(this.hud.goldPos(), tv, 6, () => sfx.coin());
         this.refreshBoard();
@@ -853,14 +881,19 @@ export class RunScene {
     for (const v of views.values()) if (v.visible && !v.destroyed) sum[v.side] += Math.max(0, v.cur?.hp ?? 0);
     this.hpSum = sum;
     const tot = sum.A + sum.B || 1, k = sum.A / tot;
-    const x0 = 90, w = 900, y = 1446;
+    this.balanceK = k;
+    this.drawBalance();
+    this.scaleA.text = `아군 ${format(sum.A)}`;
+    this.scaleB.text = `적 ${format(sum.B)}`;
+  }
+
+  drawBalance() {
+    const x0 = 90, w = 900, y = LAYOUT.battle.barY, k = this.balanceK;
     this.balance.clear()
       .roundRect(x0 - 6, y - 18, w + 12, 36, 18).fill({ color: 0x12081a }).stroke({ color: C.gold, width: 2 })
       .roundRect(x0, y - 12, w * k, 24, 12).fill({ color: C.gold })
       .roundRect(x0 + w * k, y - 12, w * (1 - k), 24, 12).fill({ color: C.enemy })
       .circle(x0 + w * k, y, 16).fill({ color: C.goldLight }).stroke({ color: C.goldDark, width: 3 });
-    this.scaleA.text = `아군 ${format(sum.A)}`;
-    this.scaleB.text = `적 ${format(sum.B)}`;
   }
 
   async battle() {
@@ -871,8 +904,9 @@ export class RunScene {
     this.hint.visible = false;
     this.hud.setHelpEnabled(false);
     // 손패/안내판 숨김 → 전투 컨트롤
+    this.handView.away = true;
     await Promise.all([
-      tweenTo(this.handView, { y: 2150 }, 260, ease.inQuad),
+      tweenTo(this.handView, { y: this.awayY() }, 260, ease.inQuad),
       tweenTo(this.status, { alpha: 0 }, 200),
       tweenTo(this.discardZone, { alpha: 0 }, 200),
       tweenTo(this.deck, { alpha: 0 }, 200),
@@ -899,7 +933,7 @@ export class RunScene {
       onEvent: (ev) => {
         this.updateScale(views);
         this.battleLines(ev, views);
-        if (ev.type === 'defect') this.hintOnce('defect', '충성도가 0이 돼서 상대 편으로 변절했어요!', 1330);
+        if (ev.type === 'defect') this.hintOnce('defect', '충성도가 0이 돼서 상대 편으로 변절했어요!');
       },
       onRound: (n) => { this.roundText.text = `라운드 ${n}`; tween(200, (t) => this.roundText.scale.set(1 + 0.2 * Math.sin(t * Math.PI)), ease.linear); },
     });
@@ -961,7 +995,7 @@ export class RunScene {
 
   async flyToDeck(id) {
     const s = new Sprite(getOval(`card:${id}`));
-    s.anchor.set(0.5); s.width = 160; s.height = 185; s.position.set(540, 880);
+    s.anchor.set(0.5); s.width = 160; s.height = 185; s.position.set(540, V.overlay.y + 880 * V.overlay.scale);
     this.fxLayer.addChild(s);
     sfx.whoosh();
     await tweenTo(s, { x: DECK.x, y: DECK.y, width: 40, height: 46, alpha: 0.4 }, 420, ease.inCubic);
@@ -981,9 +1015,10 @@ export class RunScene {
     this.refreshBoard();
     this.status.alpha = 1;
     this.status.visible = false;
+    this.handView.away = false;
     await Promise.all([
       ...[...this.board.views.player.values()].map((v) => { v.alpha = 0; return tweenTo(v, { alpha: 1 }, 260); }),
-      tweenTo(this.handView, { y: 1548 }, 300, ease.outCubic),
+      tweenTo(this.handView, { y: LAYOUT.hand.y }, 300, ease.outCubic),
       tweenTo(this.discardZone, { alpha: 1 }, 200),
       tweenTo(this.deck, { alpha: 1 }, 200),
     ]);

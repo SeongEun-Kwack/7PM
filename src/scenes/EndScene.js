@@ -6,9 +6,10 @@ import { sfx } from '../core/sfx.js';
 import { PRINCESS_BY_ID } from '../data/princesses.js';
 import { FINAL_DAY } from '../logic/run.js';
 import { C, M } from '../view/theme.js';
-import { makeText, makeButton, makePanel, makeRibbon, makeCameo, makeBackdrop } from '../view/ui.js';
+import { makeText, makeButton, makePanel, makeRibbon, makeCameo, layBackdrop } from '../view/ui.js';
 import { Fx } from '../view/fx.js';
 import { tween, ease } from '../view/tween.js';
+import { V } from '../view/layout.js';
 
 export class EndScene {
   constructor(mgr) {
@@ -17,11 +18,11 @@ export class EndScene {
   }
 
   enter({ run, victory }) {
-    const c = this.container;
-    c.addChild(makeBackdrop());
+    const c = (this.body = new Container()); // 가운데 앵커: 덩어리 전체를 화면 가운데에 두고, 넘치면 줄인다
+    this.container.addChild(c);
     const fxLayer = new Container();
     fxLayer.label = 'fx'; // 축하 입자 (이펙트층)
-    this.fx = new Fx(fxLayer, c);
+    this.fx = new Fx(fxLayer, new Container());
     const p = run.princess;
     const title = makeRibbon(victory ? '대관식의 주인' : '운명의 실이 끊어졌다', { width: 760, height: 120, size: 54, color: victory ? M.brass : C.wine, textColor: victory ? M.brassText : 0xffffff });
     const cam = makeCameo(`portrait:${p.id}`, 150, victory ? M.brass : 0x8a8090);
@@ -80,16 +81,26 @@ export class EndScene {
     const stack = [[title, 0], [cam, G], [name, G], [sub, g], [stats, G], [best, g], [btns, G]];
     const span = (o) => { const b = o.getLocalBounds(); return { top: b.y * o.scale.y, h: b.height * o.scale.y }; };
     const total = stack.reduce((sum, [o, gap]) => sum + gap + span(o).h, 0);
-    let y = (1920 - total) / 2;
+    this.total = total;
+    let y = -total / 2;
     for (const [o, gap] of stack) { const m = span(o); y += gap; o.y = y - m.top; y += m.h; }
-    c.addChild(fxLayer);
+    c.pivot.x = 540;
+    this.layout();
+    this.container.addChild(fxLayer);
     if (victory) {
       sfx.victory();
-      const shower = () => { if (!c.destroyed) { this.fx.burst(Math.random() * 1080, -20, { n: 6, tex: 'star', colors: [C.goldLight, 0xffffff, C.rose], speed: 120, g: 260, dir: Math.PI / 2, spread: 1, life: 3, scale: 0.5, shrink: false }); } };
+      const shower = () => { if (!c.destroyed) { this.fx.burst(V.left + Math.random() * V.W, -20, { n: 6, tex: 'star', colors: [C.goldLight, 0xffffff, C.rose], speed: 120, g: 260, dir: Math.PI / 2, spread: 1, life: 3, scale: 0.5, shrink: false }); } };
       this.timer = setInterval(shower, 250);
     } else sfx.defeat();
     cam.scale.set(0.6);
     tween(500, (_t, e) => cam.scale.set(0.6 + 0.4 * e), ease.outBack);
+  }
+
+  layout() {
+    if (!this.total) return;
+    layBackdrop(this.container);
+    this.body.position.set(540, V.H / 2);
+    this.body.scale.set(Math.min(1.1, V.W / 1080, (V.H - 80) / this.total));
   }
 
   exit() { clearInterval(this.timer); this.fx.destroy(); }

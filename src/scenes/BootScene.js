@@ -2,6 +2,7 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { loadAll } from '../assets/AssetLoader.js';
 import { loadFonts } from '../view/theme.js';
+import { COVER, V } from '../view/layout.js';
 
 export class BootScene {
   constructor(mgr) {
@@ -9,9 +10,12 @@ export class BootScene {
     this.container = new Container();
   }
 
+  layout() { this.container.y = V.H / 2 - 970; }
+
   async enter() {
     const c = this.container;
-    c.addChild(new Graphics().rect(0, 0, 1080, 1920).fill(0x1a0d24));
+    this.layout();
+    c.addChild(new Graphics().rect(...COVER).fill(0x1a0d24));
     const barBg = new Graphics().roundRect(290, 1000, 500, 12, 6).fill(0x3a2440);
     const bar = new Graphics();
     c.addChild(barBg, bar);
