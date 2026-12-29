@@ -5,6 +5,7 @@ import { sfx } from '../core/sfx.js';
 import { KEYWORDS } from '../data/keywords.js';
 import { FINAL_DAY, heartLoss } from '../logic/run.js';
 import { heartRule } from '../core/heartRule.js';
+import { mulberry32 } from '../core/rng.js';
 import { C, DUO } from './theme.js';
 import { makeText, makeButton, makeRibbon, icon } from './ui.js';
 import { CardView, CH, MEDALS } from './CardView.js';
@@ -30,6 +31,8 @@ function setTutorialHidden(on) { try { if (on) localStorage.setItem(HIDE_KEY, '1
 const PAGE_TITLES = ['카드 읽는 법', '하루의 흐름', '보드 & 레벨업', '전투 & 하트', '키워드 사전'];
 const PX = 540, PY = 950, PW = 980, PH = 1560;        // 패널 중심/크기
 const NAME = { unit: '유닛', building: '건물', spell: '주문' };
+// 패널 종이 색 (아이보리). 매트 규칙: 그라데이션 없이 평면 + 결 2톤 + 받침 1단
+const PAPER = { base: 0xf8f0da, lip: 0xd8c59a, dark: 0xc9b27e, light: 0xfffbef, rule: 0xe4d5ae };
 
 // ---- 작은 그리기 도우미 ---------------------------------------------------------
 
@@ -60,6 +63,25 @@ function chip(label, w, h, color, size = 28, textColor = C.ivory) {
 
 function slotBox(g, x, y, w, h, fill = C.cream, alpha = 0.55, stroke = C.gold) {
   g.roundRect(x - w / 2, y - h / 2, w, h, 14).fill({ color: fill, alpha }).stroke({ color: stroke, width: 3 });
+}
+
+/** 아이보리 종이 패널 (중심 0,0). 점과 짧은 섬유를 고정 시드로 뿌려 열 때마다 같은 결이 나온다 */
+function paperPanel(w, h, r = 40) {
+  const g = new Graphics()
+    .roundRect(-w / 2, -h / 2 + 14, w, h, r).fill({ color: PAPER.lip })
+    .roundRect(-w / 2, -h / 2, w, h, r).fill({ color: PAPER.base });
+  const rnd = mulberry32(7), m = 22; // m: 둥근 모서리 밖으로 결이 나가지 않는 여백
+  const at = () => [(rnd() - 0.5) * (w - m * 2), (rnd() - 0.5) * (h - m * 2)];
+  for (const [color, alpha] of [[PAPER.dark, 0.3], [PAPER.light, 0.9]]) {
+    for (let i = 0; i < 1100; i++) g.circle(...at(), 1.2 + rnd() * 1.8);
+    g.fill({ color, alpha });
+    for (let i = 0; i < 260; i++) {
+      const [x, y] = at(), a = rnd() * Math.PI, len = 3 + rnd() * 6;
+      g.moveTo(x, y).lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+    }
+    g.stroke({ color, alpha, width: 1.5 });
+  }
+  return g;
 }
 
 const sampleUnit = (defs, prefer) => defs.find(prefer) ?? defs.find((d) => d.type === 'unit');
@@ -111,8 +133,8 @@ function page1(pg, { cards }) {
   label('L', cx - 62 + R_BADGE + 6, cy + 76 * sc + 12, 610, '키워드', '특수 능력 (수호 등)', C.wine);
   // ★ (위)와 Lv (아래)
   const star = T('★ 별: 3레벨마다 1개, 스탯 2배', { size: 28, bold: true, fill: C.goldDark });
-  star.position.set(540, 342);
-  line(g, 540, cy - 114 * sc + 4, 540, 366, C.goldDark);
+  star.position.set(540, 314);
+  line(g, 540, 360, 540, 336, C.goldDark);
   const lv = T('Lv: 같은 카드를 겹치면 +1', { size: 28, bold: true, fill: C.wine }); // 양옆 설명과 붙어 읽히지 않게 짧게
   lv.position.set(540, 876);
   line(g, 540, cy + (CH / 2 - 16) * sc + 8, 540, 860, C.wine);
@@ -199,7 +221,7 @@ function page3(pg, { cards }) {
   pg.addChild(note);
 
   // Match
-  const sep = new Graphics().moveTo(130, 750).lineTo(950, 750).stroke({ color: 0xe3e8f0, width: 4, cap: 'round' }); // 구분선: 금 대신 옅은 회색
+  const sep = new Graphics().moveTo(130, 750).lineTo(950, 750).stroke({ color: PAPER.rule, width: 4, cap: 'round' }); // 구분선: 금 대신 옅은 회색
   pg.addChild(sep);
   const head = T('같은 카드를 겹치면 레벨업', { size: 36, bold: true, fill: C.wine });
   head.position.set(540, 800);
@@ -234,7 +256,7 @@ function page3(pg, { cards }) {
 function page4(pg) {
   const g = new Graphics();
   pg.addChild(g);
-  const xs = [315, 465, 615, 765], ey = 335, my = 505, w = 124, h = 92;
+  const xs = [315, 465, 615, 765], ey = 372, my = 530, w = 124, h = 92;
   xs.forEach((x, k) => {
     slotBox(g, x, ey, w, h, 0xe4b8c0, 0.8, C.enemy);
     slotBox(g, x, my, w, h, 0xcfc2ee, 0.8, 0x5a4ab0);
@@ -273,7 +295,7 @@ function page4(pg) {
   ex.position.set(540, 920);
   pg.addChild(lost, ex);
 
-  const sep = new Graphics().moveTo(130, 965).lineTo(950, 965).stroke({ color: 0xe3e8f0, width: 4, cap: 'round' }); // 구분선: 금 대신 옅은 회색
+  const sep = new Graphics().moveTo(130, 965).lineTo(950, 965).stroke({ color: PAPER.rule, width: 4, cap: 'round' }); // 구분선: 금 대신 옅은 회색
   pg.addChild(sep);
   pg.addChild(Object.assign(T('조작', { size: 36, bold: true, fill: C.wine }), { x: 540, y: 1008 }));
   const ctr = [
@@ -342,18 +364,14 @@ const PAGES = [page1, page2, page3, page4, page5];
  */
 export function showTutorial(layer, { cards } = {}) {
   return new Promise((resolve) => {
-    const m = modal(layer, { dim: 0.5, color: 0x000000 }); // 검은색 50% 오버레이: 뒤의 게임 화면이 비쳐 보인다
+    const m = modal(layer, { dim: 0.85, color: 0x000000 }); // 검은색 85% 막: 뒤 화면은 비치되, 패널 밖 체크박스 문구와 섞이지 않는다
     m.label = 'tutorial';
     m.eventMode = 'static';
-    // 흰 카드 + 회청색 받침 (듀오링고풍 흰 카드와 같은 톤)
-    const panel = new Graphics()
-      .roundRect(-PW / 2, -PH / 2 + 14, PW, PH, 40).fill({ color: DUO.card[1] })
-      .roundRect(-PW / 2, -PH / 2, PW, PH, 40).fill({ color: DUO.card[0] });
+    const panel = paperPanel(PW, PH);
     panel.position.set(PX, PY);
-    const frame = new Graphics().roundRect(PX - PW / 2 + 34, PY - PH / 2 + 34, PW - 68, PH - 68, 24).fill({ color: 0x000000, alpha: 0 }); // 안쪽 금테 없음 (흰 카드 하나로)
     const rib = makeRibbon('', { width: 600, height: 84, size: 44, color: C.wine }); // 남색 제목 띠
     rib.position.set(PX, PY - PH / 2 + 62); // 패널 안쪽 (경계에 걸치지 않게). 아래 끝 282 < 내용 시작 285
-    m.addChild(panel, frame);
+    m.addChild(panel);
     const pageLayer = new Container();
     m.addChild(pageLayer, rib);
 
@@ -363,7 +381,7 @@ export function showTutorial(layer, { cards } = {}) {
     const dotG = [];
     PAGES.forEach((_, k) => {
       const d = new Graphics();
-      d.position.set(PX + 200 + (k - (PAGES.length - 1) / 2) * 52, 1535);
+      d.position.set(PX + (k - (PAGES.length - 1) / 2) * 52, 1535);
       d.eventMode = 'static'; d.cursor = 'pointer';
       d.hitArea = { contains: (x, y) => Math.abs(x) < 28 && Math.abs(y) < 28 };
       d.on('pointertap', () => go(k));
@@ -378,15 +396,15 @@ export function showTutorial(layer, { cards } = {}) {
     prev.position.set(PX - 300, 1640); close.position.set(PX, 1640); next.position.set(PX + 300, 1640);
     m.addChild(prev, close, next);
 
-    // 다시 보지 않기 체크박스 (터치 영역 가로 360 × 세로 90)
+    // 다시 보지 않기 체크박스: 패널 아래 바깥, 어두운 막 위 (터치 영역 가로 340 × 세로 90)
     const chk = new Container();
     const box = new Graphics(), mark = new Graphics();
     box.roundRect(-30, -24, 60, 60, 16).fill({ color: 0xcdd6e6 }).roundRect(-30, -30, 60, 60, 16).fill({ color: 0xeef2f8 }); // 받침 체크 상자
     mark.moveTo(-15, 0).lineTo(-4, 13).lineTo(17, -15).stroke({ color: C.wine, width: 8, cap: 'round', join: 'round' });
-    const lab = makeText('다시 보지 않기', { size: 32, bold: true, fill: C.ink });
+    const lab = makeText('다시 보지 않기', { size: 32, bold: true, fill: C.ivory });
     box.position.set(-110, 0); mark.position.set(-110, 0); lab.position.set(30, 0);
     chk.addChild(box, mark, lab);
-    chk.position.set(PX - 250, 1535);
+    chk.position.set(PX, PY + PH / 2 + 80);
     chk.eventMode = 'static'; chk.cursor = 'pointer';
     chk.hitArea = { contains: (x, y) => Math.abs(x) < 170 && Math.abs(y) < 45 };
     const sync = () => { mark.visible = tutorialHidden(); };
@@ -402,7 +420,7 @@ export function showTutorial(layer, { cards } = {}) {
       cur = { root, ...api };
       rib.label.text = `${page + 1}/${PAGES.length}  ${PAGE_TITLES[page]}`;
       dotG.forEach((d, k) => {
-        d.clear().circle(0, 0, k === page ? 13 : 9).fill({ color: k === page ? C.wine : 0xd5dbe7 });
+        d.clear().circle(0, 0, k === page ? 13 : 9).fill({ color: k === page ? C.wine : PAPER.lip });
       });
       prev.setEnabled(page > 0);
       next.setEnabled(page < PAGES.length - 1);
