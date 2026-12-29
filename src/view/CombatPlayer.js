@@ -2,6 +2,7 @@
 import { Container, Graphics } from 'pixi.js';
 import { format } from '../core/bignum.js';
 import { sfx } from '../core/sfx.js';
+import { isTurret } from '../logic/stats.js';
 import { C } from './theme.js';
 import { slotPos, LAYOUT } from './layout.js';
 import { CH } from './CardView.js';
@@ -129,6 +130,7 @@ export class CombatPlayer {
         if (!t) break;
         const p = slotPos(this.sideName(t.side), ev.row, ev.i);
         t.slotRow = ev.row; t.slotI = ev.i;
+        sfx.advance();
         await tweenTo(t, { x: p.x, y: p.y, 'scale.x': p.scale, 'scale.y': p.scale }, 300, ease.outBack);
         break;
       }
@@ -163,7 +165,7 @@ export class CombatPlayer {
         this.current = t;
         t.setGlow(C.goldLight, 1.6);
         tweenTo(t.body, { 'scale.x': 1.03, 'scale.y': 1.03 }, 140, ease.outBack); // 1.07이면 줄 간격(8)을 넘어 이웃 줄·시계와 겹친다
-        sfx.tick();
+        sfx.turn();
         await this.hand.point(t);
         if (ev.actions > 1 || ev.mult > 1) {
           const s = ev.mult > 1 ? `×${ev.actions}, 피해×${ev.mult.toFixed(1)}` : `×${ev.actions}`;
@@ -178,6 +180,7 @@ export class CombatPlayer {
         const t = v(ev.id);
         if (!t) break;
         t.setStat('atk', ev.atk);
+        sfx.curse();
         this.fx.burst(t.x - 60, t.y + 100, { n: 8, colors: [0x9a5ad0, 0x5a2a8a], speed: 90, g: -120, life: 0.7, scale: 0.6 });
         this.fx.floatText(t.x - 50, t.y + 60, `ATK ${format(ev.delta)}`, { color: 0xd7b0ff, stroke: 0x2a0a40, size: 30, rise: 50 });
         t.popStat('atk');
@@ -188,6 +191,7 @@ export class CombatPlayer {
         const t = v(ev.id);
         if (!t) break;
         t.setStat('loyalty', ev.loyalty);
+        sfx.loyaltyDown();
         this.fx.floatText(t.x - 40, t.y - CH * 0.35, `충성 ${format(ev.delta)}`, { color: 0xffb6d8, stroke: 0x4a0a28, size: 30, rise: 50 });
         this.fx.burst(t.x - 78, t.y - 112, { n: 6, tex: 'spark', colors: [C.rose], speed: 120, g: 100, life: 0.5, scale: 0.35 });
         await t.popStat('loyalty');
@@ -200,7 +204,7 @@ export class CombatPlayer {
         const t = v(ev.id);
         if (!t) break;
         const port = this.portraits[t.side];
-        sfx.defect();
+        sfx.desert();
         await this.fx.threadSnap(port, t);
         this.fx.floatText(t.x, t.y - 60, '탈영!', { color: 0xffb6d8, size: 44 });
         await tween(400, (_k, e) => { t.alpha = 1 - e; t.y -= 3; }, ease.inQuad);
@@ -213,6 +217,7 @@ export class CombatPlayer {
       case 'buff': {
         const t = v(ev.id);
         if (!t) break;
+        sfx.sacrifice();
         t.setStat('atk', ev.atk);
         this.fx.floatText(t.x - 50, t.y + 70, `+${format(ev.delta)}`, { color: 0xffc070, size: 32, rise: 50 });
         t.popStat('atk');
@@ -256,7 +261,7 @@ export class CombatPlayer {
     };
     if (ranged) { // 원거리: 반동 후 금빛 화살
       await tweenTo(src, { x: home.x, y: home.y }, 70, ease.outQuad);
-      sfx.whoosh();
+      if (isTurret(src.def)) sfx.cannon(); else sfx.whoosh();
       const bolt = new Graphics().circle(0, 0, 9).fill({ color: 0xffffff }).circle(0, 0, 16).fill({ color: C.goldLight, alpha: 0.4 });
       bolt.position.set(src.x, src.y);
       this.fx.layer.addChild(bolt);

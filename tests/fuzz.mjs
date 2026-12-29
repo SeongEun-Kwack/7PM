@@ -2,7 +2,7 @@
 // 사용: node tests/fuzz.mjs [런 수=700] [시작 시드=1]   실패하면 시드와 공주를 찍는다 → node tests/fuzz.mjs 1 <시드> 로 재현
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Run, FINAL_DAY, HAND_KEEP } from '../src/logic/run.js';
+import { Run, FINAL_DAY, HAND_KEEP, MIRROR } from '../src/logic/run.js';
 import { RULES } from '../src/logic/combat.js';
 import { PRINCESSES } from '../src/data/princesses.js';
 import { mulberry32, pick } from '../src/core/rng.js';
@@ -45,7 +45,8 @@ function checkCombat({ A, B, events, end }) {
 
 function playRun(princessId, seed) {
   const rng = mulberry32(seed * 7919 + 17); // 조작용 난수 (런 시드와 분리)
-  const run = new Run({ princessId, cards, seed });
+  const mode = ['rotation', 'day', 'boss'][seed % 3]; // 그림자 공주 등장 방식을 모두 지난다
+  const run = new Run({ princessId, cards, seed, mirror: { ...MIRROR, mode } });
   if (seed % 2) run.hearts = run.maxHearts = 1e6; // 절반은 죽지 않게 해서 엔들리스 후반까지 본다
   while (run.day < MAX_DAY) {
     const { event } = run.startDay();

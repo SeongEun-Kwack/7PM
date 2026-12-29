@@ -8,6 +8,7 @@ import { FINAL_DAY } from '../logic/run.js';
 import { C, M } from '../view/theme.js';
 import { makeText, makeButton, makePanel, makeRibbon, makeCameo, layBackdrop } from '../view/ui.js';
 import { Fx } from '../view/fx.js';
+import { makeMuteButton } from '../view/Hud.js';
 import { tween, ease } from '../view/tween.js';
 import { V } from '../view/layout.js';
 
@@ -85,13 +86,14 @@ export class EndScene {
     let y = -total / 2;
     for (const [o, gap] of stack) { const m = span(o); y += gap; o.y = y - m.top; y += m.h; }
     c.pivot.x = 540;
+    this.mute = makeMuteButton();
     this.layout();
-    this.container.addChild(fxLayer);
+    this.container.addChild(fxLayer, this.mute);
     if (victory) {
-      sfx.victory();
+      sfx.crowned();
       const shower = () => { if (!c.destroyed) { this.fx.burst(V.left + Math.random() * V.W, -20, { n: 6, tex: 'star', colors: [C.goldLight, 0xffffff, C.rose], speed: 120, g: 260, dir: Math.PI / 2, spread: 1, life: 3, scale: 0.5, shrink: false }); } };
       this.timer = setInterval(shower, 250);
-    } else sfx.defeat();
+    } else sfx.runOver();
     cam.scale.set(0.6);
     tween(500, (_t, e) => cam.scale.set(0.6 + 0.4 * e), ease.outBack);
   }
@@ -99,6 +101,7 @@ export class EndScene {
   layout() {
     if (!this.total) return;
     layBackdrop(this.container);
+    this.mute.position.set(V.right - 84, 84);
     this.body.position.set(540, V.H / 2);
     this.body.scale.set(Math.min(1.1, V.W / 1080, (V.H - 80) / this.total));
   }

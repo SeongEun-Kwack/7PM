@@ -152,7 +152,7 @@ const BTN_TONE = {
  * 광택 띠 없이 평면 면 + 받침 1단 (매트).
  * @returns {Container & {setLabel:(s:string)=>void, setEnabled:(b:boolean)=>void, pulse:(b:boolean)=>void, enabled:boolean}}
  */
-export function makeButton(label, { width = 420, height = 112, size = 40, onTap, dark = false, tone } = {}) {
+export function makeButton(label, { width = 420, height = 112, size = 40, onTap, dark = false, tone, silent = false } = {}) {
   const c = /** @type {any} */ (new Container());
   const inner = new Container();
   c.addChild(inner);
@@ -176,7 +176,7 @@ export function makeButton(label, { width = 420, height = 112, size = 40, onTap,
   c.on('pointerdown', () => { if (c.enabled) press(true); });
   const up = () => { if (face.y > 0) { press(false); tween(160, (_t, e) => inner.scale.set(1.04 - 0.04 * e), ease.outBack); } };
   c.on('pointerup', up); c.on('pointerupoutside', up);
-  c.on('pointertap', () => { if (c.enabled) { sfx.click(); onTap?.(); } });
+  c.on('pointertap', () => { if (c.enabled) { if (!silent) sfx.click(); onTap?.(); } });
   c.setLabel = (s) => { txt.text = s; fitText(txt, width - 70); };
   // 비활성: 회색 면 (듀오링고의 잠긴 버튼처럼), 투명도는 그대로
   c.setEnabled = (b) => { c.enabled = b; bg.tint = b ? 0xffffff : 0x8a93a8; txt.alpha = b ? 1 : 0.7; c.cursor = b ? 'pointer' : 'default'; };
@@ -202,7 +202,7 @@ export function makeButton(label, { width = 420, height = 112, size = 40, onTap,
  * 탭 처리(골드 부족 토스트 등)는 onTap 이 맡는다.
  */
 export function makeRerollButton({ onTap, width = 520 } = {}) {
-  const b = /** @type {any} */ (makeButton('다시 뽑기', { width, height: 100, size: 38, dark: true, onTap })); // 보조 행동
+  const b = /** @type {any} */ (makeButton('다시 뽑기', { width, height: 100, size: 38, dark: true, onTap, silent: true })); // 보조 행동
   const label = b.children[0].children[2];
   label.x = -86;
   const chip = new Container();
