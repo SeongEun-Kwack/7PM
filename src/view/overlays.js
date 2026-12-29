@@ -13,7 +13,7 @@ import { longPress } from './press.js';
 import { ClockDial } from './ClockDial.js';
 import { getEmblem } from '../assets/AssetLoader.js';
 import { tween, tweenTo, wait, ease } from './tween.js';
-import { COVER } from './layout.js';
+import { COVER, LAYOUT, overlayY } from './layout.js';
 
 /** 반투명 배경 + 페이드 인. close() 로 페이드 아웃 후 제거 */
 export function modal(layer, { dim = 0.78, color = 0x0a0410, tapClose = false, peek = false } = {}) {
@@ -76,7 +76,7 @@ export function showInspect(layer, model) {
   m.on('pointertap', () => m.close());
   const def = model.def;
   const v = new CardView({ ...model });
-  v.position.set(540, 600);
+  v.position.set(540, 590);
   m.addChild(v);
   tween(260, (_t, e) => v.scale.set(1 + 0.9 * e), ease.outBack);
 
@@ -96,7 +96,7 @@ export function showInspect(layer, model) {
   if (def.type !== 'spell') lines.push(`“${def.text}”`);
   const txt = makeText(lines.join('\n'), { size: 30, fill: C.ink, wrap: 800, lineHeight: 46 });
   if (txt.height > 400) txt.scale.set(400 / txt.height);
-  const top = 880, ph = Math.max(180, txt.height + 70);
+  const top = 906, ph = Math.max(180, txt.height + 70);
   const panel = makePanel(920, ph);
   panel.position.set(540, top + ph / 2);
   txt.position.set(540, top + ph / 2);
@@ -111,7 +111,7 @@ export function showInspect(layer, model) {
     let y = 0;
     for (const [k, val] of ks) {
       const K = KEYWORDS[k];
-      const n = makeText(`【${K.ko}${K.val ? ' ' + format(val) : ''}】`, { size: 32, bold: true, fill: C.wine, anchor: [0, 0] });
+      const n = makeText(`${K.ko}${K.val ? ' ' + format(val) : ''}`, { size: 32, bold: true, fill: C.wine, anchor: [0, 0] });
       const d = makeText(K.desc.replace('X', format(val)), { size: 28, fill: C.ink, anchor: [0, 0], align: 'left', wrap: 800, lineHeight: 38 });
       n.position.set(0, y); d.position.set(0, y + 40);
       box.addChild(n, d);
@@ -136,7 +136,8 @@ export async function showBanner(layer, text, { color = C.wine, sub = '', hold =
   // 보드 위에 바로 얹으면 칸·카드와 겹친다 → 옅은 어둠막(모달) 위에 띄운다
   const m = modal(layer, { dim: 0.55 });
   const c = new Container();
-  c.position.set(540, 860);
+  const y = overlayY(LAYOUT.lineY); // 띠 중심 = 전투선 시계 중심
+  c.position.set(540, y);
   const rib = makeRibbon(text, { width: 640, height: 120, color, size: 64 });
   c.addChild(rib);
   if (sub) {
@@ -149,8 +150,14 @@ export async function showBanner(layer, text, { color = C.wine, sub = '', hold =
   c.alpha = 0;
   await tween(320, (_t, e) => { c.scale.set(0.2 + 0.8 * e); c.alpha = Math.min(1, e * 2); }, ease.outBack);
   await wait(hold);
-  await tween(240, (_t, e) => { c.alpha = 1 - e; c.y = 860 - 40 * e; });
+  await tween(240, (_t, e) => { c.alpha = 1 - e; c.y = y - 40 * e; });
   await m.close();
+}
+
+/** 동전(40)+틈(10)+숫자를 한 묶음으로 cx 에 가운데 정렬 */
+function centerGold(coin, t, cx) {
+  coin.x = cx - (50 + t.width) / 2 + 20;
+  t.x = coin.x + 30;
 }
 
 /** 골드 표시줄(동전 + 숫자). set(v, spent) 로 갱신하면 숫자가 굴러가고 spent 만큼 '-N' 이 떠오른다 */
@@ -159,13 +166,14 @@ function goldReadout(m, x, y, gold) {
   c.position.set(x, y);
   const coin = icon('coin', 40); coin.x = -44;
   const t = makeText(format(gold), { size: 40, bold: true, fill: C.goldLight, anchor: [0, 0.5] });
-  t.x = -14;
+  const center = () => centerGold(coin, t, 0);
+  center();
   c.addChild(coin, t);
   m.addChild(c);
   let cur = gold;
   c.set = (v, spent = 0) => {
     const from = cur; cur = v;
-    tween(400, (_t, e) => { t.text = format(Math.round(from + (v - from) * e)); }, ease.outQuad);
+    tween(400, (_t, e) => { t.text = format(Math.round(from + (v - from) * e)); center(); }, ease.outQuad);
     tween(260, (k) => coin.scale.set(1 + 0.4 * Math.sin(k * Math.PI)), ease.linear);
     if (spent) {
       const f = makeText(`-${spent}`, { size: 44, bold: true, fill: 0xff9a8a, stroke: 0x2a0a10, strokeWidth: 6 });
@@ -314,10 +322,10 @@ export function showShop(layer, run, { onBuy, onReroll }) {
     rib.position.set(540, 300);
     const s = makeText('산 카드는 손패와 풀에 들어가요. 길게 누르면 상세 보기', { size: 30, fill: C.cream });
     s.position.set(540, 390);
-    const goldT = makeText('', { size: 40, bold: true, fill: C.goldLight });
-    goldT.position.set(560, 460);
+    const goldT = makeText('', { size: 40, bold: true, fill: C.goldLight, anchor: [0, 0.5] });
+    goldT.y = 460;
     const coin = icon('coin', 40);
-    coin.position.set(480, 460);
+    coin.y = 460;
     m.addChild(rib, s, goldT, coin);
     const grid = new Container();
     m.addChild(grid);
@@ -329,6 +337,7 @@ export function showShop(layer, run, { onBuy, onReroll }) {
     gray.antialias = 'inherit';
     const refresh = () => {
       goldT.text = `${format(run.gold)}`;
+      centerGold(coin, goldT, 540);
       rr.setCost(run.shopRerollCost(), run.gold >= run.shopRerollCost());
       for (const it of items) {
         if (it.sold) continue;

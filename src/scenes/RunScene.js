@@ -109,7 +109,7 @@ export class RunScene {
     this.hand2.layout();
     this.view.clear().rect(V.left, HUD.h, V.W, z1 + 38 - HUD.h).fill({ color: 0xffffff });
     this.boardHit.clear().rect(V.left, z0, V.W, z1 - z0).fill({ color: 0xffffff, alpha: 0.001 });
-    this.hint.position.set(540, z1 + 22); // 진영 판 바로 아래
+    this.hint.position.set(540, z1 + 32); // 진영 판 아래
     this.swapBar.y = z1 + 64; // 후열 숫자를 가리지 않게 판 아래. 맞교환 중에는 손패를 쓰지 않아 겹쳐도 된다
     // 아래
     this.discardZone.position.set(DISCARD.x, DISCARD.y);
@@ -118,6 +118,7 @@ export class RunScene {
     this.status.scale.set(L.status.scale);
     this.handView.place();
     if (this.handView.away) this.handView.y = this.awayY();
+    else if (this.phase === 'swap') this.handView.y += this.swapDrop();
     this.handView.layout(0);
     // 전투
     this.roundText.y = L.battle.roundY;
@@ -130,6 +131,9 @@ export class RunScene {
     if (this.phase === 'init' || this.phase === 'battle') return;
     this.settle = setTimeout(() => { if (!this.container.destroyed && this.phase !== 'battle') { this.board.layout(); this.handView.layout(120); } }, 700);
   }
+
+  /** 맞바꾸기 중 손패를 안내 바 아래로 내리는 거리 (좁은 화면에서만 0보다 크다) */
+  swapDrop() { const h = LAYOUT.hand; return Math.max(0, this.swapBar.y + 42 + 16 - (h.y - 150 * h.scale)); }
 
   /** 전투 중 손패가 내려가 있는 자리 */
   awayY() { return V.H + 230; }
@@ -215,11 +219,11 @@ export class RunScene {
     // 운명 뒤바꾸기 대상 지정 바: 안내 문구 + 취소 (손패 위, 내 후열 아래 띠)
     const sw = (this.swapBar = new Container());
     this.swapPrompt = makeText('', { size: 36, bold: true, fill: C.goldLight });
-    this.swapPrompt.position.set(330, 0);
+    this.swapPrompt.position.set(408, 0); // 안내 판(640)+틈(24)+취소(240)를 540 에 가운데 정렬
     const swCancel = makeButton('취소', { width: 240, height: 84, size: 34, onTap: () => this.cancelSwap() });
-    swCancel.position.set(880, 0);
+    swCancel.position.set(872, 0);
     const swPlate = darkPlate(640, 84, 40, 0.92);
-    swPlate.position.set(330, 0);
+    swPlate.position.set(408, 0);
     sw.addChild(swPlate, this.swapPrompt, swCancel);
     sw.visible = false;
     ui.addChild(sw);
@@ -529,6 +533,7 @@ export class RunScene {
     this.swapBar.visible = true;
     this.swapBar.alpha = 0;
     tweenTo(this.swapBar, { alpha: 1 }, 200);
+    tweenTo(this.handView, { y: LAYOUT.hand.y + this.swapDrop() }, 200);
     sfx.chime();
     this.setSwapStep(1);
   }
@@ -577,6 +582,7 @@ export class RunScene {
     this.phase = 'prep';
     this.handView.enabled = true;
     this.handView.layout(200);
+    tweenTo(this.handView, { y: LAYOUT.hand.y }, 200);
     this.updatePrep();
   }
 
@@ -592,6 +598,7 @@ export class RunScene {
     this.handView.remove(v);
     this.lift(v);
     this.handView.layout();
+    tweenTo(this.handView, { y: LAYOUT.hand.y }, 200);
     // 주문 카드는 보드 중앙(전투선)에서 분홍 빛으로 사라진다
     sfx.chime();
     await tweenTo(v, { x: 540, y: LAYOUT.lineY + 130, rotation: 0, 'scale.x': 0.7, 'scale.y': 0.7 }, 240, ease.inCubic);
