@@ -4,9 +4,9 @@ let muted = false;
 try { muted = localStorage.getItem('7pm.muted') === '1'; } catch { /* 저장소 없음 */ }
 
 // 같은 소리 최소 간격(ms). 코인(fx.coins)은 70ms 간격이라 40ms에 안 걸린다
-const GAP = { hit: 60, whoosh: 60, tick: 80, death: 90 }, GAP_DEFAULT = 40;
+const GAP = { hit: 60, whoosh: 60, tick: 80, death: 90, turn: 80, cannon: 60 }, GAP_DEFAULT = 40;
 const MAX_VOICES = 12;
-const KEEP = new Set(['victory', 'defeat', 'star', 'defect']); // 넘쳐도 안 버림
+const KEEP = new Set(['victory', 'defeat', 'star', 'defect', 'crowned', 'runOver', 'bossBell']); // 넘쳐도 안 버림
 const lastAt = {};
 let voices = 0, keep = false;
 
@@ -123,6 +123,20 @@ const SOUNDS = {
   },
   defeat() { [[67, 0], [63, 0.25], [60, 0.5], [55, 0.8]].forEach(([n, d]) => tone(NOTE(n), 0.5, { type: 'sine', vol: 0.14, delay: d })); },
 };
+
+// 용도별 이름. 전용 소리를 만들기 전에는 기존 소리를 빌려 쓴다.
+// 새 소리를 만들면 해당 줄만 SOUNDS 의 진짜 합성음으로 바꾼다 (부르는 쪽은 그대로)
+const STAND_IN = {
+  deny: 'click', close: 'click', pickup: 'draw', heartbreak: ['hit', 0.6],
+  turn: 'tick', battleStart: 'tick', rival: 'chime', bossBell: 'chime', cast: 'chime', buff: 'heal',
+  desert: 'defect', cannon: 'whoosh', crowned: 'victory', runOver: 'defeat',
+  // 지금까지 소리가 없던 사건: 전용 소리가 생길 때까지 무음
+  sacrifice: null, curse: null, loyaltyDown: null, advance: null, rewind: null, drawGame: null,
+};
+for (const [name, from] of Object.entries(STAND_IN)) {
+  const [src, ...args] = [from].flat();
+  SOUNDS[name] = src ? () => SOUNDS[src](...args) : () => {};
+}
 
 export const sfx = Object.fromEntries(Object.entries(SOUNDS).map(([name, play]) => [name, (...args) => {
   if (!ctx || muted) return;

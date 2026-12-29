@@ -73,7 +73,7 @@ function addPeek(m) {
 export function showInspect(layer, model) {
   const m = modal(layer, { tapClose: true });
   m.eventMode = 'static';
-  m.on('pointertap', () => m.close());
+  m.on('pointertap', () => { sfx.close(); m.close(); });
   const def = model.def;
   const v = new CardView({ ...model });
   v.position.set(540, 590);
@@ -210,7 +210,7 @@ export function chooseCard(layer, defs, ids, { title, sub = '', faceDown = false
       rr = makeRerollButton({
         onTap: async () => {
           if (busy || picked) return;
-          if (reroll.gold() < reroll.cost()) { rr.shake(); toast(layer, '골드가 부족해요', 1500); return; }
+          if (reroll.gold() < reroll.cost()) { sfx.deny(); rr.shake(); toast(layer, '골드가 부족해요', 1500); return; }
           const before = reroll.gold(), cost = reroll.cost();
           const next = reroll.go(current);
           if (!next) return;
@@ -368,7 +368,7 @@ export function showShop(layer, run, { onBuy, onReroll }) {
         longPress(v, () => { if (!busy) { sfx.flip(); showInspect(layer, v.model); } });
         v.on('pointertap', async () => {
           if (busy) return;
-          if (it.sold || run.gold < run.shopPrice()) { sfx.click(); return; }
+          if (it.sold || run.gold < run.shopPrice()) { sfx.deny(); return; }
           const card = run.buy(id);
           it.sold = true;
           sfx.coin();
@@ -384,7 +384,7 @@ export function showShop(layer, run, { onBuy, onReroll }) {
       onTap: async () => {
         if (busy) return;
         const cost = run.shopRerollCost();
-        if (run.gold < cost) { rr.shake(); toast(layer, '골드가 부족해요', 1530); return; }
+        if (run.gold < cost) { sfx.deny(); rr.shake(); toast(layer, '골드가 부족해요', 1530); return; }
         busy = true;
         const next = run.rerollShop(shown);
         sfx.coin();

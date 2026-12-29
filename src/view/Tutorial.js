@@ -391,8 +391,8 @@ export function showTutorial(layer, { cards } = {}) {
     });
     m.addChild(pager);
 
-    const prev = makeButton('이전', { width: 270, height: 110, size: 40, dark: true, onTap: () => go(page - 1) });
-    const next = makeButton('다음', { width: 270, height: 110, size: 40, onTap: () => go(page + 1) });
+    const prev = makeButton('이전', { width: 270, height: 110, size: 40, dark: true, silent: true, onTap: () => go(page - 1) });
+    const next = makeButton('다음', { width: 270, height: 110, size: 40, silent: true, onTap: () => go(page + 1) });
     const close = makeButton('닫기', { width: 270, height: 110, size: 40, dark: true, onTap: () => { if (closing) return; closing = true; m.close().then(resolve); } });
     prev.position.set(PX - 300, 1640); close.position.set(PX, 1640); next.position.set(PX + 300, 1640);
     m.addChild(prev, close, next);

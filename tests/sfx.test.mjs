@@ -64,3 +64,12 @@ test('멈춘 오디오는 입력·화면 복귀 때 다시 켠다', async () => 
   on.pointerdown();
   assert.equal(resumes, 3);
 });
+
+test('화면 코드가 부르는 효과음 이름이 모두 있다', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const src = new URL('../src/', import.meta.url);
+  const names = readdirSync(src, { recursive: true }).filter((f) => f.endsWith('.js'))
+    .flatMap((f) => [...readFileSync(new URL(f, src), 'utf8').matchAll(/\bsfx\.(\w+)\(/g)].map((m) => m[1]));
+  assert.ok(names.length > 50);
+  assert.deepEqual([...new Set(names)].filter((n) => !(n in sfx)), []);
+});

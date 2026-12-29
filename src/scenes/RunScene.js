@@ -180,7 +180,12 @@ export class RunScene {
     const dl = makeText('버리기', { size: 38, fill: C.cream });
     dz.addChild(fill, this.discardDash, this.discardSolid, dl);
     dz.eventMode = 'static'; dz.cursor = 'pointer';
-    dz.on('pointertap', () => { const v = this.handView.selected; if (v && this.phase === 'prep') this.doDiscard(v); });
+    dz.on('pointertap', () => {
+      if (this.phase !== 'prep') return;
+      const v = this.handView.selected;
+      if (v && this.run.canSpend) this.doDiscard(v);
+      else this.deny(v ? '마지막 1장은 다음 날로 이월돼요' : '버릴 카드를 먼저 고르세요');
+    });
     // 카드 풀(덱)
     const dk = (this.deck = new Container());
     for (let k = 2; k >= 0; k--) {
@@ -192,7 +197,7 @@ export class RunScene {
     this.deckText.y = 88;
     dk.addChild(this.deckText);
     dk.eventMode = 'static';
-    dk.on('pointertap', () => toast(this.overlay, `카드 풀 ${this.run.pool.length}장, 같은 카드는 겹쳐 레벨업`));
+    dk.on('pointertap', () => { if (this.phase === 'battle') return; sfx.click(); toast(this.overlay, `카드 풀 ${this.run.pool.length}장, 같은 카드는 겹쳐 레벨업`); });
 
     // 하단 안내판 (전투는 손패가 1장이 되면 자동 시작 — 버튼 없음)
     const sbar = (this.status = new Container());
@@ -251,6 +256,9 @@ export class RunScene {
   }
 
   toStage(g) { return this.container.toLocal(g); }
+
+  /** 할 수 없는 조작: 거절음과 안내 */
+  deny(text) { sfx.deny(); if (text) toast(this.overlay, text, 1300); }
 
   // ---- 상태 → 화면 ------------------------------------------------------------
 
@@ -365,7 +373,7 @@ export class RunScene {
     await wait(150);
     const queen = rival.boss && !rival.mirror; // 보스를 대체한 미러전은 내 보석에 멈춘다
     await dial.spinToRival(queen ? -1 : rival.princessId, { laps: 1, ms: 800, onTick: () => sfx.tick() });
-    sfx.chime();
+    if (queen) sfx.bossBell(); else sfx.rival();
     t.text = queen ? '자정의 여왕' : rival.mirror ? `그림자 ${p.nameKo}` : p.nameKo;
     s.text = rival.boss ? '대관식 무도회' : rival.mirror ? '미러전' : p.title;
     await wait(420);
@@ -420,9 +428,8 @@ export class RunScene {
     this.board.highlight({});
     this.hint.visible = false;
     this.hintOnce('ready', '손패가 1장 남으면 전투가 시작돼요');
-    sfx.tick();
+    sfx.battleStart();
     this.fx.flash(C.goldLight, 0.3, 350);
-    setTimeout(() => sfx.tick(), 260 / tweenConfig.speed);
     await showBanner(this.overlay, '전투 개시', { hold: 300 });
     await this.battle();
   }
@@ -448,7 +455,7 @@ export class RunScene {
     this.hoverKey = null;
     this.valid = this.validMap(v.card);
     this.board.highlight(this.valid);
-    sfx.draw();
+    sfx.pickup();
   }
 
   onDragMove(v, p) {
@@ -476,14 +483,15 @@ export class RunScene {
     this.setDiscardOver(false);
     if (this.phase !== 'prep') return false;
     if (this.overDiscard(p)) {
-      if (!this.run.canSpend) { toast(this.overlay, '마지막 1장은 다음 날로 이월돼요'); return false; }
+      if (!this.run.canSpend) { this.deny('마지막 1장은 다음 날로 이월돼요'); return false; }
       this.doDiscard(v);
       return true;
     }
     const slot = this.board.slotAt(p);
     if (this.needsNoTarget(v.card) && this.run.canSpend && (slot || p.y < LAYOUT.zone.player[1] - 12)) return this.tryCast(v);
     if (slot && this.run.dropAction(v.card, slot)) { this.doPlay(v, slot); return true; }
-    if (!this.run.canSpend) toast(this.overlay, '손패는 1장 남겨야 해요');
+    if (!this.run.canSpend) this.deny('손패는 1장 남겨야 해요');
+    else if (slot || p.y < LAYOUT.zone.player[0]) this.deny(); // 빈 곳이나 상대 진영
     return false;
   }
 
@@ -502,6 +510,7 @@ export class RunScene {
       const slot = this.board.slotAt(p);
       if (this.needsNoTarget(sel.card) && this.run.canSpend) { this.tryCast(sel); return; }
       if (slot && this.run.dropAction(sel.card, slot)) return this.doPlay(sel, slot);
+      if (slot) this.deny();
       this.handView.select(sel); // 선택 해제
       this.board.highlight({});
       return;
@@ -516,7 +525,7 @@ export class RunScene {
    */
   tryCast(v) {
     const why = this.run.castBlock(v.card);
-    if (why) { sfx.click(); toast(this.overlay, why, 1300); return false; }
+    if (why) { this.deny(why); return false; }
     if (this.run.def(v.card).spell.type === 'swap') { this.startSwap(v); return false; }
     this.doPlay(v, null);
     return true;
@@ -561,7 +570,7 @@ export class RunScene {
     const mine = this.board.slotAt(p);
     if (mine) {
       if (!r.slot(mine)) return;
-      if (!st.pairs.some((q) => q.own.row === mine.row && q.own.i === mine.i)) return toast(this.overlay, '이 카드는 맞바꿀 수 있는 적 카드가 없어요', 1300);
+      if (!st.pairs.some((q) => q.own.row === mine.row && q.own.i === mine.i)) return this.deny('이 카드는 맞바꿀 수 있는 적 카드가 없어요');
       sfx.click();
       st.own = mine;
       this.setSwapStep(2);
@@ -569,8 +578,8 @@ export class RunScene {
     }
     const foe = this.board.slotAt(p, 'enemy');
     if (foe && r.rival.board[foe.row][foe.i]) {
-      if (!st.own) return toast(this.overlay, '먼저 내 카드를 고르세요', 1300);
-      if (!r.swapPlan(st.own, foe)) return toast(this.overlay, '후열이 가득 차서 건물을 놓을 수 없어요', 1300);
+      if (!st.own) return this.deny('먼저 내 카드를 고르세요');
+      if (!r.swapPlan(st.own, foe)) return this.deny('후열이 가득 차서 건물을 놓을 수 없어요');
       this.finishSwap(foe);
     }
   }
@@ -603,7 +612,7 @@ export class RunScene {
     this.handView.layout();
     tweenTo(this.handView, { y: LAYOUT.hand.y }, 200);
     // 주문 카드는 보드 중앙(전투선)에서 분홍 빛으로 사라진다
-    sfx.chime();
+    sfx.cast();
     await tweenTo(v, { x: 540, y: LAYOUT.lineY + 130, rotation: 0, 'scale.x': 0.7, 'scale.y': 0.7 }, 240, ease.inCubic);
     this.fx.ring(v.x, v.y, { color: C.rose, r1: 220 });
     this.fx.burst(v.x, v.y, { n: 20, tex: 'spark', colors: [C.rose, 0xffffff], speed: 360, g: 0, life: 0.7, scale: 0.6 });
@@ -845,7 +854,7 @@ export class RunScene {
   }
 
   async castFx(v, def, res, target) {
-    sfx.chime();
+    sfx.cast();
     await tweenTo(v, { x: target.x, y: target.y, rotation: 0, 'scale.x': 0.7, 'scale.y': 0.7 }, 220, ease.inCubic);
     this.fx.burst(v.x, v.y, { n: 20, tex: 'spark', colors: [0x9fd4ff, C.goldLight, 0xffffff], speed: 360, g: 0, life: 0.7, scale: 0.6 });
     this.fx.ring(v.x, v.y, { color: 0x9fd4ff, r1: 200 });
@@ -864,13 +873,13 @@ export class RunScene {
       await this.levelUpFx(tv, res.slot, res.starUp);
     } else if (t === 'grant' && tv) {
       this.refreshBoard();
-      sfx.heal();
+      sfx.buff();
       this.fx.burst(tv.x, tv.y + 60, { n: 16, tex: 'spark', colors: [0x9fd4ff, 0xffffff], speed: 160, g: -300, life: 0.9, scale: 0.5, jitter: 140 });
       await tv.pulse(0.15);
     } else if ((t === 'buffFront' || t === 'buffSpeed') && res.targets) {
       this.refreshBoard();
       const rose = t === 'buffFront', col = rose ? 0xff9ac8 : 0xbff0d8;
-      sfx.heal();
+      sfx.buff();
       for (const q of res.targets) {
         const o = this.board.viewAt('player', q.row, q.i);
         if (!o) continue;
@@ -883,6 +892,7 @@ export class RunScene {
       }
       await wait(350);
     } else if (t === 'rewind') {
+      sfx.rewind();
       this.fx.ring(target.x, target.y, { color: 0xbcc2f2, r0: 260, r1: 20, ms: 500 }); // 되감기: 안쪽으로 모이는 고리
       await wait(250);
     } else if (t === 'sacrificeBuff' && res.removed) {
@@ -989,7 +999,7 @@ export class RunScene {
       if (!last) sfx.defeat();
       await showBanner(this.overlay, '패배', { color: 0x3a1020, sub: `남은 적 ${end.survivors.B} → 하트 -${res.heartsLost}`, hold: 700 });
       await this.hud.loseHearts(r.hearts + res.heartsLost, r.hearts);
-    } else await showBanner(this.overlay, '무승부', { color: 0x3a3050, sub: '하트 손실 없음', hold: 800 });
+    } else { sfx.drawGame(); await showBanner(this.overlay, '무승부', { color: 0x3a3050, sub: '하트 손실 없음', hold: 800 }); }
 
     this.battleBar.visible = false;
     this.status.visible = false;

@@ -33,6 +33,24 @@ export function makeHelpButton(onTap) {
   return help;
 }
 
+/** 음소거 원 버튼 (HUD, 타이틀, 결과 화면이 같이 쓴다) */
+export function makeMuteButton() {
+  const mute = new Container();
+  const mg = new Graphics();
+  const paint = () => {
+    mg.clear().circle(0, 5, 36).fill({ color: 0x18233f }).circle(0, 0, 36).fill({ color: 0x26365c }); // 받침 원 버튼
+    drawIcon(mg, 'speaker', 34, 0xffffff);
+    if (isMuted()) mg.moveTo(6, -9).lineTo(20, 9).moveTo(20, -9).lineTo(6, 9).stroke({ color: C.rose, width: 4 });
+    else { mg.arc(4, 0, 9, -0.8, 0.8).stroke({ color: 0xffffff, width: 3 }); mg.arc(4, 0, 16, -0.8, 0.8).stroke({ color: 0xffffff, width: 3 }); }
+  };
+  paint();
+  mute.addChild(mg);
+  mute.eventMode = 'static'; mute.cursor = 'pointer';
+  mute.hitArea = { contains: (x, y) => x * x + y * y < HIT_R * HIT_R };
+  mute.on('pointertap', () => { setMuted(!isMuted()); paint(); sfx.click(); });
+  return mute;
+}
+
 export class Hud extends Container {
   constructor(run, fx, { onHelp } = {}) {
     super();
@@ -58,21 +76,8 @@ export class Hud extends Container {
     this.gold = run.gold;
     this.addChild(this.coin, this.goldText);
 
-    // 음소거
-    const mute = new Container();
+    const mute = makeMuteButton();
     mute.position.set(602, 126);
-    const mg = new Graphics();
-    const paintMute = () => {
-      mg.clear().circle(0, 5, 36).fill({ color: 0x18233f }).circle(0, 0, 36).fill({ color: 0x26365c }); // 받침 원 버튼
-      drawIcon(mg, 'speaker', 34, 0xffffff);
-      if (isMuted()) mg.moveTo(6, -9).lineTo(20, 9).moveTo(20, -9).lineTo(6, 9).stroke({ color: C.rose, width: 4 });
-      else { mg.arc(4, 0, 9, -0.8, 0.8).stroke({ color: 0xffffff, width: 3 }); mg.arc(4, 0, 16, -0.8, 0.8).stroke({ color: 0xffffff, width: 3 }); }
-    };
-    paintMute();
-    mute.addChild(mg);
-    mute.eventMode = 'static'; mute.cursor = 'pointer';
-    mute.hitArea = { contains: (x, y) => x * x + y * y < HIT_R * HIT_R };
-    mute.on('pointertap', () => { setMuted(!isMuted()); paintMute(); sfx.click(); });
     this.addChild(mute);
 
     // 도움말 '?' (음소거 왼쪽, 중심 간격 124 = 터치 지름). 전투 중에는 setHelpEnabled(false)
@@ -125,7 +130,7 @@ export class Hud extends Container {
   async loseHearts(from, to) {
     for (let k = from - 1; k >= Math.max(0, to); k--) {
       const h = this.hearts[k];
-      sfx.hit(0.6);
+      sfx.heartbreak();
       this.fx.burst(h.x, h.y, { n: 14, tex: 'shard', colors: [C.hp, 0xff8090, 0x5a0a1a], speed: 300, g: 900, life: 0.8, scale: 0.6 });
       this.fx.shake(8);
       await tween(260, (t) => h.scale.set(1 + 0.5 * Math.sin(t * Math.PI)), ease.linear);

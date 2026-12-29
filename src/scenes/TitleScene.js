@@ -8,7 +8,7 @@ import { sfx } from '../core/sfx.js';
 import { toggleHeartRule } from '../core/heartRule.js';
 import { C, M } from '../view/theme.js';
 import { makeText, makeButton, makeRibbon, makeCameo, fitText, layBackdrop, toast } from '../view/ui.js';
-import { makeHelpButton } from '../view/Hud.js';
+import { makeHelpButton, makeMuteButton } from '../view/Hud.js';
 import { CardView } from '../view/CardView.js';
 import { longPress } from '../view/press.js';
 import { showInspect } from '../view/overlays.js';
@@ -77,7 +77,7 @@ export class TitleScene {
     });
 
     this.startWrap = new Container();
-    this.startBtn = makeButton('운명 시작', { width: 500, height: 144, size: 56, tone: 'brass', onTap: () => this.start() });
+    this.startBtn = makeButton('운명 시작', { width: 500, height: 144, size: 56, tone: 'brass', silent: true, onTap: () => this.start() });
     this.startBtn.on('pointerdown', () => { if (this.startBtn.enabled) this.press = 0.94; });
     const release = () => { this.press = 1; };
     this.startBtn.on('pointerup', release);
@@ -93,6 +93,8 @@ export class TitleScene {
     // 도움말: 게임 화면과 같은 버튼, 같은 모달
     const help = (this.help = makeHelpButton(() => showTutorial(this.overlay, { cards: this.mgr.data.cards })));
     c.addChild(help);
+    this.mute = makeMuteButton();
+    c.addChild(this.mute);
     this.overlay = new Container();
     c.addChild(this.overlay);
 
@@ -111,6 +113,7 @@ export class TitleScene {
     this.logo.scale.set((640 / this.logo.texture.width) * k);
     this.logo.position.set(CX, logoY);
     this.help.position.set(V.right - 84, 84);
+    this.mute.position.set(V.right - 84, 208); // 로고와 겹치지 않게 도움말 아래 (터치 지름 124)
     this.startWrap.position.set(CX, H - 220);
     this.best.position.set(CX, H - 70);
     const top = logoY + half - 10, bottom = H - 220 - 90;
