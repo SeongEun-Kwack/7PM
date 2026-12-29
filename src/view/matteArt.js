@@ -154,7 +154,6 @@ export function frameTexture(type, board = false) {
       rr(ctx, 60, 668, 680, 300, 30); fill(ctx, 0x6b3a12);
       rr(ctx, 68, 676, 664, 284, 24); fill(ctx, M.parchment);
       rr(ctx, 68, 676, 664, 16, [24, 24, 0, 0]); fill(ctx, shade(M.parchment, -0.08));
-      if (board === 'stats') { rr(ctx, 30, 984, 740, 100, [0, 0, 40, 40]); fill(ctx, shade(col.tail, -0.5)); } // 보석 줄 바탕: 어둡게 깔아 색이 살게
       return c;
     }
     // 이름 리본: 꼬리 + 평면 띠 + 아래 그림자 1단

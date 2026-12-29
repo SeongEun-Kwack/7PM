@@ -1,5 +1,5 @@
 // 모달 오버레이: 확대 보기, 결과 리본, 운명의 카드(3택1), 칙령 선택, 보석상, 일차 시계
-import { Container, Graphics, Sprite } from 'pixi.js';
+import { ColorMatrixFilter, Container, Graphics, Sprite } from 'pixi.js';
 import { sfx } from '../core/sfx.js';
 import { format } from '../core/bignum.js';
 import { KEYWORDS, TYPE_KO } from '../data/keywords.js';
@@ -9,6 +9,7 @@ import { actionCount, RULES } from '../logic/combat.js';
 import { C } from './theme.js';
 import { makeText, makePanel, makeButton, makeRibbon, makeRerollButton, icon, darkPlate, toast } from './ui.js';
 import { CardView } from './CardView.js';
+import { longPress } from './press.js';
 import { ClockDial } from './ClockDial.js';
 import { getEmblem } from '../assets/AssetLoader.js';
 import { tween, tweenTo, wait, ease } from './tween.js';
@@ -188,7 +189,7 @@ export function chooseCard(layer, defs, ids, { title, sub = '', faceDown = false
     rib.position.set(540, 470);
     const s = makeText(sub, { size: 32, fill: C.cream, wrap: 900 });
     s.position.set(540, 560);
-    const hint = makeText('카드를 눌러 고르세요', { size: 30, fill: C.goldLight });
+    const hint = makeText('눌러서 고르기, 길게 눌러 상세 보기', { size: 30, fill: C.goldLight });
     hint.position.set(540, 1200);
     hint.visible = false;
     m.addChild(rib, s, hint);
@@ -220,7 +221,7 @@ export function chooseCard(layer, defs, ids, { title, sub = '', faceDown = false
     const deal = async (list) => {
       busy = true; current = list;
       views = list.map((id) => {
-        const v = new CardView({ def: defs[id], level: 1 }, { faceUp: !faceDown });
+        const v = new CardView({ def: defs[id], level: 1 }, { faceUp: !faceDown, gems: false });
         v.position.set(540, 1900);
         v.scale.set(1.35);
         m.addChild(v);
@@ -237,6 +238,7 @@ export function chooseCard(layer, defs, ids, { title, sub = '', faceDown = false
       }
       views.forEach((v) => {
         v.eventMode = 'static'; v.cursor = 'pointer';
+        longPress(v, () => { if (!picked && !busy) { sfx.flip(); showInspect(layer, v.model); } });
         v.on('pointerover', () => !picked && tweenTo(v, { 'scale.x': 1.45, 'scale.y': 1.45 }, 120));
         v.on('pointerout', () => !picked && tweenTo(v, { 'scale.x': 1.35, 'scale.y': 1.35 }, 120));
         v.on('pointertap', async () => {
@@ -309,7 +311,7 @@ export function showShop(layer, run, { onBuy, onReroll }) {
     const m = modal(layer, { dim: 0.9, peek: true });
     const rib = makeRibbon('보석상', { width: 520, height: 96, size: 50 });
     rib.position.set(540, 300);
-    const s = makeText('산 카드는 손패와 카드 풀에 들어가요', { size: 30, fill: C.cream });
+    const s = makeText('산 카드는 손패와 풀에 들어가요. 길게 누르면 상세 보기', { size: 30, fill: C.cream });
     s.position.set(540, 390);
     const goldT = makeText('', { size: 40, bold: true, fill: C.goldLight });
     goldT.position.set(560, 460);
@@ -319,6 +321,11 @@ export function showShop(layer, run, { onBuy, onReroll }) {
     const grid = new Container();
     m.addChild(grid);
     let items = [], shown = [], busy = false;
+    // 살 수 없는 카드와 가격표는 채도 0 (회색)
+    const gray = new ColorMatrixFilter();
+    gray.desaturate();
+    gray.resolution = 'inherit';
+    gray.antialias = 'inherit';
     const refresh = () => {
       goldT.text = `${format(run.gold)}`;
       rr.setCost(run.shopRerollCost(), run.gold >= run.shopRerollCost());
@@ -327,7 +334,7 @@ export function showShop(layer, run, { onBuy, onReroll }) {
         const price = run.shopPrice();
         it.price.text = `${price}`;
         const can = run.gold >= price;
-        it.v.alpha = can ? 1 : 0.55;
+        it.v.filters = it.tag.filters = can ? [] : [gray];
       }
     };
     const stock = (ids) => {
@@ -335,7 +342,7 @@ export function showShop(layer, run, { onBuy, onReroll }) {
       grid.removeChildren().forEach((c) => c.destroy({ children: true }));
       items = [];
       ids.forEach((id, k) => {
-        const v = new CardView({ def: run.defs[id], level: 1 });
+        const v = new CardView({ def: run.defs[id], level: 1 }, { gems: false });
         const x = 300 + (k % 2) * 480, y = 780 + Math.floor(k / 2) * 480;
         v.position.set(x, y);
         v.scale.set(1.25);
@@ -348,6 +355,7 @@ export function showShop(layer, run, { onBuy, onReroll }) {
         const it = { v, price, sold: false, tag };
         items.push(it);
         v.eventMode = 'static'; v.cursor = 'pointer';
+        longPress(v, () => { if (!busy) { sfx.flip(); showInspect(layer, v.model); } });
         v.on('pointertap', async () => {
           if (busy) return;
           if (it.sold || run.gold < run.shopPrice()) { sfx.click(); return; }

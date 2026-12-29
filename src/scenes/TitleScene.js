@@ -9,6 +9,8 @@ import { C, M } from '../view/theme.js';
 import { makeText, makeButton, makeRibbon, makeCameo, fitText, makeBackdrop, toast } from '../view/ui.js';
 import { makeHelpButton } from '../view/Hud.js';
 import { CardView } from '../view/CardView.js';
+import { longPress } from '../view/press.js';
+import { showInspect } from '../view/overlays.js';
 import { tween, tweenTo, ease } from '../view/tween.js';
 import { showTutorial } from '../view/Tutorial.js';
 
@@ -200,8 +202,10 @@ export class TitleScene {
     }
     const [next, old] = this.swap(this.cards);
     const views = pool.slice(0, FAN.length).map((def) => {
-      const v = new CardView({ def, level: 1 });
+      const v = new CardView({ def, level: 1 }, { gems: false });
       v.scale.set(CARD_SCALE);
+      v.eventMode = 'static';
+      longPress(v, () => { sfx.flip(); showInspect(this.container, v.model); });
       next.addChild(v);
       return v;
     });

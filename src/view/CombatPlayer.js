@@ -61,6 +61,14 @@ export class CombatPlayer {
     Object.assign(this, o);
     this.skip = false;
     this.current = null;
+    this.hold = null;
+  }
+
+  /** 다음 이벤트 앞에서 멈춘다. 반환한 함수를 부르면 이어서 재생 */
+  pause() {
+    let release;
+    this.hold = new Promise((r) => { release = r; });
+    return () => { this.hold = null; release(); };
   }
 
   /** 건너뛰기: 남은 이벤트를 연출 없이 마지막 상태로만 반영한다 */
@@ -95,10 +103,12 @@ export class CombatPlayer {
   async play(events) {
     for (const [k, ev] of events.entries()) {
       if (ev.type === 'end') break;
+      if (this.hold) await this.hold;
       if (this.skip) { this.finish(events.slice(k)); break; }
       await this.handle(ev);
       this.onEvent?.(ev);
     }
+    if (this.hold) await this.hold; // 마지막 이벤트 중에 상세 보기를 연 경우
     if (this.current && !this.current.destroyed) { this.current.setGlow(this.current.side === 'B' ? C.enemy : null, 0.5); this.current.body.scale.set(1); }
     this.hand.hide();
   }

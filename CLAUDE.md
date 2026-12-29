@@ -43,7 +43,7 @@ PR과 main 푸시마다 GitHub Actions(`.github/workflows/ci.yml`)가 위 네 �
 |---|---|
 | `src/logic` | `run`(런 상태) · `combat`(전투) · `stats`(스탯·오라) · `enemy`(적 생성, `TUNE`) |
 | `src/data` | 카드 49장, 공주, 키워드 16종, 이벤트, 대사 |
-| `src/view` | `CardView` `BoardView` `HandView` `Hud` `CombatPlayer` `ClockDial` `overlays` `Tutorial` `SpeechBubble` `fx` `ui` `matteArt`(프레임·보석·쟁반을 코드로 그림) `theme` `tween` |
+| `src/view` | `CardView` `press`(길게 누르기) `BoardView` `HandView` `Hud` `CombatPlayer` `ClockDial` `overlays` `Tutorial` `SpeechBubble` `fx` `ui` `matteArt`(프레임·보석·쟁반을 코드로 그림) `theme` `tween` |
 | `src/core` | `SceneManager` `rng` `bignum`(`format`) `record`(최고 기록) `heartRule`(시험 규칙) `sfx` |
 | `src/scenes` | Boot, Title, Run(메인 루프, 약 1000줄), End |
 | `src/assets` | `AssetLoader`(manifest의 `present` 목록만 로드) · `DummyArt`(없는 이미지를 코드로 생성) |
