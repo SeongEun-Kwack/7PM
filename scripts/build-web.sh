@@ -6,6 +6,7 @@ rm -rf dist && mkdir -p dist/assets
 cp -r src dist/src
 cp -r assets/fonts dist/assets/fonts
 cp assets/manifest.json dist/assets/
+[ -d assets/audio ] && cp -r assets/audio dist/assets/audio
 [ -d assets/img ] && cp -r assets/img dist/assets/img
 
 # importmap 의 로컬 pixi 경로를 CDN 으로 치환 (작은/큰따옴표 모두)

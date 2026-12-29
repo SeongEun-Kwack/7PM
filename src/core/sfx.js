@@ -1,5 +1,5 @@
-// 초소형 WebAudio 신스 효과음 (파일 없음). 첫 사용자 입력 때 오디오 시작.
-let ctx = null, master = null, noiseBuf = null;
+// 초소형 WebAudio 신스 효과음 (파일 없음). 첫 사용자 입력 때 오디오 시작. 배경음악(bgm.js)의 출력 통로도 여기서 만든다.
+let ctx = null, master = null, noiseBuf = null, bgmBus = null, bgmDuck = null;
 let muted = false;
 try { muted = localStorage.getItem('7pm.muted') === '1'; } catch { /* 저장소 없음 */ }
 
@@ -7,6 +7,9 @@ try { muted = localStorage.getItem('7pm.muted') === '1'; } catch { /* 저장소 
 const GAP = { hit: 60, whoosh: 60, tick: 80, death: 90, turn: 80, cannon: 60 }, GAP_DEFAULT = 40;
 const MAX_VOICES = 12;
 const KEEP = new Set(['victory', 'defeat', 'star', 'defect', 'crowned', 'runOver', 'bossBell']); // 넘쳐도 안 버림
+const DUCK = new Set(['star', 'bossBell', 'victory', 'defeat']); // 울리는 동안 배경음악을 절반으로
+const BGM_LEVEL = 0.27; // 배경음악 음량 [제안]
+const listeners = [];
 const lastAt = {};
 let voices = 0, keep = false;
 
@@ -34,11 +37,20 @@ function initAudio() {
   const trim = ctx.createGain(); // 컴프레서의 자동 메이크업 게인을 상쇄해 원래 음량 유지
   trim.gain.value = 10 ** (THRESHOLD * (1 - 1 / RATIO) * 0.6 / 20);
   master.connect(comp).connect(trim).connect(ctx.destination);
+  bgmDuck = ctx.createGain();
+  bgmBus = ctx.createGain();
+  bgmBus.gain.value = muted ? 0 : BGM_LEVEL;
+  bgmBus.connect(bgmDuck).connect(ctx.destination);
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   resume();
+  notify();
 }
+
+function notify() { if (ctx) for (const fn of listeners) fn({ ctx, bgmBus }); }
+/** 오디오가 켜지거나 음소거가 풀릴 때 부른다 (배경음악용) */
+export function onAudio(fn) { listeners.push(fn); if (ctx) fn({ ctx, bgmBus }); }
 
 // 첫 입력에서 시작, 앱에 돌아온 뒤에도 입력마다 확인
 if (typeof window !== 'undefined') {
@@ -46,14 +58,18 @@ if (typeof window !== 'undefined') {
   window.addEventListener('pointerup', initAudio, true);
 }
 if (typeof document !== 'undefined') {
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resume(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') resume();
+    else ctx?.suspend?.()?.catch(() => { /* 이미 멈춤 */ }); // 앱을 나가면 배경음악도 멈춘다
+  });
 }
 
 export const isMuted = () => muted;
 export function setMuted(m) {
   muted = m;
   try { localStorage.setItem('7pm.muted', m ? '1' : '0'); } catch { /* 무시 */ }
-  if (master) master.gain.value = m ? 0 : 0.45;
+  if (master) { master.gain.value = m ? 0 : 0.45; bgmBus.gain.value = m ? 0 : BGM_LEVEL; }
+  if (!m) notify();
 }
 
 const full = () => !keep && voices >= MAX_VOICES;
@@ -143,6 +159,12 @@ export const sfx = Object.fromEntries(Object.entries(SOUNDS).map(([name, play]) 
   const now = performance.now();
   if (now - lastAt[name] < (GAP[name] ?? GAP_DEFAULT)) return; // 처음엔 NaN이라 통과
   lastAt[name] = now;
+  if (DUCK.has(name)) {
+    const g = bgmDuck.gain, t = ctx.currentTime;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(0.5, t, 0.03);
+    g.setTargetAtTime(1, t + 1, 0.2);
+  }
   keep = KEEP.has(name);
   play(...args);
 }]));

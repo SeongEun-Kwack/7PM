@@ -3,6 +3,7 @@ import { Container } from 'pixi.js';
 import { format } from '../core/bignum.js';
 import { loadRecord } from '../core/record.js';
 import { sfx } from '../core/sfx.js';
+import { stopBgm } from '../core/bgm.js';
 import { PRINCESS_BY_ID } from '../data/princesses.js';
 import { FINAL_DAY } from '../logic/run.js';
 import { C, M } from '../view/theme.js';
@@ -19,6 +20,7 @@ export class EndScene {
   }
 
   enter({ run, victory }) {
+    stopBgm();
     const c = (this.body = new Container()); // 가운데 앵커: 덩어리 전체를 화면 가운데에 두고, 넘치면 줄인다
     this.container.addChild(c);
     const fxLayer = new Container();

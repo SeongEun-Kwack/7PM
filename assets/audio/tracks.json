@@ -1,0 +1,32 @@
+{
+  "title": {
+    "file": "title.mp3",
+    "loopStart": 0.12499,
+    "loopEnd": 85.83927,
+    "gain": 1
+  },
+  "prep": {
+    "file": "prep.mp3",
+    "loopStart": 0.12499,
+    "loopEnd": 83.60324,
+    "gain": 1
+  },
+  "battle": {
+    "file": "battle.mp3",
+    "loopStart": 0.12499,
+    "loopEnd": 88.12499,
+    "gain": 1
+  },
+  "boss": {
+    "file": "boss.mp3",
+    "loopStart": 0.12499,
+    "loopEnd": 80.12499,
+    "gain": 1
+  },
+  "event": {
+    "file": "event.mp3",
+    "loopStart": 0.12499,
+    "loopEnd": 57.72499,
+    "gain": 1
+  }
+}
