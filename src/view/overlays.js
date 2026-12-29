@@ -13,11 +13,12 @@ import { longPress } from './press.js';
 import { ClockDial } from './ClockDial.js';
 import { getEmblem } from '../assets/AssetLoader.js';
 import { tween, tweenTo, wait, ease } from './tween.js';
+import { COVER } from './layout.js';
 
 /** 반투명 배경 + 페이드 인. close() 로 페이드 아웃 후 제거 */
 export function modal(layer, { dim = 0.78, color = 0x0a0410, tapClose = false, peek = false } = {}) {
   const m = new Container();
-  const bg = new Graphics().rect(0, 0, 1080, 1920).fill({ color, alpha: dim });
+  const bg = new Graphics().rect(...COVER).fill({ color, alpha: dim });
   bg.eventMode = 'static';
   m.addChild(bg);
   m.alpha = 0;
@@ -222,7 +223,7 @@ export function chooseCard(layer, defs, ids, { title, sub = '', faceDown = false
       busy = true; current = list;
       views = list.map((id) => {
         const v = new CardView({ def: defs[id], level: 1 }, { faceUp: !faceDown, gems: false });
-        v.position.set(540, 1900);
+        v.position.set(540, 2400);
         v.scale.set(1.35);
         m.addChild(v);
         return v;
@@ -261,7 +262,7 @@ export function chooseCard(layer, defs, ids, { title, sub = '', faceDown = false
     const redeal = async (next) => {
       busy = true;
       hint.visible = false;
-      await Promise.all(views.map((v) => tweenTo(v, { y: 1900, alpha: 0, rotation: 0 }, 260, ease.inQuad)));
+      await Promise.all(views.map((v) => tweenTo(v, { y: 2400, alpha: 0, rotation: 0 }, 260, ease.inQuad)));
       views.forEach((v) => v.destroy({ children: true }));
       await deal(next);
     };

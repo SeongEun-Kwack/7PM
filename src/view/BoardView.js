@@ -5,28 +5,7 @@ import { C, M } from './theme.js';
 import { boardTexture } from './matteArt.js';
 import { makeText, shadeNum } from './ui.js';
 import { tween, ease } from './tween.js';
-
-// 세로 배치: 보드 카드의 실제 경계(적 카드 빛 테두리 포함 224×304)가 겹치지 않게 계산한 값.
-// 전열 304×0.9 = 274, 후열 304×0.725 = 220, 줄 사이 8, 중앙 시계(지름 80) 위아래 6.
-//   적 후열 240~460 · 적 전열 468~742 · 시계 748~828 · 내 전열 834~1108 · 내 후열 1116~1336
-export const LAYOUT = {
-  frontX: [195, 425, 655, 885],
-  backX: [310, 540, 770],
-  y: { enemy: { B: 350, F: 605 }, player: { F: 971, B: 1226 } },
-  frontScale: 0.9,
-  backScale: 0.725,
-  lineY: 788,
-  zone: { enemy: [234, 748], player: [828, 1342] }, // 진영 판 세로 범위 (카드 경계를 감싼다)
-};
-
-/** 슬롯 중심 (스테이지 좌표) */
-export function slotPos(side, row, i) {
-  return {
-    x: row === 'F' ? LAYOUT.frontX[i] : LAYOUT.backX[i],
-    y: LAYOUT.y[side][row],
-    scale: row === 'F' ? LAYOUT.frontScale : LAYOUT.backScale,
-  };
-}
+import { LAYOUT, slotPos } from './layout.js';
 
 const HL = { place: C.goldLight, match: 0xfff2a0, replace: C.rose, cast: 0x9fd4ff, hover: 0xffffff };
 
@@ -34,9 +13,7 @@ export class BoardView extends Container {
   constructor() {
     super();
     // 나무 쟁반(적 자주, 나 청록) + 놋쇠 테 + 중앙 놋쇠 띠: 한 장의 텍스처 (한 번 그려 재사용)
-    const tray = boardTexture(LAYOUT.zone);
-    this.tray = new Sprite(tray.tex);
-    this.tray.position.set(tray.x, tray.y);
+    this.tray = new Sprite();
     this.slotLayer = new Container();
     this.cardLayer = new Container();
     this.addChild(this.tray, this.slotLayer, this.cardLayer);
@@ -50,13 +27,30 @@ export class BoardView extends Container {
         for (let i = 0; i < n; i++) this._makeSlot(side, row, i);
       }
     }
+    this.layout();
   }
 
+  /** 화면 크기에 맞춰 쟁반, 칸, 놓인 카드를 제자리로 */
+  layout() {
+    const old = this.trayTex, { tex, y } = boardTexture(LAYOUT.zone, LAYOUT.tray.w);
+    this.tray.texture = this.trayTex = tex;
+    this.tray.position.set(LAYOUT.tray.x, y);
+    old?.destroy(true);
+    for (const [side, map] of Object.entries(this.slots)) {
+      for (const [key, { c }] of Object.entries(map)) { const p = slotPos(side, key[0], +key[1]); c.position.set(p.x, p.y); c.scale.set(p.scale); }
+    }
+    for (const [side, map] of Object.entries(this.views)) {
+      for (const v of map.values()) { // 전투 중에는 옮겨 간 자리(side, slotRow)가 우선
+        const p = v.slotRow ? slotPos(v.side === 'A' ? 'player' : 'enemy', v.slotRow, v.slotI) : slotPos(side, v.slot.row, v.slot.i);
+        v.position.set(p.x, p.y); v.scale.set(p.scale);
+      }
+    }
+  }
+
+  destroy(o) { super.destroy(o); this.trayTex?.destroy(true); this.trayTex = null; }
+
   _makeSlot(side, row, i) {
-    const p = slotPos(side, row, i);
     const c = new Container();
-    c.position.set(p.x, p.y);
-    c.scale.set(p.scale);
     const enemy = side === 'enemy';
     // 빈 슬롯: 테두리 없이 쟁반보다 한 단 어두운 홈. 위쪽 안 그림자 1단으로 파인 느낌
     const base = shadeNum(enemy ? M.trayEnemy : M.trayPlayer, -0.28);

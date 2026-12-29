@@ -7,14 +7,19 @@ import { C, M } from './theme.js';
 import { makeText, makeCameo, icon, drawIcon } from './ui.js';
 import { ClockDial } from './ClockDial.js';
 import { tween, ease } from './tween.js';
+import { V, HUD_H } from './layout.js';
 
 /** HUD 배치 (스테이지 좌표). 적 정보(RunScene)와 말풍선도 이 값을 따른다 */
 export const HUD = {
-  h: 198,                          // 놋쇠 띠까지의 높이
+  h: HUD_H,                        // 놋쇠 띠까지의 높이
   me: { x: 66, y: 80 },            // 내 초상
   foe: { x: 1014, y: 80 },         // 적 초상
   foeText: { right: 950, w: 262 }, // 적 이름, 패시브 (왼쪽 끝 688)
 };
+
+/** 왼쪽 정보는 화면 왼쪽 끝, 적 정보는 오른쪽 끝에 붙인다. 객체를 그대로 고쳐서 말풍선, 전투 연출도 같은 값을 본다 */
+function layoutHud() { HUD.me.x = V.left + 66; HUD.foe.x = V.right - 66; HUD.foeText.right = V.right - 130; }
+
 const HIT_R = 62;                  // 버튼 터치 지름 124
 
 /** 도움말 '?' 원 버튼 (HUD와 타이틀이 같이 쓴다). enabled=false 면 누름 무시 */
@@ -33,20 +38,15 @@ export class Hud extends Container {
     super();
     this.run = run;
     this.fx = fx;
-    const bar = new Graphics()
-      .rect(0, 0, 1080, HUD.h - 8).fill({ color: 0x0f172a })
-      .rect(0, HUD.h - 8, 1080, 5).fill({ color: M.brass }) // 매트 놋쇠 띠 + 아래 그림자 1단
-      .rect(0, HUD.h - 3, 1080, 3).fill({ color: M.brassEdge });
-    this.addChild(bar);
+    this.bar = new Graphics();
+    this.addChild(this.bar);
 
     this.cameo = makeCameo(`portrait:${run.princess.id}`, 40);
-    this.cameo.position.set(HUD.me.x, HUD.me.y);
     this.addChild(this.cameo);
 
     this.hearts = [];
     for (let k = 0; k < run.maxHearts; k++) {
       const h = new Container();
-      h.position.set(140 + k * 36, 58);
       const g = drawIcon(new Graphics(), 'heart', 32, C.hp);
       h.addChild(g);
       h.g = g;
@@ -54,9 +54,7 @@ export class Hud extends Container {
       this.hearts.push(h);
     }
     this.coin = icon('coin', 34);
-    this.coin.position.set(140, 108);
     this.goldText = makeText('0', { size: 34, bold: true, fill: C.goldLight, anchor: [0, 0.5] });
-    this.goldText.position.set(166, 108);
     this.gold = run.gold;
     this.addChild(this.coin, this.goldText);
 
@@ -89,7 +87,22 @@ export class Hud extends Container {
     this.dial = new ClockDial(28, { labels: false });
     this.dial.position.set(466, 38);
     this.addChild(this.dayText, this.daySub, this.dial);
+    this.layout();
     this.refresh();
+  }
+
+  /** 왼쪽 앵커: 초상, 하트, 골드 / 가운데: 일차, 버튼(고정) / 띠: 화면 폭 전체 */
+  layout() {
+    layoutHud();
+    const x = V.left;
+    this.bar.clear()
+      .rect(x, 0, V.W, HUD.h - 8).fill({ color: 0x0f172a })
+      .rect(x, HUD.h - 8, V.W, 5).fill({ color: M.brass }) // 매트 놋쇠 띠 + 아래 그림자 1단
+      .rect(x, HUD.h - 3, V.W, 3).fill({ color: M.brassEdge });
+    this.cameo.position.set(HUD.me.x, HUD.me.y);
+    this.hearts.forEach((h, k) => h.position.set(x + 140 + k * 36, 58));
+    this.coin.position.set(x + 140, 108);
+    this.goldText.position.set(x + 166, 108);
   }
 
   setHelpEnabled(b) { this.helpBtn.enabled = b; this.helpBtn.alpha = b ? 1 : 0.35; this.helpBtn.cursor = b ? 'pointer' : 'default'; }

@@ -3,7 +3,7 @@ import { Container, Graphics } from 'pixi.js';
 import { format } from '../core/bignum.js';
 import { sfx } from '../core/sfx.js';
 import { C } from './theme.js';
-import { slotPos, LAYOUT } from './BoardView.js';
+import { slotPos, LAYOUT } from './layout.js';
 import { CH } from './CardView.js';
 import { tween, tweenTo, wait, waitReal, tweenConfig, ease } from './tween.js';
 
@@ -11,7 +11,7 @@ import { tween, tweenTo, wait, waitReal, tweenConfig, ease } from './tween.js';
 export class SecondHand extends Container {
   constructor() {
     super();
-    this.position.set(540, LAYOUT.lineY);
+    this.layout();
     this.needle = new Container();
     const n = new Graphics()
       .poly([-3, 0, 0, -100, 3, 0]).fill({ color: C.goldLight, alpha: 0.9 })
@@ -32,6 +32,8 @@ export class SecondHand extends Container {
     this.addChild(face, this.needle, cap);
     this.angle0 = 0;
   }
+
+  layout() { this.position.set(540, LAYOUT.lineY); }
 
   /** 대상 위치(스테이지 좌표)를 가리키도록 회전 */
   async point(p, ms = 220) {

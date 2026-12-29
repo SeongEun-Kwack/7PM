@@ -58,15 +58,15 @@ function woodGrain(ctx, x, y, w, h, base, { plank = 96, seed = 7, vertical = fal
 
 /**
  * 보드 전체: 놋쇠 테 + 적(자주)/나(청록) 나무 쟁반 + 중앙 놋쇠 띠. 스테이지 좌표 그대로 그린 한 장.
- * @param {{enemy:number[], player:number[]}} zone 쟁반 세로 범위
- * @returns {{tex: Texture, x: number, y: number}}
+ * 화면 크기가 바뀔 때마다 새로 그리므로 캐시하지 않는다. 쓰던 쪽이 tex.destroy(true) 로 지운다.
+ * @param {{enemy:number[], player:number[]}} zone 쟁반 세로 범위 @param {number} width 가로
+ * @returns {{tex: Texture, y: number}}
  */
-export function boardTexture(zone) {
-  const key = `board:${zone.enemy}:${zone.player}`;
-  const X0 = 12, X1 = 1068, RIM = 10, SH = 8;
+export function boardTexture(zone, width) {
+  const X0 = 12, X1 = width - 12, RIM = 10, SH = 8;
   const top = zone.enemy[0] - RIM, bot = zone.player[1] + RIM;
-  const tex = once(key, () => {
-    const [c, ctx] = canvas(1080, bot - top + SH);
+  const draw = () => {
+    const [c, ctx] = canvas(Math.ceil(width), Math.ceil(bot - top + SH));
     const oy = -top;
     // 그림자 1단
     rr(ctx, X0, top + oy + SH, X1 - X0, bot - top, 38); fill(ctx, 0x000000, 0.3);
@@ -93,8 +93,8 @@ export function boardTexture(zone) {
       ctx.restore();
     }
     return c;
-  });
-  return { tex, x: 0, y: top };
+  };
+  return { tex: Texture.from(draw()), y: top };
 }
 
 // ---- 카드 프레임 ------------------------------------------------------------
