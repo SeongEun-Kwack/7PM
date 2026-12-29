@@ -2,6 +2,7 @@
 import { Texture } from 'pixi.js';
 import * as Dummy from './DummyArt.js';
 import { PRINCESS_BY_ID } from '../data/princesses.js';
+import { NORMALIZE, cropRect } from './cardCrop.js';
 
 /** @type {Map<string, Texture>} */
 const cache = new Map();
@@ -71,24 +72,25 @@ function loadImage(url) {
   });
 }
 
-/**
- * 타원 카메오로 쓰이는 이미지의 표준 크기 (더미 아트와 같은 비율).
- * 어떤 비율·해상도의 파일이든(예: 1024 정사각) 로드 시 이 크기로 중앙 크롭 + 축소한다.
- * → 늘어나 찌그러지지 않고, 원본 해상도 그대로 GPU에 올라가지 않는다.
- */
-const NORMALIZE = { card: [450, 520], portrait: [512, 576] };
-
-/** 비율을 유지한 채 목표 크기를 꽉 채우도록(cover) 중앙 크롭 */
-function fitCover(img, [w, h]) {
-  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+/** 정해진 범위(cardCrop.js)를 표준 크기로 잘라 낸다. 이미 그 크기면(배포본) 그대로 쓴다 */
+function normalize(key, img) {
+  const size = NORMALIZE[key.split(':')[0]];
+  if (!size) return img;
+  const [w, h] = size, iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
   if (iw === w && ih === h) return img;
-  const s = Math.max(w / iw, h / ih);
-  const sw = w / s, sh = h / s;
+  const r = cropRect(key, iw, ih), k = w / r.w;
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const ctx = c.getContext('2d');
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, w, h);
+  const x0 = -r.x * k, y0 = -r.y * k, x1 = x0 + iw * k, y1 = y0 + ih * k;
+  ctx.drawImage(img, x0, y0, iw * k, ih * k);
+  // 그림 밖으로 나간 곳: 가장자리 한 줄을 늘여 채운다 (배경이 단색이라 이어져 보인다). 좌우를 먼저, 그다음 위아래
+  const L = Math.max(0, Math.ceil(x0) + 1), R = Math.min(w, Math.floor(x1) - 1), T = Math.max(0, Math.ceil(y0) + 1), B = Math.min(h, Math.floor(y1) - 1);
+  if (x0 > 0) ctx.drawImage(c, L, 0, 1, h, 0, 0, L, h);
+  if (x1 < w) ctx.drawImage(c, R - 1, 0, 1, h, R, 0, w - R, h);
+  if (y0 > 0) ctx.drawImage(c, 0, T, w, 1, 0, 0, w, T);
+  if (y1 < h) ctx.drawImage(c, 0, B - 1, w, 1, 0, B, w, h - B);
   return c;
 }
 
@@ -129,8 +131,7 @@ export async function loadAll(manifest, cards, onProgress) {
   await pool(fileKeys, 8, async ([key, rel]) => {
     const img = await loadImage(manifest.basePath + rel);
     if (img) {
-      const size = NORMALIZE[key.split(':')[0]];
-      cache.set(key, Texture.from(size ? fitCover(img, size) : img));
+      cache.set(key, Texture.from(normalize(key, img)));
       resolved.add(key); tick();
     } else failed.push(key);
   });
@@ -158,11 +159,12 @@ export function getOval(key) {
   let t = cache.get(ck);
   if (t) return t;
   const src = getTexture(key).source.resource;
-  const w = src.width, h = src.height;
+  const k = Math.min(1, 512 / src.width), w = Math.round(src.width * k), h = Math.round(src.height * k); // 카메오는 작게 쓰인다
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const ctx = c.getContext('2d');
   ctx.beginPath(); ctx.ellipse(w / 2, h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); ctx.clip();
+  ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(src, 0, 0, w, h);
   t = Texture.from(c);
   cache.set(ck, t);

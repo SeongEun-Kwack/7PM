@@ -22,6 +22,8 @@ import { HandView } from '../view/HandView.js';
 import { longPress } from '../view/press.js';
 import { CombatPlayer, SecondHand } from '../view/CombatPlayer.js';
 import { showInspect, showBanner, chooseCard, chooseOption, showShop, showClock, modal } from '../view/overlays.js';
+import { showVersus } from '../view/versus.js';
+import { showSpellFocus } from '../view/spellFocus.js';
 import { tween, tweenTo, tweenConfig, wait, ease } from '../view/tween.js';
 import { showTutorial, tutorialHidden, once } from '../view/Tutorial.js';
 import { Dialogue, breakLines } from '../view/SpeechBubble.js';
@@ -312,6 +314,7 @@ export class RunScene {
     const { income, event } = r.startDay();
     this.hud.refresh();
     this.hud.setGold(goldBefore, false);
+    if (r.rival.boss) void preloadBgm('boss'); // 상대가 정해지는 순간 바로 바뀌게 미리 받는다
     const boss = r.day === FINAL_DAY;
     // 일차 시계는 첫날과 대관식 날만. 다른 날은 도전자 시계(spinClock)가 일차를 함께 보여준다
     if (r.day === 1 || boss) await showClock(this.overlay, Math.min(r.day, FINAL_DAY), {
@@ -377,16 +380,27 @@ export class RunScene {
     await wait(150);
     const queen = rival.boss && !rival.mirror; // 보스를 대체한 미러전은 내 보석에 멈춘다
     await dial.spinToRival(queen ? -1 : rival.princessId, { laps: 1, ms: 800, onTick: () => sfx.tick() });
+    if (rival.boss) playBgm('boss', { fade: 0.3 }); // 매치된 순간부터 전투가 끝날 때까지 이어진다
     if (queen) sfx.bossBell(); else sfx.rival();
     t.text = queen ? '자정의 여왕' : rival.mirror ? `그림자 ${p.nameKo}` : p.nameKo;
     s.text = rival.boss ? '대관식 무도회' : rival.mirror ? '미러전' : p.title;
-    await wait(420);
+    await wait(rival.boss ? 700 : 300);
     await m.close();
+  }
+
+  /** 대전 화면: 두 공주의 큰 초상과 인사 대사 */
+  async versus(rival) {
+    const me = this.run.princess, foe = PRINCESS_BY_ID[rival.princessId];
+    const side = (p, who) => ({ id: p.id, title: p.title, name: p.nameKo, color: p.color, line: this.lineOf(who, 'intro') });
+    const enemy = side(foe, 'enemy');
+    if (rival.mirror) Object.assign(enemy, { title: '미러전', name: `그림자 ${foe.nameKo}`, tint: SHADOW_TINT });
+    await showVersus(this.overlay, { me: side(me, 'player'), foe: enemy });
   }
 
   async challenge() {
     const r = this.run, rival = r.rival;
     await this.spinClock(rival);
+    await this.versus(rival);
     this.setEnemyHeader(rival);
     const h = this.enemyHeader;
     h.x = 420; // 오른쪽 밖에서 들어온다
@@ -400,10 +414,6 @@ export class RunScene {
     await Promise.all(views.map((v, k) => wait(k * 70).then(() => this.board.dropIn(v))));
     for (const v of views) { sfx.flip(); v.flip(true, 220); await wait(90); }
     await wait(300);
-    // 인사: 적이 먼저, 잠시 뒤 내 공주가 답한다. 말풍선은 준비 단계와 함께 흘러간다
-    this.say('enemy', 'intro', 1100);
-    await wait(300);
-    this.say('player', 'intro', 1100);
   }
 
   /** 공주 대사 한 줄 (kind: intro/win/lose/bigHit/defect/lowHp) */
@@ -786,6 +796,7 @@ export class RunScene {
 
   async doPlay(v, ref) {
     const r = this.run;
+    const before = this.boardSnapshot(); // 주문 연출이 바뀐 값을 보여 줄 때 쓴다
     const res = r.play(v.card.uid, ref);
     if (!res) return;
     this.handView.enabled = false;
@@ -816,7 +827,7 @@ export class RunScene {
       v.destroy({ children: true });
       await this.levelUpFx(tv, res.slot, res.starUp);
     } else {
-      await this.castFx(v, def, res, target);
+      await this.castFx(v, def, res, target, before);
     }
     if (res.bonusGold) {
       this.fx.floatText(this.hud.goldPos().x + 60, 240, `+${res.bonusGold}`, { color: C.goldLight, size: 36 });
@@ -858,57 +869,63 @@ export class RunScene {
     this.run.chooseDiscover(id);
   }
 
-  async castFx(v, def, res, target) {
+  /** 내 보드 카드의 지금 값: uid → { def, level, stats, kw, at } */
+  boardSnapshot() {
+    const { A } = this.statMaps(), out = new Map();
+    for (const { s, row, i } of this.run.slots()) {
+      if (s) out.set(s.uid, { def: this.run.defs[s.defId], level: s.level, stats: A.get(s.uid), kw: { ...s.kw }, at: slotPos('player', row, i) });
+    }
+    return out;
+  }
+
+  /** 주문 확대 연출에 올릴 카드들. 건물이 강해지면 오라를 받는 옆 카드도 함께 보여 준다 */
+  focusItems(res, before) {
+    const r = this.run, after = this.boardSnapshot();
+    const uids = res.slot ? [res.slot.uid] : (res.targets ?? r.slots().filter((x) => x.s && r.defs[x.s.defId].type === 'unit')).map(({ row, i }) => r.board[row][i].uid);
+    if (res.slot && res.starUp !== undefined && r.defs[res.slot.defId].type === 'building') {
+      for (const [uid, a] of after) if (uid !== res.slot.uid && a.stats && ['atk', 'hp', 'loyalty', 'speed'].some((k) => a.stats[k] !== before.get(uid).stats[k])) uids.push(uid);
+    }
+    const pick = ({ level, stats, kw }) => ({ level, stats, kw });
+    return uids.map((uid) => ({ def: after.get(uid).def, from: pick(before.get(uid)), to: pick(after.get(uid)), at: after.get(uid).at }));
+  }
+
+  async castFx(v, def, res, target, before) {
+    const t = def.spell.type;
     sfx.cast();
     await tweenTo(v, { x: target.x, y: target.y, rotation: 0, 'scale.x': 0.7, 'scale.y': 0.7 }, 220, ease.inCubic);
     this.fx.burst(v.x, v.y, { n: 20, tex: 'spark', colors: [0x9fd4ff, C.goldLight, 0xffffff], speed: 360, g: 0, life: 0.7, scale: 0.6 });
     this.fx.ring(v.x, v.y, { color: 0x9fd4ff, r1: 200 });
     v.destroy({ children: true });
-    const tv = res.slot && res.ref ? this.board.viewAt('player', res.ref.row, res.ref.i) : null;
-    const t = def.spell.type;
-    if (t === 'gold' || t === 'invest') {
+    if (t === 'gold') {
       if (res.gold > 0) await this.fx.coins({ x: 540, y: LAYOUT.y.player.F + 79 }, this.hud.goldPos(), Math.min(8, res.gold), () => sfx.coin());
-      if (t === 'invest' && tv) {
-        await this.fx.coins(this.hud.goldPos(), tv, 6, () => sfx.coin());
-        this.refreshBoard();
-        this.fx.floatText(tv.x, tv.y - 120, `+${Math.round(res.pct)}%`, { color: C.goldLight, size: 48 });
-        await tv.pulse(0.18);
-      }
-    } else if (t === 'levelUp' && tv) {
-      await this.levelUpFx(tv, res.slot, res.starUp);
-    } else if (t === 'grant' && tv) {
-      this.refreshBoard();
-      sfx.buff();
-      this.fx.burst(tv.x, tv.y + 60, { n: 16, tex: 'spark', colors: [0x9fd4ff, 0xffffff], speed: 160, g: -300, life: 0.9, scale: 0.5, jitter: 140 });
-      await tv.pulse(0.15);
-    } else if ((t === 'buffFront' || t === 'buffSpeed') && res.targets) {
-      this.refreshBoard();
-      const rose = t === 'buffFront', col = rose ? 0xff9ac8 : 0xbff0d8;
-      sfx.buff();
-      for (const q of res.targets) {
-        const o = this.board.viewAt('player', q.row, q.i);
-        if (!o) continue;
-        this.fx.burst(o.x, o.y + 40, { n: 14, tex: rose ? 'star' : 'spark', colors: [col, 0xffffff], speed: 220, g: rose ? 120 : -80, life: 0.9, scale: 0.5, jitter: 120 });
-        this.fx.ring(o.x, o.y, { color: col, r1: 150 });
-        this.fx.floatText(o.x, o.y - 120, rose ? `ATK +${res.amount}` : `SPD +${res.amount}`, { color: col, stroke: 0x2a0a20, size: 42 });
-        o.pulse(0.12);
-        o.popStat(rose ? 'atk' : 'speed');
-        await wait(90);
-      }
-      await wait(350);
-    } else if (t === 'rewind') {
+      return;
+    }
+    if (t === 'rewind') {
       sfx.rewind();
       this.fx.ring(target.x, target.y, { color: 0xbcc2f2, r0: 260, r1: 20, ms: 500 }); // 되감기: 안쪽으로 모이는 고리
       await wait(250);
-    } else if (t === 'sacrificeBuff' && res.removed) {
-      const p = target;
-      this.fx.burst(p.x, p.y, { n: 30, tex: 'shard', colors: [0x9a2a4a, C.ivory, 0x3a0a1a], speed: 520, g: 1000, life: 1.0, scale: 1.0 });
-      sfx.death();
-      this.fx.shake(14);
-      this.refreshBoard();
-      for (const o of this.board.views.player.values()) { this.fx.ring(o.x, o.y, { color: 0xff5070, r1: 150 }); o.pulse(0.12); }
-      await wait(300);
+      return;
     }
+    // 대상이 있는 주문: 대상 카드가 커지고 바뀐 값이 오른다
+    if (t === 'invest' && res.gold < 0) {
+      this.hud.setGold(this.run.gold);
+      await this.fx.coins(this.hud.goldPos(), target, 6, () => sfx.coin());
+    }
+    const gone = res.removed && before.get(res.removed.uid);
+    const note = t === 'copy' ? '사본 1장을 손패로' : t === 'invest' ? `공격, 체력 +${format(Math.round(res.pct))}%` : '';
+    this.setRitual(true); // 누르면 빨리 넘어간다
+    await showSpellFocus(this.overlay, {
+      title: def.nameKo, note,
+      doomed: gone ? { def: gone.def, from: gone, at: gone.at } : null,
+      items: this.focusItems(res, before),
+      onApply: () => this.refreshBoard(),
+    });
+    this.setRitual(false);
+    const tv = res.ref && res.slot ? this.board.viewAt('player', res.ref.row, res.ref.i) : null;
+    if (t === 'levelUp') {
+      this.hintOnce('match', '레벨업! 3레벨마다 ★ 진화 + 선물 카드');
+      if (res.starUp && tv) await this.starFx(tv, res.slot);
+    } else this.fx.shake(5);
   }
 
   // ---- 전투 -----------------------------------------------------------------------
