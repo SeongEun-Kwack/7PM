@@ -43,10 +43,10 @@ PR과 main 푸시마다 GitHub Actions(`.github/workflows/ci.yml`)가 위 네 �
 |---|---|
 | `src/logic` | `run`(런 상태) · `combat`(전투) · `stats`(스탯·오라) · `enemy`(적 생성, `TUNE`) |
 | `src/data` | 카드 49장, 공주, 키워드 16종, 이벤트, 대사 |
-| `src/view` | `CardView` `press`(길게 누르기) `BoardView` `HandView` `Hud` `CombatPlayer` `ClockDial` `overlays` `Tutorial` `SpeechBubble` `fx` `ui` `layout`(반응형 앵커) `matteArt`(프레임·보석·쟁반을 코드로 그림) `theme` `tween` |
+| `src/view` | `CardView` `press`(길게 누르기) `BoardView` `HandView` `Hud` `CombatPlayer` `ClockDial` `overlays` `versus`(매치 연출) `spellFocus`(주문 연출) `Tutorial` `SpeechBubble` `fx` `ui` `layout`(반응형 앵커) `matteArt`(프레임·보석·쟁반을 코드로 그림) `theme` `tween` |
 | `src/core` | `SceneManager` `rng` `bignum`(`format`) `record`(최고 기록) `heartRule`(시험 규칙) `sfx`(효과음) `bgm`(배경음악) `adSlot`(상단 광고 칸) |
 | `src/scenes` | Boot, Title, Run(메인 루프, 약 1000줄), End |
-| `src/assets` | `AssetLoader`(manifest의 `present` 목록만 로드) · `DummyArt`(없는 이미지를 코드로 생성) |
+| `src/assets` | `AssetLoader`(manifest의 `present` 목록만 로드) · `DummyArt`(없는 이미지를 코드로 생성) · `cardCrop`(카드별 자르는 범위. 그림을 바꾸면 `node scripts/measure-card-crop.mjs`) |
 | `assets/` | 게임이 쓰는 이미지, 폰트, 배경음악(`audio/`, 반복 구간은 `tracks.json`) |
 | `design/` | 디자인 원본과 쓰지 않는 UI 이미지. 게임은 읽지 않는다 (테스트가 `icons/kw_*.svg`만 확인) |
 | `tests/` | 단위 테스트, `fuzz.mjs`(로직 퍼징), `browser/monkey.mjs`(브라우저 퍼징) |

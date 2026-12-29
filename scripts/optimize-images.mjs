@@ -3,9 +3,8 @@
 import { existsSync } from 'node:fs';
 import { readFile, writeFile, readdir, unlink, rmdir, realpath } from 'node:fs/promises';
 import { join, posix } from 'node:path';
+import { NORMALIZE, cropRect } from '../src/assets/cardCrop.js';
 
-// src/assets/AssetLoader.js 의 NORMALIZE 와 같은 값
-const NORMALIZE = { card: [450, 520], portrait: [512, 576] };
 const SMALL = 256; // 긴 변이 이 이하면 무손실
 const CONCURRENCY = 4;
 
@@ -68,8 +67,13 @@ async function convert(rel, { out, size, keys }) {
   let img = sharp(input);
   // 원본이 목표보다 작으면 확대하지 않고 그대로 둔다
   if (size && width >= size[0] && height >= size[1]) {
+    // 게임 로더와 같은 범위. 그림 밖으로 나간 곳은 가장자리 색으로 채운다
+    const r = cropRect(keys[0], width, height), over = (v) => Math.max(0, Math.ceil(v));
+    const pad = { left: over(-r.x), top: over(-r.y), right: over(r.x + r.w - width), bottom: over(r.y + r.h - height) };
+    const wide = await img.extend({ ...pad, extendWith: 'copy' }).toBuffer();
+    img = sharp(wide).extract({ left: Math.floor(r.x + pad.left), top: Math.floor(r.y + pad.top), width: Math.floor(r.w), height: Math.floor(r.h) });
     [width, height] = size;
-    img = img.resize(width, height, { fit: 'cover', position: 'centre' });
+    img = img.resize(width, height, { fit: 'fill' });
   }
   const options = Math.max(width, height) <= SMALL
     ? { lossless: true, effort: 6 }

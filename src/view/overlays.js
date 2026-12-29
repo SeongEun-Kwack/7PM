@@ -4,14 +4,15 @@ import { sfx } from '../core/sfx.js';
 import { format } from '../core/bignum.js';
 import { KEYWORDS, TYPE_KO } from '../data/keywords.js';
 import { PRINCESS_BY_ID } from '../data/princesses.js';
-import { buildingText, isTurret } from '../logic/stats.js';
+import { auraText, isTurret, mult } from '../logic/stats.js';
 import { actionCount, RULES } from '../logic/combat.js';
 import { C } from './theme.js';
-import { makeText, makePanel, makeButton, makeRibbon, makeRerollButton, icon, darkPlate, toast } from './ui.js';
+import { makeText, makePanel, makeButton, makeRibbon, makeRerollButton, icon, drawIcon, darkPlate, flatSlab, fitText, toast } from './ui.js';
 import { CardView } from './CardView.js';
 import { longPress } from './press.js';
 import { ClockDial } from './ClockDial.js';
-import { getEmblem } from '../assets/AssetLoader.js';
+import { gemTexture } from './matteArt.js';
+import { getEmblem, getIcon } from '../assets/AssetLoader.js';
 import { tween, tweenTo, wait, ease } from './tween.js';
 import { COVER, LAYOUT, overlayY } from './layout.js';
 
@@ -69,63 +70,129 @@ function addPeek(m) {
   for (const ev of ['pointerup', 'pointerupoutside', 'pointercancel']) m.bg.on(ev, end);
 }
 
-/** 카드 상세 보기 (길게 누르기) */
+const INFO_W = 920;
+
+/** 둥근 이름표 한 줄 (공주, 종류, 레벨). 가운데 정렬 */
+function chipRow(chips) {
+  const c = new Container(), gap = 14;
+  const made = chips.map(([text, color]) => {
+    const t = makeText(text, { size: 27, fill: 0xffffff }), w = t.width + 48, k = new Container();
+    k.addChild(flatSlab(w, 52, { color, r: 26, shadow: 0 }), t);
+    return { k, w };
+  });
+  let x = -(made.reduce((n, { w }) => n + w + gap, -gap)) / 2;
+  for (const { k, w } of made) { k.x = x + w / 2; x += w + gap; c.addChild(k); }
+  return c;
+}
+
+/** 수치판: 짙은 남색 바탕에 보석, 이름, 큰 숫자. 위쪽 끝이 y 0 */
+function statPlate(cells, note) {
+  const c = new Container(), h = note ? 176 : 138, cw = (INFO_W - 40) / cells.length;
+  const bg = darkPlate(INFO_W, h, 30, 0.95);
+  bg.y = h / 2;
+  c.addChild(bg);
+  cells.forEach(({ gem, name, value }, i) => {
+    const x = -INFO_W / 2 + 20 + cw * (i + 0.5);
+    const n = makeText(name, { size: 25, fill: C.cream });
+    const v = makeText(value, { size: 48, fill: gem ? 0xffffff : C.goldLight });
+    fitText(v, cw - (gem ? 62 : 16));
+    n.position.set(x, 32); v.position.set(x + (gem ? 22 : 0), 86);
+    c.addChild(n, v);
+    if (gem) { const g = new Sprite(gemTexture(gem)); g.anchor.set(0.5); g.width = g.height = 40; g.position.set(v.x - v.width / 2 - 28, 86); c.addChild(g); }
+    if (i) c.addChild(new Graphics().rect(x - cw / 2 - 1, 24, 2, 90).fill({ color: 0xffffff, alpha: 0.12 }));
+  });
+  if (note) { const t = makeText(note, { size: 23, fill: C.cream }); fitText(t, INFO_W - 60); t.position.set(0, 146); c.addChild(t); }
+  return { c, h };
+}
+
+/** 효과판: 밝은 바탕에 아이콘 + 이름 + 풀이. 위쪽 끝이 y 0 */
+function effectPlate(rows) {
+  const box = new Container();
+  let y = 30;
+  rows.forEach(({ iconName, name, desc }, i) => {
+    if (i) { box.addChild(new Graphics().rect(-INFO_W / 2 + 36, y - 13, INFO_W - 72, 2).fill({ color: C.ink, alpha: 0.12 })); y += 12; }
+    let ic;
+    if (iconName) { ic = new Sprite(getIcon(iconName)); ic.anchor.set(0.5); ic.width = ic.height = 76; }
+    else ic = new Container({ children: [new Graphics().circle(0, 0, 36).fill({ color: 0x3f63c9 }), drawIcon(new Graphics(), 'star', 42, C.goldLight)] });
+    const n = makeText(name, { size: 36, fill: C.wine, anchor: [0, 0] });
+    const d = makeText(desc, { size: 29, fill: 0x5b6880, anchor: [0, 0], align: 'left', wrap: INFO_W - 200, lineHeight: 39 });
+    const x = -INFO_W / 2 + 136, h = 48 + d.height;
+    n.position.set(x, y); d.position.set(x, y + 48); ic.position.set(-INFO_W / 2 + 76, y + h / 2);
+    box.addChild(ic, n, d);
+    y += h + 26;
+  });
+  const h = y + 4, c = new Container(), bg = makePanel(INFO_W, h);
+  bg.y = h / 2;
+  c.addChild(bg, box);
+  return { c, h };
+}
+
+/** 대사: 판 없이 장식선 사이의 따옴표 글. 위쪽 끝이 y 0 */
+function flavorLine(text, color) {
+  const c = new Container();
+  const t = makeText(`“${text}”`, { size: 34, fill: color, wrap: 820, lineHeight: 46 });
+  const h = t.height + 64;
+  t.y = h / 2;
+  const g = new Graphics();
+  for (const y of [8, h - 8]) {
+    g.rect(-250, y - 1, 220, 2).rect(30, y - 1, 220, 2).fill({ color, alpha: 0.45 });
+    g.poly([-9, y, 0, y - 9, 9, y, 0, y + 9]).fill({ color, alpha: 0.8 });
+  }
+  c.addChild(g, t);
+  return { c, h };
+}
+
+/** 카드 상세 보기 (길게 누르기). 수치는 남색 판, 효과는 밝은 판, 대사는 판 없이 따옴표로 나눈다 */
 export function showInspect(layer, model) {
-  const m = modal(layer, { tapClose: true });
+  const m = modal(layer, { tapClose: true, dim: 0.88 });
   m.eventMode = 'static';
   m.on('pointertap', () => { sfx.close(); m.close(); });
-  const def = model.def;
+  const def = model.def, level = model.level ?? 1, pr = PRINCESS_BY_ID[def.princess];
   const v = new CardView({ ...model });
-  v.position.set(540, 590);
+  v.position.set(540, 500);
   m.addChild(v);
   tween(260, (_t, e) => v.scale.set(1 + 0.9 * e), ease.outBack);
 
-  const lines = [];
-  const pr = PRINCESS_BY_ID[def.princess];
-  lines.push(`${pr.title}, ${TYPE_KO[def.type]}${model.level > 1 ? `, 레벨 ${format(model.level)}` : ''}`);
-  const st = model.stats ?? def.stats;
-  if (def.type === 'unit') lines.push(`체력 ${format(st.hp)}   공격 ${format(st.atk)}   충성 ${format(st.loyalty)}   속도 ${format(st.speed)}`);
-  if (isTurret(def)) lines.push(`체력 ${format(st.hp)}   공격 ${format(st.atk)}   속도 ${format(st.speed)}`);
+  const st = model.stats ?? def.stats, kw = model.stats?.kw ?? { ...def.kw, ...(model.kw ?? {}) };
+  const parts = [];
+  // 1) 수치
   if (def.type === 'unit' || isTurret(def)) {
-    const n = actionCount({ speed: st.speed, kw: st.kw ?? { ...def.kw, ...(model.kw ?? {}) } });
+    const n = actionCount({ speed: st.speed, kw });
     const over = n > RULES.maxActions ? `, 최대 ${RULES.maxActions}회, 초과분은 피해 ×${+(n / RULES.maxActions).toFixed(2)}` : '';
-    lines.push(`공격 횟수 ×${format(n)} (속도 ${format(st.speed)}, ${RULES.speedPerAction}마다 +1${st.kw?.haste || def.kw?.haste ? ', 신속 +1' : ''})${over}`);
+    const cells = [{ gem: 'atk', name: '공격', value: format(st.atk) }, { gem: 'spd', name: '속도', value: format(st.speed) }];
+    if (def.type === 'unit') cells.push({ gem: 'loy', name: '충성도', value: format(st.loyalty) });
+    cells.push({ gem: 'hp', name: '체력', value: format(st.hp) }, { name: '공격 횟수', value: `×${format(n)}` });
+    parts.push(statPlate(cells, `공격 횟수: 속도 ${RULES.speedPerAction}마다 +1${kw.haste ? ', 신속 +1' : ''}${over}`));
   }
-  if (def.type === 'building') lines.push(buildingText(def, model.level ?? 1));
-  if (def.type === 'spell') lines.push(def.text);
-  if (def.type !== 'spell') lines.push(`“${def.text}”`);
-  const txt = makeText(lines.join('\n'), { size: 30, fill: C.ink, wrap: 800, lineHeight: 46 });
-  if (txt.height > 400) txt.scale.set(400 / txt.height);
-  const top = 906, ph = Math.max(180, txt.height + 70);
-  const panel = makePanel(920, ph);
-  panel.position.set(540, top + ph / 2);
-  txt.position.set(540, top + ph / 2);
-  m.addChild(panel, txt);
-  let bottom = top + ph;
+  // 2) 효과
+  const rows = [], kwRow = (k, val, give = '') => ({ iconName: `kw_${k}`, name: `${give}${KEYWORDS[k].ko}${KEYWORDS[k].val ? ` ${format(val)}` : ''}`, desc: KEYWORDS[k].desc.replace('X', format(val)) });
+  if (def.type === 'spell') {
+    rows.push({ name: '주문 효과', desc: def.text });
+    for (const [k, x] of Object.entries(def.spell.kw ?? {})) if (KEYWORDS[k]) rows.push(kwRow(k, x));
+  } else {
+    const aura = auraText(def, level), x = def.type === 'building' && !model.stats ? mult(level) : 1; // 전투 스탯이 있으면 배율이 이미 들어 있다
+    if (aura) rows.push({ name: '오라', desc: aura });
+    for (const [k, a] of Object.entries(def.aura?.grant ?? {})) if (KEYWORDS[k]) rows.push(kwRow(k, a * mult(level), '부여: '));
+    for (const [k, a] of Object.entries(kw)) if (KEYWORDS[k]) rows.push(kwRow(k, a * x));
+  }
+  if (rows.length) parts.push(effectPlate(rows));
+  // 3) 대사
+  if (def.type !== 'spell') parts.push(flavorLine(def.text, pr.color));
 
-  // 키워드 설명: 확대 카드 아래에 이름 + 한 줄 설명
-  const kw = model.stats?.kw ?? { ...def.kw, ...(model.kw ?? {}) };
-  const ks = Object.entries(kw).filter(([k]) => KEYWORDS[k]);
-  if (ks.length) {
-    const box = new Container();
-    let y = 0;
-    for (const [k, val] of ks) {
-      const K = KEYWORDS[k];
-      const n = makeText(`${K.ko}${K.val ? ' ' + format(val) : ''}`, { size: 32, bold: true, fill: C.wine, anchor: [0, 0] });
-      const d = makeText(K.desc.replace('X', format(val)), { size: 28, fill: C.ink, anchor: [0, 0], align: 'left', wrap: 800, lineHeight: 38 });
-      n.position.set(0, y); d.position.set(0, y + 40);
-      box.addChild(n, d);
-      y += 40 + d.height + 18;
-    }
-    const kh = y + 52;
-    const kp = makePanel(920, kh);
-    kp.position.set(540, bottom + 24 + kh / 2);
-    box.position.set(540 - 385, bottom + 24 + 34);
-    m.addChild(kp, box);
-    bottom += 24 + kh;
-  }
+  const info = new Container();
+  const chips = [[pr.title, pr.deep], [TYPE_KO[def.type], 0x46587f]];
+  if (level > 1) chips.push([`레벨 ${format(level)}`, 0x8a6414]);
+  const head = chipRow(chips);
+  head.y = 26;
+  info.addChild(head);
+  let y = 76;
+  for (const { c, h } of parts) { c.y = y; info.addChild(c); y += h + 24; }
+  const k = Math.min(1, (1800 - 806) / y); // 키워드가 아주 많으면 줄인다
+  info.scale.set(k);
+  info.position.set(540, 806);
+  m.addChild(info);
   const hint = makeText('화면을 누르면 닫혀요', { size: 26, fill: C.cream });
-  hint.position.set(540, Math.min(1880, bottom + 40));
+  hint.position.set(540, 806 + y * k + 26);
   hint.alpha = 0.7;
   m.addChild(hint);
   return m;
