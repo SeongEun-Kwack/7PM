@@ -27,6 +27,7 @@ import { Dialogue, breakLines } from '../view/SpeechBubble.js';
 import { pickLine } from '../data/lines.js';
 
 const DISCARD = LAYOUT.discard, DECK = LAYOUT.deck; // 화면 크기가 바뀌면 값이 바뀌는 같은 객체
+const SHADOW_TINT = 0x8a7fb5; // 그림자 공주: 내 공주 초상을 어둡게 물들인다
 let battleSpeed = 1; // 전투 배속 (세션 동안 유지)
 
 export class RunScene {
@@ -147,8 +148,9 @@ export class RunScene {
     h.removeChildren().forEach((o) => o.destroy({ children: true }));
     const cam = makeCameo(`portrait:${p.id}`, 40, rival.boss ? C.goldLight : C.gold);
     cam.position.set(HUD.foe.x, HUD.foe.y);
+    if (rival.mirror) cam.tint = SHADOW_TINT;
     const { right, w } = HUD.foeText;
-    const name = makeText(`${p.title} ${p.nameKo}`, { size: 30, fill: rival.boss ? C.goldLight : C.rose, anchor: [1, 0.5] });
+    const name = makeText(rival.mirror ? `그림자 ${p.nameKo}` : `${p.title} ${p.nameKo}`, { size: 30, fill: rival.boss ? C.goldLight : C.rose, anchor: [1, 0.5] });
     name.position.set(right, 52);
     fitText(name, w);
     // 패시브: 한 줄에 안 들어가면 가운데 가까운 공백에서 두 줄
@@ -357,10 +359,11 @@ export class RunScene {
     s.position.set(540, 1290);
     m.addChild(dial, t, s);
     await wait(150);
-    await dial.spinToRival(rival.boss ? -1 : rival.princessId, { laps: 1, ms: 800, onTick: () => sfx.tick() });
+    const queen = rival.boss && !rival.mirror; // 보스를 대체한 미러전은 내 보석에 멈춘다
+    await dial.spinToRival(queen ? -1 : rival.princessId, { laps: 1, ms: 800, onTick: () => sfx.tick() });
     sfx.chime();
-    t.text = rival.boss ? '자정의 여왕' : p.nameKo;
-    s.text = rival.boss ? '대관식 무도회' : p.title;
+    t.text = queen ? '자정의 여왕' : rival.mirror ? `그림자 ${p.nameKo}` : p.nameKo;
+    s.text = rival.boss ? '대관식 무도회' : rival.mirror ? '미러전' : p.title;
     await wait(420);
     await m.close();
   }
