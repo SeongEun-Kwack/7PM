@@ -4,6 +4,6 @@
     <string name="title_activity_main">7 Princess Match</string>
     <string name="package_name">com.wack2.sevenprincessmatch</string>
     <string name="custom_url_scheme">com.wack2.sevenprincessmatch</string>
-    <!-- 구글 공식 테스트 앱 ID. 출시 전에 AdMob 콘솔의 앱 ID 로 바꾼다 -->
-    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
+    <!-- AdMob 앱 ID -->
+    <string name="admob_app_id">ca-app-pub-2114928334330014~3043073952</string>
 </resources>

@@ -6,7 +6,22 @@ apply plugin: 'com.android.application'
 def appVersion = new JsonSlurper().parse(file('../../package.json')).version
 def (major, minor, patch) = appVersion.tokenize('.')*.toInteger()
 
+// 업로드 키: android/keystore.properties (저장소에 넣지 않는다). 없으면 서명하지 않은 릴리스가 나온다
+def keyFile = rootProject.file('keystore.properties')
+def key = new Properties()
+if (keyFile.exists()) keyFile.withInputStream { key.load(it) }
+
 android {
+    signingConfigs {
+        upload {
+            if (keyFile.exists()) {
+                storeFile rootProject.file(key.storeFile)
+                storePassword key.storePassword
+                keyAlias key.keyAlias
+                keyPassword key.keyPassword
+            }
+        }
+    }
     namespace = "com.wack2.sevenprincessmatch"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
@@ -24,6 +39,7 @@ android {
     }
     buildTypes {
         release {
+            if (keyFile.exists()) signingConfig = signingConfigs.upload
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

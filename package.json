@@ -11,6 +11,7 @@
     "smoke": "node tests/browser/monkey.mjs --sec 60",
     "app:sync": "bash scripts/build-web.sh --app && cap sync android",
     "app:apk": "npm run app:sync && cd android && ./gradlew assembleDebug",
+    "app:aab": "npm run app:sync && cd android && ./gradlew bundleRelease",
     "app:icons": "node scripts/app-icons.mjs"
   },
   "devDependencies": {

@@ -2,8 +2,8 @@
 // 네이티브 배너를 상단 광고 칸(adSlot, #ad-top) 위에 겹친다. 광고가 없거나 실패하면 칸의 문양이 그대로 보인다.
 // 안전 영역(노치)만큼 내리는 일은 플러그인이 한다. 부트 뒤로는 플레이 중을 포함해 모든 화면에서 계속 보인다.
 
-/** 배너 광고 단위 ID. 지금은 구글 공식 테스트 ID. 앱 ID 는 android/app/src/main/res/values/strings.xml */
-export const BANNER_ID = 'ca-app-pub-3940256099942544/6300978111';
+/** 배너 광고 단위 ID. 디버그 빌드는 플러그인이 테스트 광고로 바꾼다. 앱 ID 는 android/app/src/main/res/values/strings.xml */
+export const BANNER_ID = 'ca-app-pub-2114928334330014/5477665607';
 /**
  * 대상 연령이 7세 이상이라 이용자 모두를 아동으로 취급한다 (Google Play 가족 정책).
  * 전체 이용가 광고만, 맞춤 광고 없이. 이 값을 풀면 나이를 묻는 화면이 필요하다
