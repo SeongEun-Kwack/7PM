@@ -97,14 +97,14 @@ function page1(pg, { cards }) {
   const s = def.stats;
   const stats = { hp: s.hp * 8, atk: s.atk * 8, loyalty: s.loyalty, speed: s.speed * 2, kw: def.kw };
   // 왼쪽: 게임에서 보는 카드 (능력치 없음) → 길게 누르기 → 오른쪽: 상세 화면 일부
-  const cx = 250, cy = 505, sc = 1.25;
+  const cx = 235, cy = 505, sc = 1.25;
   place(pg, new CardView({ def, level: 4, stats }, { gems: false }), cx, cy, sc);
   const g = new Graphics();
   pg.addChild(g);
-  const win = { x: 520, y: 305, w: 470, h: 445 };
+  const win = { x: 540, y: 305, w: 450, h: 445 };
   g.roundRect(win.x, win.y, win.w, win.h, 28).fill({ color: DUO.bg }).stroke({ color: C.goldDark, width: 4 });
   arrow(g, cx + 100 * sc + 8, cy, win.x - 8, cy, C.goldDark, 6);
-  place(pg, chip('길게 누르기', 150, 48, C.wine, 25, C.goldLight), 447, cy - 48);
+  place(pg, chip('길게 누르기', 150, 48, C.wine, 25, C.goldLight), 450, cy - 48);
 
   const wx = win.x + win.w / 2;
   place(pg, new CardView({ def, level: 4, stats }), wx, 450, 0.8);
@@ -118,7 +118,7 @@ function page1(pg, { cards }) {
   pg.addChild(info);
 
   const cap = T('카드를 길게 누르면\n능력치를 확인할 수 있어요', { size: 28, bold: true, fill: C.wine, lineHeight: 38 });
-  cap.position.set(cx + 10, 716);
+  cap.position.set(cx + 10, 742);
   pg.addChild(cap);
 
   // 능력치 4종 설명: 상세 화면의 보석과 같은 그림
@@ -129,7 +129,7 @@ function page1(pg, { cards }) {
     ['loyalty', '충성도 LOY', '0이 되면 변절', 0xb04079],
   ];
   legend.forEach(([key, name, desc, color], k) => {
-    const x = k % 2 ? 580 : 90, y = k < 2 ? 772 : 838;
+    const x = k % 2 ? 580 : 90, y = k < 2 ? 806 : 886;
     const gem = new Sprite(gemTexture(MEDALS[key].gem));
     gem.anchor.set(0.5); gem.width = gem.height = 50;
     gem.position.set(x + 25, y + 26); pg.addChild(gem);
@@ -137,12 +137,12 @@ function page1(pg, { cards }) {
     pg.addChild(TL(desc, x + 62, y + 30, { size: 21, wrap: 390, lineHeight: 26 }));
   });
   const note = T('★ 3레벨마다 별 1개, 스탯 2배.  Lv는 같은 카드를 겹치면 +1', { size: 24, bold: true, fill: C.goldDark });
-  note.position.set(540, 916);
+  note.position.set(540, 978);
   pg.addChild(note);
 
   // 카드 타입 3종
   const head = T('카드 종류', { size: 34, bold: true, fill: C.wine });
-  head.position.set(540, 968);
+  head.position.set(540, 1048);
   pg.addChild(head);
   const princess = def.princess;
   const kinds = [
@@ -153,11 +153,11 @@ function page1(pg, { cards }) {
   kinds.forEach(([type, desc], k) => {
     const d = cards.find((c) => c.type === type && c.princess === princess) ?? cards.find((c) => c.type === type);
     const x = 230 + k * 310;
-    place(pg, new CardView({ def: d, level: 1 }, { gems: false }), x, 1105, 0.72);
+    place(pg, new CardView({ def: d, level: 1 }, { gems: false }), x, 1185, 0.72);
     const n = T(NAME[type], { size: 32, bold: true, fill: C.wine });
-    n.position.set(x, 1245);
+    n.position.set(x, 1325);
     const t = T(desc, { size: 25, wrap: 270, lineHeight: 33 });
-    t.anchor.set(0.5, 0); t.position.set(x, 1278);
+    t.anchor.set(0.5, 0); t.position.set(x, 1358);
     pg.addChild(n, t);
   });
 }
@@ -404,7 +404,7 @@ export function showTutorial(layer, { cards } = {}) {
     const lab = makeText('다시 보지 않기', { size: 32, bold: true, fill: C.ivory });
     box.position.set(-110, 0); mark.position.set(-110, 0); lab.position.set(30, 0);
     chk.addChild(box, mark, lab);
-    chk.position.set(PX, PY + PH / 2 + 80);
+    chk.position.set(PX, PY + PH / 2 + 62);
     chk.eventMode = 'static'; chk.cursor = 'pointer';
     chk.hitArea = { contains: (x, y) => Math.abs(x) < 170 && Math.abs(y) < 45 };
     const sync = () => { mark.visible = tutorialHidden(); };
