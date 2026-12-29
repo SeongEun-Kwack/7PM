@@ -85,7 +85,7 @@
 
 ## 링크
 
-- 현재 게임: https://claude.ai/artifact/JX988NxZZHJgscE7xqhZSG (v0.7.3)
+- 현재 게임: https://claude.ai/artifact/JX988NxZZHJgscE7xqhZSG
 - 콘셉트 시안: https://claude.ai/artifact/Gr4PYohTNqA2QMCxCbyASL
 
 둘 다 사용자 본인만 열 수 있다.

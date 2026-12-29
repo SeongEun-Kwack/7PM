@@ -67,6 +67,33 @@ const startMidRun = () => page.evaluate(async ([day, princess, seed]) => {
   void __game.scenes.go('run', { run });
 }, [pick(rng, [1, 2, 4, 8, 12, 13, 13, 17]), pick(rng, ['wealth', 'honor', 'beauty', 'holiness', 'wisdom', 'wickedness', 'freedom']), Math.floor(rng() * 1e6)]);
 
+/** 보드 누르기: 운명 뒤바꾸기로 내 카드와 적 카드를 차례로 눌러 끝까지 된다 (v0.8.0에서 장면 전체가 입력을 가로챈 적이 있다) */
+const checkBoardTap = async () => {
+  await page.evaluate(async () => {
+    const { Run } = await import(new URL('src/logic/run.js', location.href).href);
+    const cards = __game.scenes.current.mgr.data.cards, run = new Run({ princessId: 'honor', cards, seed: 7 });
+    const unit = cards.find((c) => c.type === 'unit').id;
+    run.hand.push(run.newCard(cards.find((c) => c.spell?.type === 'swap').id));
+    run.board.F[0] = { uid: run.uid(), defId: unit, level: 4, buffAtk: 0, buffHp: 0, kw: {} };
+    localStorage.setItem('spm.tutorialHide', '1');
+    void __game.scenes.go('run', { run });
+  });
+  await page.waitForFunction(() => __game.scenes.current.phase === 'prep', null, { timeout: 60000 });
+  await page.evaluate(() => { const c = __game.scenes.current; c.startSwap(c.handView.cards.find((v) => c.run.def(v.card).spell?.type === 'swap')); });
+  const press = async (side) => {
+    const p = await page.evaluate((sd) => {
+      const c = __game.scenes.current, at = sd === 'player' ? { row: 'F', i: 0 } : c.swapState.pairs.find((q) => q.own.row === 'F' && q.own.i === 0).foe;
+      const g = c.board.viewAt(sd, at.row, at.i).getGlobalPosition(), b = __game.app.canvas.getBoundingClientRect();
+      return [b.x + g.x, b.y + g.y];
+    }, side);
+    await page.mouse.click(...p); await page.waitForTimeout(300);
+  };
+  await press('player');
+  if (await page.evaluate(() => !__game.scenes.current.swapState?.own)) return report('보드 누르기', '내 카드를 눌러도 선택되지 않음');
+  await press('enemy');
+  await page.waitForFunction(() => __game.scenes.current.phase !== 'swap', null, { timeout: 20000 }).catch(() => report('보드 누르기', '적 카드를 눌러도 맞바꾸지 않음'));
+};
+
 /** 한 번의 무작위 조작 */
 async function act(s) {
   const roll = s.modals ? 0.72 + rng() * 0.28 : rng(); // 창이 열려 있으면 손패 조작은 건너뛴다
@@ -104,6 +131,9 @@ try {
     await page.waitForFunction(() => globalThis.__game?.scenes.currentName === 'title', null, { timeout: 60000 });
   };
   await boot('?dummy=1'); // 이미지가 하나도 없어도 부팅되는가
+  await boot('?fast=1');
+  await checkBoardTap();
+  if (SEED % 2) await page.evaluate(() => localStorage.removeItem('spm.tutorialHide'));
   await boot('?fast=1');
   await page.evaluate(() => { __game.tweenConfig.base = 10; });
   const end = Date.now() + SEC * 1000;
