@@ -9,6 +9,7 @@ import { Run, FINAL_DAY, HAND_KEEP } from '../logic/run.js';
 import { heartRule } from '../core/heartRule.js';
 import { buildSide, starsOf, isTurret } from '../logic/stats.js';
 import { sfx } from '../core/sfx.js';
+import { playBgm, preloadBgm, stopBgm } from '../core/bgm.js';
 import { format } from '../core/bignum.js';
 import { saveRecord } from '../core/record.js';
 import { C } from '../view/theme.js';
@@ -301,6 +302,7 @@ export class RunScene {
   // ---- 하루 흐름 ----------------------------------------------------------------
 
   async nextDay() {
+    playBgm('prep');
     this.phase = 'dawn';
     this.setRitual(true);
     this.handView.enabled = false;
@@ -345,6 +347,7 @@ export class RunScene {
 
   async runEvent(kind) {
     const r = this.run, info = EVENT_INFO[kind];
+    playBgm('event');
     if (kind === 'shop') {
       await showShop(this.overlay, r, { onBuy: () => this.hud.setGold(r.gold), onReroll: () => this.hud.setGold(r.gold) });
       await this.syncHand(true, { x: 540, y: V.H * 0.47 });
@@ -354,6 +357,7 @@ export class RunScene {
       toast(this.overlay, `${op.name} — ${op.desc}`, 1000);
       this.hud.refresh();
     }
+    playBgm('prep');
     this.refreshBoard();
   }
 
@@ -412,6 +416,7 @@ export class RunScene {
 
   enterPrep() {
     this.phase = 'prep';
+    void preloadBgm(this.run.rival.boss ? 'boss' : 'battle');
     this.board.layout(); // 연출 도중 화면 크기가 바뀌었어도 제자리에서 시작
     this.setRitual(false);
     this.handView.enabled = true;
@@ -937,6 +942,7 @@ export class RunScene {
 
   async battle() {
     const r = this.run;
+    playBgm(r.rival.boss ? 'boss' : 'battle');
     this.phase = 'battle';
     this.handView.enabled = false;
     this.handView.selected = null;
@@ -981,6 +987,7 @@ export class RunScene {
     this.updateScale(views);
     this.hpStart = { ...this.hpSum };
     await this.player.play(events);
+    stopBgm({ fade: 1 });
     const skipped = this.player.skip;
     this.player = null;
 
@@ -1008,6 +1015,7 @@ export class RunScene {
       saveRecord(r, res.victory);
       return this.mgr.go('end', { run: r, victory: res.victory });
     }
+    playBgm('prep');
     // 보상 화면 전에 보드를 전투 전 상태(내 카드 원본)로 되돌린다
     const rivalTitle = PRINCESS_BY_ID[r.rival.princessId].title;
     const rewardPool = r.rival.pool;

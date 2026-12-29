@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 let now = 1000, started = [], ctx, resumes = 0;
 const on = {};
-const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} });
+const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {} });
 const node = () => ({
   gain: param(), frequency: param(), Q: param(), threshold: param(), ratio: param(), knee: param(), attack: param(), release: param(),
   connect: (n) => n, start() { started.push(this); }, stop() {},

@@ -5,6 +5,7 @@ import { adSlot } from '../core/adSlot.js';
 import { PRINCESSES } from '../data/princesses.js';
 import { loadRecord } from '../core/record.js';
 import { sfx } from '../core/sfx.js';
+import { playBgm } from '../core/bgm.js';
 import { toggleHeartRule } from '../core/heartRule.js';
 import { C, M } from '../view/theme.js';
 import { makeText, makeButton, makeRibbon, makeCameo, fitText, layBackdrop, toast } from '../view/ui.js';
@@ -40,6 +41,7 @@ export class TitleScene {
   }
 
   enter() {
+    playBgm('title');
     const c = this.container;
     // 타이틀 로고 이미지 (사용자 제공, 12-22). 부제까지 그림에 포함
     const logo = (this.logo = new Sprite(getTexture('ui:logo')));
