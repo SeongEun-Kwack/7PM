@@ -1,10 +1,10 @@
-// 결과: 대관식 승리 / 운명 단절. 런 통계 + 최고 기록, 타이틀로 또는 엔들리스 계속
+// 결과: 대관식 승리 / 운명 단절. 런 통계 + 최고 기록, 타이틀로 또는 집권 모드 계속
 import { Container } from 'pixi.js';
 import { format } from '../core/bignum.js';
 import { loadRecord } from '../core/record.js';
 import { sfx } from '../core/sfx.js';
 import { stopBgm } from '../core/bgm.js';
-import { PRINCESS_BY_ID } from '../data/princesses.js';
+import { PRINCESS_BY_ID, reignTitle } from '../data/princesses.js';
 import { FINAL_DAY } from '../logic/run.js';
 import { C, M } from '../view/theme.js';
 import { makeText, makeButton, makePanel, makeRibbon, makeCameo, layBackdrop } from '../view/ui.js';
@@ -27,9 +27,9 @@ export class EndScene {
     fxLayer.label = 'fx'; // 축하 입자 (이펙트층)
     this.fx = new Fx(fxLayer, new Container());
     const p = run.princess;
-    const title = makeRibbon(victory ? '대관식의 주인' : '운명의 실이 끊어졌다', { width: 760, height: 120, size: 54, color: victory ? M.brass : C.wine, textColor: victory ? M.brassText : 0xffffff });
+    const title = makeRibbon(victory ? '대관식의 주인' : run.endless ? '여왕의 치세가 끝났다' : '운명의 실이 끊어졌다', { width: 760, height: 120, size: 54, color: victory ? M.brass : C.wine, textColor: victory ? M.brassText : 0xffffff });
     const cam = makeCameo(`portrait:${p.id}`, 150, victory ? M.brass : 0x8a8090);
-    const name = makeText(`${p.title} ${p.nameKo}`, { size: 44, bold: true, fill: C.goldLight });
+    const name = makeText(`${reignTitle(p, run.endless)} ${p.nameKo}`, { size: 44, bold: true, fill: C.goldLight });
     const sub = makeText(victory ? '자정의 종이 울렸다. 왕관은 그대의 것.' : `${run.day}일차, 시곗바늘이 멈췄다.`, { size: 30, fill: C.cream });
     title.x = cam.x = name.x = sub.x = 540;
     c.addChild(title, cam, name, sub);
@@ -72,7 +72,7 @@ export class EndScene {
     home.x = victory ? 329 : 540; // 두 버튼 398×2 + 틈 24 = 통계 판 폭 820
     btns.addChild(home);
     if (victory) {
-      const more = makeButton('계속 (엔들리스)', { width: 398, height: 120, size: 36, onTap: () => { run.continueEndless(); this.mgr.go('run', { run }); } });
+      const more = makeButton('집권 모드로', { width: 398, height: 120, size: 36, onTap: () => { run.continueEndless(); this.mgr.go('run', { run }); } });
       more.x = 751;
       btns.addChild(more);
     }

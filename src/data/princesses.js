@@ -26,4 +26,7 @@ export const BOSS = {
   blurb: '열두 번째 종이 울리면 왕관의 주인이 정해진다.', passive: { hpPct: 25 }, passiveText: '자정의 군세 체력 +25%',
 };
 
+// 집권 모드(대관식 뒤 계속)에서 플레이어는 공주가 아니라 여왕이다: '부의 공주' → '부의 여왕'
+export const reignTitle = (p, reigning) => (reigning ? p.title.replace(/공주$/, '여왕') : p.title);
+
 export const PRINCESS_BY_ID = Object.fromEntries([...PRINCESSES, BOSS].map((p) => [p.id, p]));
