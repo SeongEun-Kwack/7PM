@@ -4,9 +4,9 @@ let muted = false;
 try { muted = localStorage.getItem('7pm.muted') === '1'; } catch { /* 저장소 없음 */ }
 
 // 같은 소리 최소 간격(ms). 코인(fx.coins)은 70ms 간격이라 40ms에 안 걸린다
-const GAP = { hit: 60, whoosh: 60, tick: 80, death: 90, turn: 80, cannon: 60 }, GAP_DEFAULT = 40;
+const GAP = { hit: 60, whoosh: 60, tick: 80, death: 90, turn: 80, cannon: 60, curse: 80, loyaltyDown: 80, advance: 60 }, GAP_DEFAULT = 40;
 const MAX_VOICES = 12;
-const KEEP = new Set(['victory', 'defeat', 'star', 'defect', 'crowned', 'runOver', 'bossBell']); // 넘쳐도 안 버림
+const KEEP = new Set(['victory', 'defeat', 'star', 'defect', 'crowned', 'runOver', 'bossBell', 'battleStart', 'rival', 'drawGame']); // 넘쳐도 안 버림
 const DUCK = new Set(['star', 'bossBell', 'victory', 'defeat']); // 울리는 동안 배경음악을 절반으로
 const BGM_LEVEL = 0.27; // 배경음악 음량 [제안]
 const listeners = [];
@@ -140,19 +140,83 @@ const SOUNDS = {
   defeat() { [[67, 0], [63, 0.25], [60, 0.5], [55, 0.8]].forEach(([n, d]) => tone(NOTE(n), 0.5, { type: 'sine', vol: 0.14, delay: d })); },
 };
 
-// 용도별 이름. 전용 소리를 만들기 전에는 기존 소리를 빌려 쓴다.
-// 새 소리를 만들면 해당 줄만 SOUNDS 의 진짜 합성음으로 바꾼다 (부르는 쪽은 그대로)
-const STAND_IN = {
-  deny: 'click', close: 'click', pickup: 'draw', heartbreak: ['hit', 0.6],
-  turn: 'tick', battleStart: 'tick', rival: 'chime', bossBell: 'chime', cast: 'chime', buff: 'heal',
-  desert: 'defect', cannon: 'whoosh', crowned: 'victory', runOver: 'defeat',
-  // 지금까지 소리가 없던 사건: 전용 소리가 생길 때까지 무음
-  sacrifice: null, curse: null, loyaltyDown: null, advance: null, rewind: null, drawGame: null,
-};
-for (const [name, from] of Object.entries(STAND_IN)) {
-  const [src, ...args] = [from].flat();
-  SOUNDS[name] = src ? () => SOUNDS[src](...args) : () => {};
+// ---- 태엽 장난감 상자의 악기 --------------------------------------------------
+
+/** 살짝 흔든 배율. 자주 나는 소리가 똑같이 반복되지 않게 */
+const vary = (r = 0.05) => 1 + (Math.random() * 2 - 1) * r;
+/** 작은 종·오르골: 기본음 + 어긋난 배음 (배음은 더 빨리 사라진다) */
+function bell(n, dur, vol, delay = 0) {
+  const f = NOTE(n);
+  tone(f, dur, { vol, delay, attack: 0.003 });
+  tone(f * 2.76, dur * 0.5, { vol: vol * 0.35, delay, attack: 0.002 });
 }
+/** 하프시코드·피치카토: 짧게 뜯는 현 */
+function pluck(n, dur, vol, delay = 0, slide = 0) {
+  tone(NOTE(n), dur, { type: 'triangle', vol, delay, attack: 0.002, slide: slide && NOTE(slide) });
+  tone(NOTE(n + 12), dur * 0.4, { type: 'sawtooth', vol: vol * 0.18, delay, attack: 0.002 });
+}
+/** 태엽 한 칸 */
+function gear(vol, delay = 0, freq = 3200) { noise(0.025, { vol, freq: freq * vary(), q: 2.5, type: 'bandpass', delay }); }
+/** 나무를 두드림 */
+function wood(f, vol, delay = 0) { tone(f, 0.07, { vol, delay, slide: f * 0.6, attack: 0.002 }); }
+
+// 용도별 효과음 (C장조·A단조, 보스만 C단조)
+Object.assign(SOUNDS, {
+  // ---- 조작
+  deny() { wood(220 * vary(0.02), 0.13); wood(175, 0.12, 0.07); },
+  close() { pluck(79, 0.07, 0.07); },
+  pickup() { noise(0.07, { vol: 0.12, freq: 1800 * vary(0.1), type: 'bandpass', sweep: 4200 }); wood(520 * vary(), 0.05); },
+  // ---- 전투 흐름
+  turn() { gear(0.16); },
+  battleStart() {
+    for (let i = 0; i < 6; i++) gear(0.12 + i * 0.02, i * 0.05 - i * i * 0.002, 2200 + i * 260);
+    tone(150, 0.35, { vol: 0.32, slide: 70, delay: 0.3 });
+    noise(0.12, { vol: 0.16, freq: 500, delay: 0.3 });
+    pluck(76, 0.35, 0.1, 0.32); pluck(81, 0.4, 0.1, 0.4);
+  },
+  rival() { [57, 64, 69, 72].forEach((n, i) => pluck(n, 0.6 - i * 0.03, 0.12, i * 0.045)); bell(81, 0.6, 0.07, 0.2); },
+  bossBell() { // 낮은 종 3번. 폰 스피커에서도 들리게 위 배음을 함께 낸다
+    [0, 0.8, 1.6].forEach((d) => {
+      tone(NOTE(48), 1.4, { vol: 0.24, delay: d });
+      tone(NOTE(60), 1.2, { vol: 0.14, delay: d });
+      tone(NOTE(63), 0.9, { vol: 0.09, delay: d });
+      tone(NOTE(60) * 2.76, 0.5, { vol: 0.05, delay: d });
+    });
+  },
+  desert() { pluck(84, 0.12, 0.09); [0, 1, 2].forEach((i) => wood(190 - i * 18, 0.13 - i * 0.04, 0.18 + i * 0.16)); },
+  advance() { noise(0.16, { vol: 0.05, freq: 700 * vary(0.1), type: 'bandpass', sweep: 1500 }); wood(240 * vary(), 0.035, 0.13); },
+  cannon() { tone(330 * vary(0.03), 0.22, { vol: 0.3, slide: 80, attack: 0.002 }); noise(0.3, { vol: 0.14, freq: 1400, sweep: 250 }); },
+  // ---- 주문과 상태 변화
+  cast() { [72, 76, 79, 84].forEach((n, i) => bell(n, 0.22, 0.06, i * 0.045)); noise(0.3, { vol: 0.05, freq: 3000, type: 'highpass', delay: 0.05 }); },
+  buff() { pluck(72, 0.16, 0.08); pluck(79, 0.2, 0.085, 0.09); bell(91, 0.18, 0.02, 0.09); },
+  sacrifice() { noise(0.12, { vol: 0.12, freq: 2400, sweep: 300 }); tone(NOTE(45), 0.34, { type: 'triangle', vol: 0.11, slide: NOTE(57), delay: 0.07 }); },
+  curse() {
+    const k = vary(0.04);
+    tone(NOTE(68) * k, 0.26, { type: 'triangle', vol: 0.08, slide: NOTE(56) * k });
+    tone(NOTE(69) * k, 0.26, { type: 'sine', vol: 0.06, slide: NOTE(55) * k });
+  },
+  loyaltyDown() { pluck(84, 0.17, 0.07, 0, 82); }, // defect 와 같은 음에서 살짝 처진다
+  rewind() { // 태엽이 거꾸로: 점점 빨라지며 내려간다
+    for (let i = 0; i < 8; i++) gear(0.1, i * 0.08 - i * i * 0.003, 4200 - i * 320);
+    tone(NOTE(81), 0.5, { type: 'triangle', vol: 0.07, slide: NOTE(69), delay: 0.05 });
+  },
+  heartbreak() {
+    noise(0.04, { vol: 0.3, freq: 5000, type: 'highpass' });
+    bell(88, 0.25, 0.1); bell(83, 0.3, 0.09, 0.07);
+    tone(200, 0.2, { vol: 0.18, slide: 90 });
+  },
+  // ---- 결과
+  drawGame() { bell(74, 0.7, 0.12); bell(76, 0.6, 0.11, 0.24); }, // 으뜸음에 닿지 않고 끝난다
+  crowned() {
+    [[72, 0], [72, 0.16], [72, 0.32], [79, 0.5], [76, 0.82], [79, 0.98], [84, 1.2]].forEach(([n, d]) => pluck(n, d > 1 ? 1.4 : 0.3, 0.16, d));
+    [60, 64, 67].forEach((n) => tone(NOTE(n), 1.7, { type: 'triangle', vol: 0.07, delay: 1.2, attack: 0.04 }));
+    [96, 91, 100].forEach((n, i) => bell(n, 1.0, 0.05, 1.35 + i * 0.22));
+  },
+  runOver() { // 태엽이 다 풀린 오르골: 간격이 점점 벌어지다 멈춘다
+    [[81, 0], [76, 0.26], [72, 0.56], [74, 0.92], [71, 1.36], [69, 1.95]].forEach(([n, d]) => bell(n, d > 1.9 ? 1.0 : 0.5, 0.11, d));
+    gear(0.06, 2.75, 1800);
+  },
+});
 
 export const sfx = Object.fromEntries(Object.entries(SOUNDS).map(([name, play]) => [name, (...args) => {
   if (!ctx || muted) return;
