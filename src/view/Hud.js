@@ -2,7 +2,7 @@
 import { Container, Graphics } from 'pixi.js';
 import { format } from '../core/bignum.js';
 import { sfx, isMuted, setMuted } from '../core/sfx.js';
-import { FINAL_DAY } from '../logic/run.js';
+import { FINAL_DAY, reignDate } from '../logic/run.js';
 import { C, M } from './theme.js';
 import { makeText, makeCameo, icon, drawIcon } from './ui.js';
 import { ClockDial } from './ClockDial.js';
@@ -118,7 +118,8 @@ export class Hud extends Container {
     this.setGold(r.gold, false);
     this.dayText.text = `${r.day}일차`;
     const left = FINAL_DAY - r.day;
-    this.daySub.text = r.day > FINAL_DAY ? '집권 모드' : left > 0 ? `대관식까지 ${left}일` : '자정, 대관식';
+    const reign = r.day > FINAL_DAY ? reignDate(r.day) : null;
+    this.daySub.text = reign ? `재위 ${reign.year}년 ${reign.dayInYear}일` : left > 0 ? `대관식까지 ${left}일` : '자정, 대관식';
     this.dial.setDay(Math.min(r.day, FINAL_DAY));
   }
 

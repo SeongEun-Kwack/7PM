@@ -362,7 +362,7 @@ export function chooseOption(layer, options, { title, sub = '' }) {
       em.anchor.set(0.5); em.tint = C.goldDark; em.scale.set(0.9); em.x = -320;
       const n = makeText(op.name, { size: 44, bold: true, fill: C.wine, anchor: [0, 0.5] });
       n.position.set(-230, -32);
-      const d = makeText(op.desc, { size: 32, fill: C.ink, anchor: [0, 0.5] });
+      const d = makeText(op.desc, { size: 32, fill: C.ink, anchor: [0, 0.5], align: 'left' });
       d.position.set(-230, 34);
       c.addChild(p, em, n, d);
       c.eventMode = 'static'; c.cursor = 'pointer';

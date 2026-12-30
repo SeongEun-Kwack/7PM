@@ -5,13 +5,16 @@ import { loadRecord } from '../core/record.js';
 import { sfx } from '../core/sfx.js';
 import { stopBgm } from '../core/bgm.js';
 import { PRINCESS_BY_ID, reignTitle } from '../data/princesses.js';
-import { FINAL_DAY } from '../logic/run.js';
+import { FINAL_DAY, reignDate } from '../logic/run.js';
 import { C, M } from '../view/theme.js';
 import { makeText, makeButton, makePanel, makeRibbon, makeCameo, layBackdrop } from '../view/ui.js';
 import { Fx } from '../view/fx.js';
 import { makeMuteButton } from '../view/Hud.js';
 import { tween, ease, wait } from '../view/tween.js';
 import { V, COVER } from '../view/layout.js';
+
+/** 재위 n일 → 'y년 d일' */
+const reignText = (n) => { const d = reignDate(FINAL_DAY + n); return `${d.year}년 ${d.dayInYear}일`; };
 
 const CAMEO_R = 150;
 const CROWN_Y = -218; // 카메오 중심에서 왕관 중심까지 (액자 윗변에 살짝 얹힌다)
@@ -75,7 +78,7 @@ export class EndScene {
     const s = run.stats;
     const assist = run.assistant ? PRINCESS_BY_ID[run.assistant] : null;
     const rows = [
-      ['도달 일차', `${run.day}일 / ${FINAL_DAY}일`],
+      run.endless ? ['재위', `${reignText(run.day - FINAL_DAY)}, 레갈리아 ${run.regalia.length}개`] : ['도달 일차', `${run.day}일 / ${FINAL_DAY}일`],
       ['전투', `${s.wins}승 ${s.losses}패${s.draws ? ` ${s.draws}무` : ''}`],
       ['남은 하트', `${run.hearts} / ${run.maxHearts}`],
       ['레벨업', `${s.matches}회`],
@@ -101,7 +104,8 @@ export class EndScene {
     });
     c.addChild(stats);
     const rec = loadRecord();
-    const best = makeText(`최고 기록 ${rec.bestDay ?? run.day}일차, 대관식 ${rec.victories ?? 0}회`, { size: 26, fill: C.cream });
+    const top = run.endless ? `최고 재위 ${reignText(rec.bestReign ?? run.day - FINAL_DAY)}` : `최고 기록 ${rec.bestDay ?? run.day}일차`;
+    const best = makeText(`${top}, 대관식 ${rec.victories ?? 0}회`, { size: 26, fill: C.cream });
     best.x = 540;
     c.addChild(best);
 
