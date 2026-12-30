@@ -1,6 +1,6 @@
 // 대전 상대 결정 연출: 위에 상대, 아래에 나. 큰 초상이 양옆에서 부딪치고 VS 가 찍힌 뒤 대사를 주고받는다.
 // 선택 창 좌표(1080×1920)로 짠다. 넓은 화면의 좌우는 그림 바탕색과 속도선으로 채운다.
-import { Container, Graphics, Sprite, Ticker } from 'pixi.js';
+import { ColorMatrixFilter, Container, Graphics, Sprite, Ticker } from 'pixi.js';
 import { getTexture } from '../assets/AssetLoader.js';
 import { sfx } from '../core/sfx.js';
 import { C, DUO, M } from './theme.js';
@@ -59,6 +59,12 @@ function makeSide(id, foe, tint) {
     .moveTo(X0, slope(ye, X0)).lineTo(X1, slope(ye, X1)).stroke({ color: M.brass, width: 14 });
   c.addChild(art, mask, edge);
   c.art = s;
+  /** 진 쪽: 그림을 회색으로 (k 0~1) */
+  c.gray = (k) => {
+    if (!art.filters) { const f = new ColorMatrixFilter(); f.desaturate(); f.resolution = 'inherit'; art.filters = [f]; }
+    art.filters[0].alpha = k;
+    s.alpha = 1 - 0.25 * k;
+  };
   c.run = (dt) => {
     for (const g of lines) {
       g.x += g.v * dt;
@@ -117,11 +123,22 @@ function vsBadge() {
   return c;
 }
 
+/** 이긴 쪽 이름표 옆 '승리', 진 쪽 '패배' 도장 */
+function resultTag(win, x, y, right) {
+  const c = new Container();
+  const t = makeText(win ? '승리' : '패배', { size: 44, fill: win ? M.brassText : 0xe8e4ee });
+  const w = t.width + 56;
+  c.addChild(flatSlab(w, 70, { color: win ? M.brass : 0x4a4458, r: 35 }), t);
+  c.position.set(right ? x - w / 2 : x + w / 2, y);
+  return c;
+}
+
 /**
+ * 시작 대전과 같은 화면. winner 가 있으면 결과 화면: 이긴 쪽이 먼저 말하고, 진 쪽은 회색이 된다.
  * @param {Container} layer 선택 창 레이어
- * @param {{me:{id:string,title:string,name:string,line:string,color:number}, foe:{id:string,title:string,name:string,line:string,color:number,tint?:number}}} o
+ * @param {{winner?:'me'|'foe', me:{id:string,title:string,name:string,line:string,color:number}, foe:{id:string,title:string,name:string,line:string,color:number,tint?:number}}} o
  */
-export async function showVersus(layer, { me, foe }) {
+export async function showVersus(layer, { me, foe, winner }) {
   const m = modal(layer, { dim: 0.86 });
   const stage = new Container(); // 부딪칠 때 이 안쪽만 흔들린다
   m.addChild(stage);
@@ -138,6 +155,11 @@ export async function showVersus(layer, { me, foe }) {
   const la = linePlate(foe.line, L, 765, false, foe.color), lb = linePlate(me.line, R, 1530, true, me.color);
   const fxLayer = new Container();
   stage.addChild(a, b, seam, vs, la, lb, fxLayer);
+  const tags = [];
+  if (winner) { // 이름표 위에 승패 도장
+    tags.push(resultTag(winner === 'foe', L, 320, false), resultTag(winner === 'me', R, 1050, true));
+    for (const t of tags) { t.alpha = 0; stage.addChild(t); }
+  }
   const fx = new Fx(fxLayer, stage);
   const tick = (t) => {
     const dt = (t.deltaMS / 1000) * Math.min(3, tweenConfig.speed);
@@ -160,14 +182,20 @@ export async function showVersus(layer, { me, foe }) {
   fx.burst(540, MID, { n: 34, tex: 'spark', colors: [C.goldLight, 0xffffff, shadeNum(foe.color, 0.3)], speed: 1300, g: 0, life: 0.7, scale: 1.1 });
   for (const s of [a.art, b.art]) { const k = s.scale.x; void tween(2600, (_t, e) => s.scale.set(k * (1 + 0.07 * e)), ease.outQuad); }
   await tween(240, (_t, e) => vs.scale.set(2.6 - 1.6 * e), ease.outCubic);
-  // 3) 대사: 상대가 먼저, 내가 받는다
-  await la.type();
+  // 3) 대사: 시작은 상대가 먼저, 결과는 이긴 쪽이 먼저. 진 쪽은 회색으로 물든다
+  if (winner) {
+    const loser = winner === 'me' ? a : b; // a = 상대(위), b = 나(아래)
+    void tween(420, (_t, e) => { loser.gray(e); for (const t of tags) t.alpha = e; }, ease.outCubic);
+  }
+  const [first, second] = winner === 'me' ? [lb, la] : [la, lb];
+  await first.type();
   await wait(240);
-  await lb.type();
-  await wait(750);
+  await second.type();
+  await wait(winner ? 1000 : 750); // 결과 대사는 조금 더 오래
   // 4) 양옆으로 갈라지며 보드가 드러난다
   sfx.whoosh();
   la.visible = lb.visible = seam.visible = false;
+  for (const t of tags) t.visible = false;
   void tween(200, (_t, e) => { vs.scale.set(1 + 0.6 * e); vs.alpha = 1 - e; });
   await Promise.all([tweenTo(a, { x: 1900 }, 280, ease.inCubic), tweenTo(b, { x: -1900 }, 280, ease.inCubic)]);
   await m.close();

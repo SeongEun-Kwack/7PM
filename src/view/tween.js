@@ -3,8 +3,10 @@ import { Ticker } from 'pixi.js';
 
 const DEBUG = typeof location !== 'undefined' && /[?&]debug=1/.test(location.search);
 
-/** 전역 애니메이션 배속. base = ?fast=1 등 기본 배속, battle = 전투 배속 토글, boost = 의식 연출을 눌러서 빨리 넘길 때 */
-export const tweenConfig = { base: 1, battle: 1, boost: 1, get speed() { return this.base * this.battle * this.boost; } };
+/** 전역 애니메이션 배속. base = ?fast=1 등 기본 배속, battle = 전투 배속 토글, boost = 의식 연출을 눌러서 빨리 넘길 때,
+ *  ui = 전투 재생 밖의 연출(카드 놓기, 주문, 시계, 대전 등)을 짧게. UI_QUICK 이면 길이가 0.75배 (0.2초 → 0.15초) */
+export const UI_QUICK = 4 / 3;
+export const tweenConfig = { base: 1, battle: 1, boost: 1, ui: 1, get speed() { return this.base * this.battle * this.boost * this.ui; } };
 
 export const ease = {
   linear: (t) => t,

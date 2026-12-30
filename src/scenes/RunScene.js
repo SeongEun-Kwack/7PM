@@ -24,7 +24,7 @@ import { CombatPlayer, SecondHand } from '../view/CombatPlayer.js';
 import { showInspect, showBanner, chooseCard, chooseOption, showShop, showClock, modal } from '../view/overlays.js';
 import { showVersus } from '../view/versus.js';
 import { showSpellFocus } from '../view/spellFocus.js';
-import { tween, tweenTo, tweenConfig, wait, ease } from '../view/tween.js';
+import { tween, tweenTo, tweenConfig, UI_QUICK, wait, ease } from '../view/tween.js';
 import { showTutorial, tutorialHidden, once } from '../view/Tutorial.js';
 import { Dialogue, breakLines } from '../view/SpeechBubble.js';
 import { pickLine } from '../data/lines.js';
@@ -43,13 +43,14 @@ export class RunScene {
   async enter({ princessId, run } = {}) {
     this.run = run ?? new Run({ princessId, cards: this.mgr.data.cards, seed: (Math.random() * 1e9) | 0, heartRule: heartRule() });
     adSlot.mark(this.run.princess);
+    tweenConfig.ui = UI_QUICK; // 전투 재생 밖의 연출은 0.75배 길이
     this.build();
     this.refreshBoard();
     this.syncHand(false);
     await this.nextDay();
   }
 
-  exit() { clearTimeout(this.settle); this.fx?.destroy(); tweenConfig.battle = tweenConfig.boost = 1; }
+  exit() { clearTimeout(this.settle); this.fx?.destroy(); tweenConfig.battle = tweenConfig.boost = tweenConfig.ui = 1; }
 
   /** 조작할 것이 없는 연출 구간. 화면을 누르면 그 구간이 끝날 때까지 빨리 넘긴다 */
   setRitual(on) { this.ritual = on; tweenConfig.boost = 1; }
@@ -389,12 +390,12 @@ export class RunScene {
   }
 
   /** 대전 화면: 두 공주의 큰 초상과 인사 대사 */
-  async versus(rival) {
+  async versus(rival, { me: meKind = 'intro', foe: foeKind = 'intro', winner } = {}) {
     const me = this.run.princess, foe = PRINCESS_BY_ID[rival.princessId];
-    const side = (p, who) => ({ id: p.id, title: p.title, name: p.nameKo, color: p.color, line: this.lineOf(who, 'intro') });
-    const enemy = side(foe, 'enemy');
+    const side = (p, who, kind) => ({ id: p.id, title: p.title, name: p.nameKo, color: p.color, line: this.lineOf(who, kind) });
+    const enemy = side(foe, 'enemy', foeKind);
     if (rival.mirror) Object.assign(enemy, { title: '미러전', name: `그림자 ${foe.nameKo}`, tint: SHADOW_TINT });
-    await showVersus(this.overlay, { me: side(me, 'player'), foe: enemy });
+    await showVersus(this.overlay, { me: side(me, 'player', meKind), foe: enemy, winner });
   }
 
   async challenge() {
@@ -989,6 +990,7 @@ export class RunScene {
       }
     }
     tweenConfig.battle = battleSpeed;
+    tweenConfig.ui = 1; // 전투 재생 속도는 배속 버튼만 따른다
     this.player = new CombatPlayer({
       views, fx: this.fx, hand: this.hand2, cardLayer: this.board.cardLayer,
       portraits: { A: HUD.me, B: HUD.foe },
@@ -1007,13 +1009,14 @@ export class RunScene {
     stopBgm({ fade: 1 });
     const skipped = this.player.skip;
     this.player = null;
+    tweenConfig.ui = UI_QUICK;
 
     // 끝 대사 → (끝나면) 배너 / 패배 팝업 / 하트 / 보상. 건너뛰기 후에도 잠깐은 보이게 배속을 낮춘다.
     tweenConfig.battle = skipped ? 2 : battleSpeed;
     this.setRitual(true);
     await this.talk.flush();
+    tweenConfig.battle = 1; // 결과 대전 화면은 배속과 상관없이 같은 길이 (누르면 빨리 넘어간다)
     await this.endLines(end);
-    tweenConfig.battle = 1;
 
     const res = r.applyResult(end);
     await wait(150);
@@ -1104,12 +1107,10 @@ export class RunScene {
     }
   }
 
-  /** 승자 대사 → 패자 대사 (무승부는 없음). 둘 다 끝날 때까지 기다린다 */
+  /** 결과 대전 화면: 시작 때처럼 큰 초상, 이긴 쪽 대사 → 진 쪽 대사, 진 쪽은 회색 (무승부는 없음) */
   async endLines(end) {
     if (end.winner !== 'A' && end.winner !== 'B') return;
-    const [w, l] = end.winner === 'A' ? ['player', 'enemy'] : ['enemy', 'player'];
-    const a = this.say(w, 'win', 700);
-    await wait(300);
-    await Promise.all([a, this.say(l, 'lose', 700)]);
+    const won = end.winner === 'A';
+    await this.versus(this.run.rival, { me: won ? 'win' : 'lose', foe: won ? 'lose' : 'win', winner: won ? 'me' : 'foe' });
   }
 }
