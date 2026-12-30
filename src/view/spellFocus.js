@@ -1,12 +1,12 @@
 // 주문 연출: 대상 카드가 보드에서 떠올라 상세 보기처럼 커지고, 바뀐 값이 숫자로 오른다. 끝나면 제자리로 돌아간다.
-import { Container, Sprite } from 'pixi.js';
+import { Container, Graphics, Sprite } from 'pixi.js';
 import { getIcon } from '../assets/AssetLoader.js';
 import { KEYWORDS } from '../data/keywords.js';
 import { auraText } from '../logic/stats.js';
 import { format } from '../core/bignum.js';
 import { sfx } from '../core/sfx.js';
-import { C, DUO } from './theme.js';
-import { makeText, makeRibbon, flatSlab } from './ui.js';
+import { C, DUO, M } from './theme.js';
+import { makeText, fitText, flatSlab } from './ui.js';
 import { modal } from './overlays.js';
 import { CardView, CH, MEDALS } from './CardView.js';
 import { Fx } from './fx.js';
@@ -38,6 +38,38 @@ function pill(text, iconName) {
   return c;
 }
 
+/** 모서리를 깎은 판의 꼭짓점 (중심 0,0) */
+const cut = (w, h, k) => [-w / 2 + k, -h / 2, w / 2 - k, -h / 2, w / 2, 0, w / 2 - k, h / 2, -w / 2 + k, h / 2, -w / 2, 0];
+
+/** 네 갈래 반짝임 */
+function sparkle(g, x, y, r) {
+  const d = r * 0.26;
+  return g.poly([x, y - r, x + d, y - d, x + r, y, x + d, y + d, x, y + r, x - d, y + d, x - r, y, x - d, y - d]).fill({ color: C.goldLight });
+}
+
+/** 머리말: 놋쇠 테를 두른 남청색 '주문 발동' 패, 그 아래에 크게 '{주문}!'. name 은 튀어나오는 큰 글자 */
+function spellHeader(spellName) {
+  const c = new Container(), g = new Graphics(), W = 390, H = 76;
+  g.poly(cut(W, H, 36).map((v, i) => (i % 2 ? v + 7 : v))).fill({ color: M.shadow, alpha: 0.3 })
+    .poly(cut(W, H, 36)).fill({ color: M.brassEdge })
+    .poly(cut(W - 10, H - 10, 32)).fill({ color: M.brass })
+    .poly(cut(W - 28, H - 24, 25)).fill({ color: SPELL_BLUE });
+  for (const side of [-1, 1]) {
+    sparkle(g, side * (W / 2 + 40), 0, 24);
+    sparkle(g, side * (W / 2 + 74), -24, 12);
+    sparkle(g, side * (W / 2 - 60), 0, 13);
+  }
+  const label = makeText('주문 발동', { size: 40, fill: 0xffffff, stroke: 0x12081a, strokeWidth: 7 });
+  const name = new Container(), t = makeText(`${spellName}!`, { size: 92, fill: 0xffffff, stroke: 0x12081a, strokeWidth: 14 });
+  fitText(t, 960);
+  name.addChild(t);
+  name.y = 100;
+  name.alpha = 0;
+  c.addChild(g, label, name);
+  c.pop = () => tween(220, (_t, e) => { name.scale.set(0.5 + 0.5 * e); name.alpha = Math.min(1, e * 2); }, ease.outBack);
+  return c;
+}
+
 /** 카드 수에 따른 자리와 크기: 1장은 크게, 많으면 4장씩 두 줄 */
 export function places(n) {
   const rows = n <= 4 ? [n] : [Math.ceil(n / 2), Math.floor(n / 2)];
@@ -53,10 +85,11 @@ export function places(n) {
  */
 export async function showSpellFocus(layer, { title, note = '', doomed = null, items, onApply }) {
   const m = modal(layer, { dim: 0.82 });
-  const rib = makeRibbon(title, { width: 620, height: 100, color: SPELL_BLUE, size: 50 });
-  rib.position.set(540, items.length > 4 ? 250 : 400);
+  const head = spellHeader(title);
+  head.position.set(540, items.length > 4 ? 170 : 320); // 두 줄 머리말이 카드 위 레벨 글자에 닿지 않는 높이
   const cards = new Container(), top = new Container();
-  m.addChild(rib, cards, top);
+  m.addChild(head, cards, top);
+  void head.pop();
   const fx = new Fx(top, m);
   m.once('destroyed', () => fx.destroy());
   const home = (at) => ({ x: (at.x - V.overlay.x) / V.overlay.scale, y: overlayY(at.y), s: at.scale / V.overlay.scale });
@@ -95,7 +128,7 @@ export async function showSpellFocus(layer, { title, note = '', doomed = null, i
   await Promise.all(shown.map((s, i) => wait(i * 80).then(() => raise(s, top, note))));
   await wait(shown.length > 1 ? 1150 : 950);
 
-  await tween(160, (_t, e) => { top.alpha = rib.alpha = 1 - e; });
+  await tween(160, (_t, e) => { top.alpha = head.alpha = 1 - e; });
   await Promise.all(shown.map(({ v, h, p }) => {
     v.setGlow(null);
     return tween(240, (_t, e) => { v.position.set(p.x + (h.x - p.x) * e, p.y + (h.y - p.y) * e); v.scale.set(p.scale + (h.s - p.scale) * e); }, ease.inCubic);
