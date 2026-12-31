@@ -44,12 +44,6 @@ const TL = (s, x, y, o = {}) => { const t = T(s, { anchor: [0, 0], align: 'left'
 
 function place(parent, obj, x, y, s = 1) { obj.position.set(x, y); obj.scale.set(s); parent.addChild(obj); return obj; }
 
-/** 선 + 끝 점 */
-function line(g, x1, y1, x2, y2, color = C.wine) {
-  g.moveTo(x1, y1).lineTo(x2, y2).stroke({ color, width: 3 });
-  g.circle(x1, y1, 7).fill({ color }).stroke({ color: C.ivory, width: 2 });
-}
-
 /** 화살표 (끝에 삼각형) */
 function arrow(g, x1, y1, x2, y2, color = C.goldDark, w = 5) {
   g.moveTo(x1, y1).lineTo(x2, y2).stroke({ color, width: w });
