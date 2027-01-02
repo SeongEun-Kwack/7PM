@@ -315,7 +315,7 @@
    "hp": 12,
    "atk": 3,
    "loyalty": 5,
-   "speed": 2
+   "speed": 3
   },
   "kw": {
    "heal": 3
@@ -331,7 +331,7 @@
    "hp": 15,
    "atk": 3,
    "loyalty": 5,
-   "speed": 2
+   "speed": 3
   },
   "kw": {
    "faith": 1,
@@ -388,7 +388,7 @@
    "hp": 8,
    "atk": 4,
    "loyalty": 5,
-   "speed": 2
+   "speed": 3
   },
   "kw": {
    "ranged": 1,
@@ -405,7 +405,7 @@
    "hp": 11,
    "atk": 3,
    "loyalty": 6,
-   "speed": 2
+   "speed": 3
   },
   "kw": {
    "sacrifice": 2,
