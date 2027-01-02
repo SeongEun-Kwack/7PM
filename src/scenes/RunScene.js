@@ -3,7 +3,7 @@ import { adSlot } from '../core/adSlot.js';
 import { Container, Graphics, Sprite } from 'pixi.js';
 import { ClockDial } from '../view/ClockDial.js';
 import { getTexture, getOval } from '../assets/AssetLoader.js';
-import { PRINCESS_BY_ID } from '../data/princesses.js';
+import { PRINCESS_BY_ID, reignTitle } from '../data/princesses.js';
 import { EVENT_INFO } from '../data/events.js';
 import { Run, FINAL_DAY, HAND_KEEP } from '../logic/run.js';
 import { heartRule } from '../core/heartRule.js';
@@ -320,9 +320,10 @@ export class RunScene {
     // 일차 시계는 첫날과 대관식 날만. 다른 날은 도전자 시계(spinClock)가 일차를 함께 보여준다
     if (r.day === 1 || boss) await showClock(this.overlay, Math.min(r.day, FINAL_DAY), {
       title: boss ? '자정, 대관식 무도회' : `${r.day}일차`,
-      sub: boss ? '열두 번째 종이 울린다' : r.day > FINAL_DAY ? `엔들리스 ${r.day - FINAL_DAY}일째` : `대관식까지 ${FINAL_DAY - r.day}일`,
+      sub: boss ? '열두 번째 종이 울린다' : r.day > FINAL_DAY ? `집권 ${r.day - FINAL_DAY}일째` : `대관식까지 ${FINAL_DAY - r.day}일`,
       onTick: () => sfx.tick(),
     });
+    if (r.day === FINAL_DAY + 1) await showBanner(this.overlay, '집권 모드', { color: 0x8a6414, sub: `${reignTitle(r.princess, true)} ${r.princess.nameKo}의 치세가 시작된다`, hold: 1100 });
     this.hud.refresh();
     this.hud.setGold(goldBefore, false);
     // 골드 수입
@@ -395,7 +396,9 @@ export class RunScene {
     const side = (p, who, kind) => ({ id: p.id, title: p.title, name: p.nameKo, color: p.color, line: this.lineOf(who, kind) });
     const enemy = side(foe, 'enemy', foeKind);
     if (rival.mirror) Object.assign(enemy, { title: '미러전', name: `그림자 ${foe.nameKo}`, tint: SHADOW_TINT });
-    await showVersus(this.overlay, { me: side(me, 'player', meKind), foe: enemy, winner });
+    const mine = side(me, 'player', meKind);
+    mine.title = reignTitle(me, this.run.endless); // 집권 모드: '~의 여왕'
+    await showVersus(this.overlay, { me: mine, foe: enemy, winner });
   }
 
   async challenge() {
