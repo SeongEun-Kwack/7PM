@@ -15,7 +15,7 @@ v0.8.0부터 **새 UI**(남색 바탕 + 매트한 나무·놋쇠, Jua 글꼴)다
 - `npm test`: 규칙 상수, 카드 데이터, 이미지 목록, 숫자 표시, 기록 저장, 런 재현성 (1초 이내)
 - `npm run fuzz`: 무작위 조작으로 700런. 로직의 예외와 불변식 위반을 찾는다 (약 4초). 실패하면 `node tests/fuzz.mjs 1 <시드>`로 재현
 - `npm run smoke`: 실제 크롬에서 60초 동안 무작위 조작. 콘솔 오류와 멈춤을 찾는다. 배포본은 `npm run smoke -- --root dist`, 화면 저장은 `--shots <폴더>`. 화면 비율은 시드마다 바뀌고 `--size 390x844`로 고정한다
-- `npm run build`: `dist/` 생성. Pixi를 CDN 주소로 바꾸고 이미지를 WebP로 줄인다 (약 2MB)
+- `npm run build`: `dist/` 생성. Pixi를 CDN 주소로 바꾸고 이미지를 WebP로 줄인다 (약 10MB, 그중 배경음악 약 8MB)
 
 게임 실행, `test`, `fuzz`에는 설치할 패키지가 없다. `smoke`와 이미지 축소에만 `npm install`이 필요하다 (playwright-core, sharp). 설치하지 않고 빌드하면 원본 이미지가 그대로 들어간다. Pixi 8.23.0은 `vendor/`에 있다.
 PR과 main 푸시마다 GitHub Actions(`.github/workflows/ci.yml`)가 위 네 가지를 돌린다. 문서만 바꾸면 돌지 않는다.

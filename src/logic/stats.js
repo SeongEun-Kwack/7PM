@@ -1,6 +1,5 @@
 // 보드 카드 → 전투용 유닛 스탯 계산 (레벨/별 배율, 영구 버프, 공주 패시브, 건물 오라, 용병)
 import { KEYWORDS } from '../data/keywords.js';
-import { format } from '../core/bignum.js';
 
 /** 3레벨마다 별 +1 */
 export const starsOf = (level) => Math.floor(level / 3);
@@ -97,12 +96,4 @@ export function auraText(def, level = 1) {
   if (a.speed) parts.push(`속도 +${a.speed * sm}`);
   for (const [k, v] of Object.entries(a.grant ?? {})) parts.push(KEYWORDS[k].val ? `${KEYWORDS[k].ko} ${v * m}` : KEYWORDS[k].ko);
   return parts.length ? `인접 전열: ${parts.join(', ')}` : '';
-}
-
-/** 건물 카드 설명: 오라 + 키워드(포탑·치유탑 등, 레벨 배율 적용) */
-export function buildingText(def, level = 1) {
-  const m = mult(level);
-  const kws = Object.entries(def.kw ?? {}).filter(([k]) => KEYWORDS[k])
-    .map(([k, v]) => (KEYWORDS[k].val ? `${KEYWORDS[k].ko} ${format(v * m)}` : KEYWORDS[k].ko));
-  return [auraText(def, level), ...kws].filter(Boolean).join(', ');
 }
