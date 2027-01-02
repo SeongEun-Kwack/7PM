@@ -362,7 +362,7 @@ export function chooseOption(layer, options, { title, sub = '' }) {
       em.anchor.set(0.5); em.tint = C.goldDark; em.scale.set(0.9); em.x = -320;
       const n = makeText(op.name, { size: 44, bold: true, fill: C.wine, anchor: [0, 0.5] });
       n.position.set(-230, -32);
-      const d = makeText(op.desc, { size: 32, fill: C.ink, anchor: [0, 0.5] });
+      const d = makeText(op.desc, { size: 32, fill: C.ink, anchor: [0, 0.5], align: 'left' });
       d.position.set(-230, 34);
       c.addChild(p, em, n, d);
       c.eventMode = 'static'; c.cursor = 'pointer';
@@ -436,6 +436,7 @@ export function showShop(layer, run, { onBuy, onReroll }) {
         v.on('pointertap', async () => {
           if (busy) return;
           if (it.sold || run.gold < run.shopPrice()) { sfx.deny(); return; }
+          busy = true; // 연출 중에 떠나기를 누르면 닫힌 창을 갱신하게 된다
           const card = run.buy(id);
           it.sold = true;
           sfx.coin();
@@ -443,6 +444,7 @@ export function showShop(layer, run, { onBuy, onReroll }) {
           onBuy?.(card, v);
           await tweenTo(v, { alpha: 0.25, 'scale.x': 1.1, 'scale.y': 1.1 }, 200);
           refresh();
+          busy = false;
         });
         grid.addChild(v, tag);
       });
@@ -471,7 +473,7 @@ export function showShop(layer, run, { onBuy, onReroll }) {
     });
     rr.position.set(540, 1610);
     m.addChild(rr);
-    const leave = makeButton('떠나기', { width: 380, height: 104, onTap: async () => { if (busy) return; await m.close(); resolve(); } });
+    const leave = makeButton('떠나기', { width: 380, height: 104, onTap: async () => { if (busy) return; busy = true; await m.close(); resolve(); } }); // 닫는 동안 다시 뽑기·구매를 막는다
     leave.position.set(540, 1760);
     m.addChild(leave);
     stock(run.shopOffer());

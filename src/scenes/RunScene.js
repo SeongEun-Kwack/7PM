@@ -332,6 +332,12 @@ export class RunScene {
     this.fx.coins({ x: 540, y: 340 }, this.hud.goldPos(), Math.min(8, income), () => sfx.coin()).then(() => { if (!this.hud.destroyed) this.hud.setGold(r.gold); });
     await this.syncHand(true);
     if (event) { this.setRitual(false); await this.runEvent(event); this.setRitual(true); }
+    if (r.rival.usurper) {
+      const p = PRINCESS_BY_ID[r.rival.princessId];
+      const josa = (p.nameKo.charCodeAt(p.nameKo.length - 1) - 0xac00) % 28 ? '이' : '가';
+      sfx.bossBell();
+      await showBanner(this.overlay, '반란!', { sub: `${p.title} ${p.nameKo}${josa} 왕관을 노린다`, hold: 1100 });
+    }
     await this.challenge();
     this.enterPrep();
     if (r.day === 1 && !tutorialHidden()) await this.openHelp(); // 새 런 1일차 준비 시작 시 도움말 자동 표시 (다시 보지 않기 전까지)
@@ -385,7 +391,7 @@ export class RunScene {
     if (rival.boss) playBgm('boss', { fade: 0.3 }); // 매치된 순간부터 전투가 끝날 때까지 이어진다
     if (queen) sfx.bossBell(); else sfx.rival();
     t.text = queen ? '자정의 여왕' : rival.mirror ? `그림자 ${p.nameKo}` : p.nameKo;
-    s.text = rival.boss ? '대관식 무도회' : rival.mirror ? '미러전' : p.title;
+    s.text = rival.usurper ? '찬탈자' : rival.boss ? '대관식 무도회' : rival.mirror ? '미러전' : p.title;
     await wait(rival.boss ? 700 : 300);
     await m.close();
   }
@@ -1042,6 +1048,7 @@ export class RunScene {
     // 보상 화면 전에 보드를 전투 전 상태(내 카드 원본)로 되돌린다
     const rivalTitle = PRINCESS_BY_ID[r.rival.princessId].title;
     const rewardPool = r.rival.pool;
+    const rivalId = r.rival.princessId;
     await this.cleanupBattle();
     if (res.assistant) {
       const p = PRINCESS_BY_ID[res.assistant];
@@ -1059,8 +1066,22 @@ export class RunScene {
       await this.flyToDeck(id);
       toast(this.overlay, `${r.defs[id]?.nameKo ?? '카드'} — 손패와 풀에 추가`, 1400);
     }
+    if (res.regalia) await this.pickRegalia(res.regalia === 'rebellion', rivalId);
     saveRecord(r);
     await this.nextDay();
+  }
+
+  /** 집권 모드 승리 보상: 레갈리아 (반란을 진압하면 왕관의 보물) */
+  async pickRegalia(rebellion, rivalId) {
+    const r = this.run;
+    this.setRitual(false);
+    const op = await chooseOption(this.overlay, rebellion ? r.rebellionRewards(rivalId) : r.regaliaChoices(), rebellion
+      ? { title: '반란 진압', sub: '왕관의 보물을 하나 고르세요' }
+      : { title: '레갈리아', sub: '여왕의 권능을 하나 고르세요' });
+    r.takeRegalia(op);
+    toast(this.overlay, `${op.name} 획득`, 1000);
+    this.hud.refresh();
+    this.refreshBoard();
   }
 
   async flyToDeck(id) {

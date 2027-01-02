@@ -2,6 +2,7 @@
 import { mulberry32, pick, shuffle } from '../core/rng.js';
 import { PRINCESSES, PRINCESS_BY_ID, BOSS } from '../data/princesses.js';
 import { DECREES, BLESSINGS, eventFor } from '../data/events.js';
+import { REGALIA, CROWN_JEWEL, GOLD_TREASURY, vassalRing, mergePassives } from '../data/regalia.js';
 import { emptyBoard, buildSide, starsOf } from './stats.js';
 import { genEnemyBoard } from './enemy.js';
 import { resolveCombat } from './combat.js';
@@ -9,6 +10,14 @@ import { resolveCombat } from './combat.js';
 export const FINAL_DAY = 14; // 런 길이: 이 일차가 대관식 무도회(최종전). 시계·HUD·적 스케일·문서가 모두 이 값에서 파생
 export const HAND_KEEP = 1; // 전투 전 손패에 남길 장수
 export const DRAW_PER_DAY = 3; // 하루 기본 드로우 (칙령/패시브의 drawPerDay 로만 증가)
+export const REIGN_YEAR = 7; // 집권 모드의 1년 = 7일. 해의 마지막 날마다 반란이 일어난다
+export const USURPER_MIN_LOSS = 2; // 찬탈자에게 지면 최소 이만큼 하트를 잃는다
+
+/** 집권 모드의 날짜: n = 재위 며칠째, year 년 dayInYear 일 */
+export function reignDate(day) {
+  const n = day - FINAL_DAY;
+  return { n, year: Math.floor((n - 1) / REIGN_YEAR) + 1, dayInYear: ((n - 1) % REIGN_YEAR) + 1 };
+}
 
 /**
  * 그림자 공주(미러전): 내가 고른 공주의 카드 풀·패시브와 겨루는 스테이지. 등장 시점은 mode 로 바꾼다 [제안]
@@ -53,6 +62,8 @@ export class Run {
     this.rival = null;
     this.pendingDiscover = null;
     this.endless = false;
+    this.regalia = [];       // 고른 레갈리아 id
+    this.absorbed = [];      // 가신의 반지로 얻은 패시브의 주인 (공주 id)
     this.stats = { wins: 0, losses: 0, draws: 0, matches: 0, maxStar: 0, bestHit: 0, discards: 0, stolen: 0, played: 0 };
     this._uid = 1;
   }
@@ -60,7 +71,12 @@ export class Run {
   uid() { return this._uid++; }
   newCard(defId) { return { uid: this.uid(), defId }; }
   def(card) { return this.defs[card.defId]; }
-  get passive() { return this.princess.passive; }
+  get passive() {
+    if (!this.absorbed.length) return this.princess.passive;
+    return mergePassives([this.princess.passive, ...this.absorbed.map((id) => PRINCESS_BY_ID[id].passive)]);
+  }
+  /** 대관식 뒤의 날인가 */
+  get reigning() { return this.endless && this.day > FINAL_DAY; }
   get isFinal() { return this.day === FINAL_DAY; }
 
   income() { return 5 + Math.floor(this.day / 7) + (this.passive.goldPerDay ?? 0) + this.mods.goldPerDay; }
@@ -88,6 +104,7 @@ export class Run {
   }
 
   makeRival() {
+    if (this.reigning && reignDate(this.day).n % REIGN_YEAR === 0) return this.makeUsurper();
     const me = this.princess, { mode, from, day } = this.mirror;
     const boss = this.isFinal;
     const shadowStage = (mode === 'boss' && boss) || (mode === 'day' && this.day === day && !boss);
@@ -112,6 +129,20 @@ export class Run {
     }
     const board = genEnemyBoard(pool, this.defs, this.day, this.rng, () => this.uid(), boss);
     return { princessId: p.id, pool, board, gold: this.day * 4, boss, mirror: p === me };
+  }
+
+  /** 반란: 이긴 적 있는 공주(없으면 아무 공주) 중 가장 적게 만난 쪽이 7장을 이끌고 온다 */
+  makeUsurper() {
+    const others = PRINCESSES.filter((x) => x.id !== this.princess.id);
+    const beaten = others.filter((x) => this.defeated.includes(x.id));
+    const cand = beaten.length ? beaten : others;
+    const least = Math.min(...cand.map((x) => this.faced[x.id] ?? 0));
+    const p = pick(this.rng, cand.filter((x) => (this.faced[x.id] ?? 0) === least));
+    this.faced[p.id] = (this.faced[p.id] ?? 0) + 1;
+    this.lastRival = p.id;
+    const pool = this.cards.filter((c) => c.princess === p.id).map((c) => c.id);
+    const board = genEnemyBoard(pool, this.defs, this.day, this.rng, () => this.uid(), true);
+    return { princessId: p.id, pool, board, gold: this.day * 4, boss: false, mirror: false, usurper: true };
   }
 
   // ---- 준비 단계 ----------------------------------------------------------
@@ -348,9 +379,9 @@ export class Run {
     return { A, B, events, end: events.at(-1) };
   }
 
-  /** 전투 결과 반영. 반환: {win, heartsLost, stolen, assistant, rewards, over, victory} */
+  /** 전투 결과 반영. 반환: {win, heartsLost, stolen, assistant, rewards, regalia: null|'common'|'rebellion', over, victory} */
   applyResult(end) {
-    const out = { win: end.winner === 'A', heartsLost: 0, stolen: [], assistant: null, rewards: null, over: false, victory: false };
+    const out = { win: end.winner === 'A', heartsLost: 0, stolen: [], assistant: null, rewards: null, regalia: null, over: false, victory: false };
     const rp = this.rival.princessId;
     if (out.win) {
       this.stats.wins++;
@@ -369,9 +400,11 @@ export class Run {
       this.stats.stolen += out.stolen.length;
       out.rewards = shuffle(this.rng, this.rival.pool).slice(0, 3);
       if (this.isFinal && !this.endless) out.victory = true;
+      if (this.reigning) out.regalia = this.rival.usurper ? 'rebellion' : 'common';
     } else {
       if (end.winner === 'B') {
         out.heartsLost = heartLoss(end.survivors.B, this.heartRule);
+        if (this.rival.usurper) out.heartsLost = Math.max(out.heartsLost, USURPER_MIN_LOSS);
         this.hearts = Math.max(0, this.hearts - out.heartsLost);
         this.stats.losses++;
       } else this.stats.draws++;
@@ -386,6 +419,25 @@ export class Run {
     const c = this.newCard(defId);
     this.hand.push(c);
     return c;
+  }
+
+  // ---- 레갈리아 (집권 모드) ------------------------------------------------
+
+  /** 지금 고를 수 있는 일반 레갈리아 */
+  commonRegalia() { return REGALIA.filter((g) => !g.usable || g.usable(this)); }
+
+  /** 전투 승리 보상: 서로 다른 일반 레갈리아 3개 */
+  regaliaChoices() { return shuffle(this.rng, this.commonRegalia()).slice(0, 3); }
+
+  /** 반란 진압 보상 3개. 반지를 줄 수 없으면(내 패시브거나 이미 얻음) 일반 레갈리아로 채운다 */
+  rebellionRewards(usurperId = this.rival?.princessId) {
+    const ring = usurperId && usurperId !== this.princess.id && !this.absorbed.includes(usurperId);
+    return [ring ? vassalRing(usurperId) : pick(this.rng, this.commonRegalia()), CROWN_JEWEL, GOLD_TREASURY];
+  }
+
+  takeRegalia(choice) {
+    choice.apply(this);
+    this.regalia.push(choice.id);
   }
 
   // ---- 이벤트 -------------------------------------------------------------
