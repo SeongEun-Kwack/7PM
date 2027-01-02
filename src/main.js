@@ -8,7 +8,8 @@ import { EndScene } from './scenes/EndScene.js';
 import { tweenConfig } from './view/tween.js';
 import { RENDER } from './view/ui.js';
 import { V, LAYOUT, setView } from './view/layout.js';
-import { adSlot } from './core/adSlot.js';
+import { adSlot, bannerSize } from './core/adSlot.js';
+import { createAds } from './core/ads.js';
 
 // 큰 그림(카드 원화 900px 안팎)을 작게 줄여 그릴 때 계단 현상이 없도록 모든 텍스처에 밉맵을 만든다
 TextureSource.defaultOptions.autoGenerateMipmaps = true;
@@ -57,7 +58,16 @@ async function main() {
   window.addEventListener('resize', () => adSlot.fit());
   new ResizeObserver(() => app.queueResize()).observe(box);
 
+  // 앱에서는 상단 광고 칸(#ad-top) 자리에 AdMob 배너를 겹친다
+  const cap = window.Capacitor;
+  const ads = createAds(cap?.Plugins?.AdMob, {
+    testing: Boolean(cap?.DEBUG),
+    size: () => (bannerSize(window.innerWidth)[0] === 728 ? 'LEADERBOARD' : 'BANNER'),
+  });
+
   scenes = new SceneManager(root, app);
+  scenes.ads = ads;
+  scenes.onChange = (name) => ads.onScene(name);
   scenes
     .register('boot', (m) => new BootScene(m))
     .register('title', (m) => new TitleScene(m))

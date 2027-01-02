@@ -12,6 +12,7 @@ export class SceneManager {
     this.current = null;
     this.currentName = '';
     this.data = null;
+    this.onChange = null; // 씬이 바뀔 때 이름을 받는다 (광고)
     this.curtain = new Graphics().rect(...COVER).fill({ color: 0x07030c });
     this.curtain.alpha = 0;
     this.curtain.eventMode = 'none';
@@ -34,6 +35,7 @@ export class SceneManager {
     const scene = factory(this);
     this.current = scene;
     this.currentName = name;
+    this.onChange?.(name);
     this.root.addChildAt(scene.container, 0);
     const entering = scene.enter(params);
     this.curtain.alpha = 1;

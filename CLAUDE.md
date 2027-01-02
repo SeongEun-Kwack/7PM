@@ -16,6 +16,7 @@ v0.8.0부터 **새 UI**(남색 바탕 + 매트한 나무·놋쇠, Jua 글꼴)다
 - `npm run fuzz`: 무작위 조작으로 700런. 로직의 예외와 불변식 위반을 찾는다 (약 4초). 실패하면 `node tests/fuzz.mjs 1 <시드>`로 재현
 - `npm run smoke`: 실제 크롬에서 60초 동안 무작위 조작. 콘솔 오류와 멈춤을 찾는다. 배포본은 `npm run smoke -- --root dist`, 화면 저장은 `--shots <폴더>`. 화면 비율은 시드마다 바뀌고 `--size 390x844`로 고정한다
 - `npm run build`: `dist/` 생성. Pixi를 CDN 주소로 바꾸고 이미지를 WebP로 줄인다 (약 10MB, 그중 배경음악 약 8MB)
+- `npm run app:apk`: 안드로이드 시험용 APK. SDK, 광고 ID, 출시 준비는 `docs/APP.md`
 
 게임 실행, `test`, `fuzz`에는 설치할 패키지가 없다. `smoke`와 이미지 축소에만 `npm install`이 필요하다 (playwright-core, sharp). 설치하지 않고 빌드하면 원본 이미지가 그대로 들어간다. Pixi 8.23.0은 `vendor/`에 있다.
 PR과 main 푸시마다 GitHub Actions(`.github/workflows/ci.yml`)가 위 네 가지를 돌린다. 문서만 바꾸면 돌지 않는다.
@@ -44,10 +45,11 @@ PR과 main 푸시마다 GitHub Actions(`.github/workflows/ci.yml`)가 위 네 �
 | `src/logic` | `run`(런 상태) · `combat`(전투) · `stats`(스탯·오라) · `enemy`(적 생성, `TUNE`) |
 | `src/data` | 카드 49장, 공주, 키워드 16종, 이벤트, 대사 |
 | `src/view` | `CardView` `press`(길게 누르기) `BoardView` `HandView` `Hud` `CombatPlayer` `ClockDial` `overlays` `versus`(매치 연출) `spellFocus`(주문 연출) `Tutorial` `SpeechBubble` `fx` `ui` `layout`(반응형 앵커) `matteArt`(프레임·보석·쟁반을 코드로 그림) `theme` `tween` |
-| `src/core` | `SceneManager` `rng` `bignum`(`format`) `record`(최고 기록) `heartRule`(시험 규칙) `sfx`(효과음) `bgm`(배경음악) `adSlot`(상단 광고 칸) |
+| `src/core` | `SceneManager` `rng` `bignum`(`format`) `record`(최고 기록) `heartRule`(시험 규칙) `sfx`(효과음) `bgm`(배경음악) `adSlot`(상단 광고 칸) `ads`(앱의 AdMob 배너) |
 | `src/scenes` | Boot, Title, Run(메인 루프, 약 1000줄), End |
 | `src/assets` | `AssetLoader`(manifest의 `present` 목록만 로드) · `DummyArt`(없는 이미지를 코드로 생성) · `cardCrop`(카드별 자르는 범위. 그림을 바꾸면 `node scripts/measure-card-crop.mjs`) |
 | `assets/` | 게임이 쓰는 이미지, 폰트, 배경음악(`audio/`, 반복 구간은 `tracks.json`) |
+| `android/` | Capacitor 안드로이드 프로젝트. 게임 코드는 `app:sync`가 복사한다 |
 | `design/` | 디자인 원본과 쓰지 않는 UI 이미지. 게임은 읽지 않는다 (테스트가 `icons/kw_*.svg`만 확인) |
 | `tests/` | 단위 테스트, `fuzz.mjs`(로직 퍼징), `browser/monkey.mjs`(브라우저 퍼징) |
 

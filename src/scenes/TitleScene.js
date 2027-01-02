@@ -97,6 +97,11 @@ export class TitleScene {
     c.addChild(help);
     this.mute = makeMuteButton();
     c.addChild(this.mute);
+    // 광고 동의를 다시 고르는 버튼: 법으로 필요한 지역(유럽 등)의 앱에서만 보인다
+    const privacy = (this.privacy = makeButton('광고 설정', { width: 200, height: 72, size: 28, dark: true, onTap: () => this.mgr.ads?.showPrivacy() }));
+    privacy.visible = false;
+    c.addChild(privacy);
+    this.mgr.ads?.watchPrivacy((on) => { privacy.visible = on; });
     this.overlay = new Container();
     c.addChild(this.overlay);
 
@@ -116,6 +121,7 @@ export class TitleScene {
     this.logo.position.set(CX, logoY);
     this.help.position.set(V.right - 84, 84);
     this.mute.position.set(V.right - 84, 208); // 로고와 겹치지 않게 도움말 아래 (터치 지름 124)
+    this.privacy.position.set(V.left + 130, 84);
     this.startWrap.position.set(CX, H - 220);
     this.best.position.set(CX, H - 70);
     const top = logoY + half - 10, bottom = H - 220 - 90;
@@ -124,7 +130,7 @@ export class TitleScene {
     this.swipeZone = [top, bottom - 40];
   }
 
-  exit() { window.removeEventListener('keydown', this.onKey); }
+  exit() { this.mgr.ads?.watchPrivacy(null); window.removeEventListener('keydown', this.onKey); }
 
   update(dt) {
     this.time += dt / 1000;
