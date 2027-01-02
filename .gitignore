@@ -2,3 +2,9 @@ node_modules/
 dist/
 screenshots/
 .DS_Store
+dist-app/
+*.apk
+*.aab
+*.keystore
+*.jks
+keystore.properties

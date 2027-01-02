@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">7 Princess Match</string>
+    <string name="title_activity_main">7 Princess Match</string>
+    <string name="package_name">com.wack2.sevenprincessmatch</string>
+    <string name="custom_url_scheme">com.wack2.sevenprincessmatch</string>
+    <!-- AdMob 앱 ID -->
+    <string name="admob_app_id">ca-app-pub-2114928334330014~3043073952</string>
+</resources>
